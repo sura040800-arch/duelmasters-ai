@@ -1,0 +1,73 @@
+import unittest
+
+from duelmasters_ai.rules.effect_ordering import EffectClass, EffectQueue
+from duelmasters_ai.rules.status import DecisionStatus
+
+
+class EffectOrderingTests(unittest.TestCase):
+    def setUp(self):
+        self.queue = EffectQueue("active", "nonactive")
+
+    def add(self, queue, effect_id, controller, kind=EffectClass.OTHER):
+        decision, queue = queue.add(effect_id, controller, kind)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        return queue
+
+    def candidates(self, queue):
+        decision, ids, _ = queue.next_effect()
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        return ids
+
+    def test_shield_trigger_effects_precede_other_effects(self):
+        q = self.add(self.queue, "ordinary-active", "active")
+        q = self.add(q, "s-trigger-nonactive", "nonactive", EffectClass.S_TRIGGER)
+        self.assertEqual(self.candidates(q), ("s-trigger-nonactive",))
+
+    def test_turn_player_special_effects_before_non_turn_player_special(self):
+        q = self.add(self.queue, "s1", "nonactive", EffectClass.S_TRIGGER)
+        q = self.add(q, "s2", "active", EffectClass.S_BACK)
+        self.assertEqual(self.candidates(q), ("s2",))
+
+    def test_turn_player_chooses_among_own_ordinary_effects(self):
+        q = self.add(self.queue, "a1", "active")
+        q = self.add(q, "a2", "active")
+        q = self.add(q, "n1", "nonactive")
+        self.assertEqual(set(self.candidates(q)), {"a1", "a2"})
+
+    def test_non_turn_player_waits_until_active_player_effects_finish(self):
+        q = self.add(self.queue, "a1", "active")
+        q = self.add(q, "n1", "nonactive")
+        self.assertEqual(self.candidates(q), ("a1",))
+        _, q = q.declare("a1")
+        _, q = q.finish("a1", resolution_confirmed=True)
+        self.assertEqual(self.candidates(q), ("n1",))
+
+    def test_new_shield_trigger_preempts_older_waiting_shield_trigger(self):
+        q = self.add(self.queue, "old", "active", EffectClass.S_TRIGGER)
+        _, q = q.declare("old")
+        q = self.add(q, "new", "nonactive", EffectClass.G_STRIKE)
+        _, q = q.finish("old", resolution_confirmed=True)
+        self.assertEqual(self.candidates(q), ("new",))
+
+    def test_current_effect_must_finish_before_new_effect_is_declared(self):
+        q = self.add(self.queue, "a1", "active")
+        _, q = q.declare("a1")
+        decision, ids, _ = q.next_effect()
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(ids)
+
+    def test_unconfirmed_effect_does_not_leave_resolving_state(self):
+        q = self.add(self.queue, "a1", "active")
+        _, q = q.declare("a1")
+        decision, unchanged = q.finish("a1", resolution_confirmed=False)
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, q)
+
+    def test_invalid_controller_is_not_queued(self):
+        decision, q = self.queue.add("x", "third", EffectClass.OTHER)
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(q, self.queue)
+
+
+if __name__ == "__main__":
+    unittest.main()
