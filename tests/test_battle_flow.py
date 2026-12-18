@@ -46,8 +46,9 @@ class BattleFlowTests(unittest.TestCase):
 
     def test_equal_power_means_both_lose_battle(self):
         flow = self.compared(4000, 4000)
-        self.assertEqual(flow.winner_id, "defender")
-        self.assertEqual(flow.loser_id, "attacker")
+        self.assertIsNone(flow.winner_id)
+        self.assertIsNone(flow.loser_id)
+        self.assertTrue(flow.both_lost)
 
     def test_unverified_power_or_modifiers_stops(self):
         flow = self.start()
