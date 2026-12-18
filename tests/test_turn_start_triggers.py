@@ -1,0 +1,61 @@
+import unittest
+
+from duelmasters_ai.rules.triggers import PendingTrigger, TriggerQueue, TriggerStatus
+from duelmasters_ai.rules.turn_start_triggers import declare_turn_start_trigger
+from duelmasters_ai.rules.status import DecisionStatus
+
+
+def trigger(trigger_id, controller):
+    return PendingTrigger(trigger_id, controller, "source-" + trigger_id, "501.2")
+
+
+class TurnStartTriggerOrderTests(unittest.TestCase):
+    def setUp(self):
+        self.queue = TriggerQueue().add(trigger("a1", "active")).add(trigger("a2", "active")).add(trigger("n1", "nonactive"))
+
+    def declare(self, queue, trigger_id):
+        return declare_turn_start_trigger(
+            queue, trigger_id, turn_player_id="active", non_turn_player_id="nonactive")
+
+    def test_turn_player_may_choose_order_among_own_triggers(self):
+        result = self.declare(self.queue, "a2")
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(next(t for t in result.queue.triggers if t.trigger_id == "a2").status,
+                         TriggerStatus.DECLARED)
+
+    def test_non_turn_player_waits_until_turn_players_triggers_are_resolved(self):
+        result = self.declare(self.queue, "n1")
+        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.queue, self.queue)
+
+    def test_only_one_trigger_can_be_declared_before_resolution(self):
+        first = self.declare(self.queue, "a1")
+        second = self.declare(first.queue, "a2")
+        self.assertEqual(second.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(second.queue, first.queue)
+
+    def test_non_turn_player_can_declare_after_turn_player_triggers_resolved(self):
+        q = self.queue
+        for trigger_id in ("a2", "a1"):
+            result = self.declare(q, trigger_id)
+            self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+            q = result.queue
+            updated = tuple(
+                PendingTrigger(t.trigger_id, t.controller_id, t.source_card_id,
+                               t.rule_reference, TriggerStatus.RESOLVED)
+                if t.trigger_id == trigger_id else t
+                for t in q.triggers
+            )
+            q = TriggerQueue(updated)
+        result = self.declare(q, "n1")
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+
+    def test_invalid_player_identity_stops(self):
+        result = declare_turn_start_trigger(
+            self.queue, "a1", turn_player_id="active", non_turn_player_id="active")
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.queue, self.queue)
+
+
+if __name__ == "__main__":
+    unittest.main()
