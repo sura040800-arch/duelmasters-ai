@@ -3,18 +3,34 @@ import unittest
 from pathlib import Path
 
 
+DATA = Path(__file__).parents[1] / "data" / "official_rulings"
+
+
 class OfficialRulingRecordTests(unittest.TestCase):
-    def test_verified_official_qa_record_has_traceable_evidence(self):
-        path = Path(__file__).parents[1] / "data" / "official_rulings" / "qa_49913.json"
-        record = json.loads(path.read_text(encoding="utf-8"))
+    def test_49913_has_traceable_replacement_ruling(self):
+        record = json.loads((DATA / "qa_49913.json").read_text(encoding="utf-8"))
         self.assertEqual(record["status"], "verified")
-        self.assertEqual(record["source_type"], "official_card_qa")
         self.assertEqual(record["source_url"], "https://dm.takaratomy.co.jp/rule/qa/49913/")
-        self.assertEqual(record["published_date"], "2026-12-18")
         self.assertIn("101.5b", record["rules_references"])
-        self.assertTrue(record["question"])
-        self.assertTrue(record["answer"])
-        self.assertTrue(record["limitations"])
+
+    def test_all_december_18_indexed_entries_are_registered(self):
+        expected = {f"qa_{number}.json" for number in range(49912, 49922)}
+        actual = {path.name for path in DATA.glob("qa_*.json")}
+        self.assertTrue(expected.issubset(actual))
+
+    def test_each_indexed_record_has_official_traceability_and_scope(self):
+        for number in range(49912, 49922):
+            with self.subTest(qa=number):
+                record = json.loads((DATA / f"qa_{number}.json").read_text(encoding="utf-8"))
+                self.assertEqual(record["status"], "verified")
+                self.assertEqual(record["source_type"], "official_card_qa")
+                self.assertEqual(record["published_date"], "2026-12-18")
+                self.assertEqual(record["source_url"], f"https://dm.takaratomy.co.jp/rule/qa/{number}/")
+                self.assertTrue(record["question"])
+                self.assertTrue(record["answer"])
+                self.assertTrue(record["cards"])
+                self.assertTrue(record["scope"])
+                self.assertTrue(record["limitations"])
 
 
 if __name__ == "__main__":
