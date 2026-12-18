@@ -14,7 +14,7 @@ class OfficialRulingRecordTests(unittest.TestCase):
         self.assertIn("101.5b", record["rules_references"])
 
     def test_all_december_18_indexed_entries_are_registered(self):
-        expected = {f"qa_{number}.json" for number in range(49912, 49925)} | {f"qa_{number}.json" for number in range(49925, 49927)} | {f"qa_{number}.json" for number in range(49930, 49932)}
+        expected = {f"qa_{number}.json" for number in range(49912, 49932)}
         actual = {path.name for path in DATA.glob("qa_*.json")}
         self.assertTrue(expected.issubset(actual))
 
