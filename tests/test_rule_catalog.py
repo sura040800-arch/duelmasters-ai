@@ -1,0 +1,34 @@
+import unittest
+
+from duelmasters_ai.rules.catalog import (
+    CORE_RULE_REFERENCES,
+    OFFICIAL_RULES_UPDATED,
+    OFFICIAL_RULES_VERSION,
+    Coverage,
+    get_rule_reference,
+)
+
+
+class OfficialRuleCatalogTests(unittest.TestCase):
+    def test_catalog_is_pinned_to_official_version(self):
+        self.assertEqual(OFFICIAL_RULES_VERSION, "1.54")
+        self.assertEqual(OFFICIAL_RULES_UPDATED, "2026-11-06")
+
+    def test_key_priority_and_replacement_rules_are_referenced(self):
+        self.assertIsNotNone(get_rule_reference("101.1"))
+        self.assertIsNotNone(get_rule_reference("101.4-101.4g"))
+        self.assertIsNotNone(get_rule_reference("101.5-101.5b"))
+
+    def test_unimplemented_turn_and_effect_systems_are_not_mislabeled(self):
+        self.assertEqual(get_rule_reference("500-512").coverage, Coverage.NOT_IMPLEMENTED)
+        self.assertEqual(get_rule_reference("600-609").coverage, Coverage.NOT_IMPLEMENTED)
+
+    def test_all_catalog_entries_have_section_and_topic(self):
+        self.assertGreater(len(CORE_RULE_REFERENCES), 0)
+        for item in CORE_RULE_REFERENCES:
+            self.assertTrue(item.section.strip())
+            self.assertTrue(item.topic.strip())
+
+
+if __name__ == "__main__":
+    unittest.main()
