@@ -50,12 +50,12 @@ class BlockTriggerFlow:
         if self.phase is BlockTriggerPhase.TURN_PLAYER_DECLARATIONS:
             flow = BlockTriggerFlow(self.turn_player_id, self.non_turn_player_id,
                                     BlockTriggerPhase.TURN_PLAYER_EFFECTS,
-                                    tuple(effect_ids), self.non_turn_effects)
+                                    self.turn_effects, self.non_turn_effects)
         else:
             phase = (BlockTriggerPhase.NON_TURN_PLAYER_EFFECTS if self.non_turn_effects or effect_ids
                      else BlockTriggerPhase.COMPLETE)
             flow = BlockTriggerFlow(self.turn_player_id, self.non_turn_player_id, phase,
-                                    self.turn_effects, tuple(effect_ids),
+                                    self.turn_effects, self.non_turn_effects,
                                     self.resolved_turn, self.resolved_non_turn,
                                     None, self.turn_interrupts)
         return flow, _legal("任意使用の宣言を記録しました")
@@ -89,12 +89,14 @@ class BlockTriggerFlow:
                 not x.strip() for x in new_turn_effect_ids):
             return self, _unknown("新たなターンプレイヤー効果IDが不正です")
         if self.phase is BlockTriggerPhase.TURN_PLAYER_EFFECTS:
+            resolved_non_turn = self.resolved_non_turn
             resolved_turn = self.resolved_turn + (effect_id,)
             flow = BlockTriggerFlow(self.turn_player_id, self.non_turn_player_id,
                                     self.phase, self.turn_effects, self.non_turn_effects,
                                     resolved_turn, self.resolved_non_turn, None,
                                     self.turn_interrupts)
         else:
+            resolved_non_turn = self.resolved_non_turn
             if self.turn_interrupts:
                 remaining_interrupts = tuple(x for x in self.turn_interrupts if x != effect_id)
                 resolved_turn = self.resolved_turn + (effect_id,)
