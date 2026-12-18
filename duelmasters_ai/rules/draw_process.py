@@ -7,7 +7,7 @@ triggered abilities, or move cards; callers must provide verified facts.
 from dataclasses import dataclass
 from enum import Enum
 
-from duelmasters_ai.rules import DecisionStatus, RuleDecision
+from .status import DecisionStatus, RuleDecision
 
 
 class DrawPhase(str, Enum):
