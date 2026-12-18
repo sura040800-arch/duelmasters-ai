@@ -5,9 +5,13 @@ Official Comprehensive Game Rules Ver.1.54: 105.3-105.4a, 107.2,
 Cost modifiers, replacement effects, special mana production, and card-specific
 payment instructions must be resolved before calling this function.
 """
-from dataclasses import dataclass
+from __future__ import annotations
 
-from duelmasters_ai.game.state import GameState, ZoneState
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from duelmasters_ai.game.state import GameState
 from .status import DecisionStatus, RuleDecision
 
 
@@ -46,6 +50,8 @@ def pay_mana_cost(
     exceed the reduced numeric cost, all required colors are still paid and
     the excess mana is lost, per 112.2b.
     """
+    from duelmasters_ai.game.state import GameState, ZoneState
+
     source = "総合ゲームルール Ver.1.54 105.3-105.4a, 107.2, 112.2a-112.2c"
 
     def stop(status, reason):
