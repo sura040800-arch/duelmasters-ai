@@ -87,6 +87,32 @@ class ReplacementEffectTests(unittest.TestCase):
         self.assertEqual(decision.status, DecisionStatus.ILLEGAL)
         self.assertEqual(unchanged, q)
 
+    def test_separate_period_delimited_sentences_are_separate_events(self):
+        # Rule 101.5a: each period-delimited sentence unit is a distinct
+        # event. The caller must identify each unit; card-text parsing and
+        # sentence splitting are not implemented by this module.
+        first = self.add(self.window, "first-sentence-replacement", "active")
+        decision, first_done = first.apply(
+            "first-sentence-replacement",
+            replacement_outcome_verified=True,
+            resulting_event_description="first sentence event replaced",
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+
+        second_window = ReplacementWindow(
+            "active", "nonactive",
+            ReplacementEvent("event-1-sentence-2", "card-1", "second sentence event"),
+        )
+        second = self.add(second_window, "second-sentence-replacement", "active")
+        decision, second_done = second.apply(
+            "second-sentence-replacement",
+            replacement_outcome_verified=True,
+            resulting_event_description="second sentence event replaced",
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(first_done.event.status, ReplacementEventStatus.REPLACED)
+        self.assertEqual(second_done.event.status, ReplacementEventStatus.REPLACED)
+
     def test_event_can_complete_without_replacement(self):
         decision, completed = self.window.complete_unreplaced_event()
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
