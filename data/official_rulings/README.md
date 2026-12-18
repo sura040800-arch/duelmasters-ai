@@ -11,5 +11,7 @@ Each record must preserve:
 
 A record may be marked `verified` only after its official detail page is opened and its answer is read. A verified source record is not proof that the corresponding interaction is already implemented in the game engine. Engine support requires a separate rule implementation and interaction tests.
 
-## 2026-12-18 batch
-The ten entries 49912-49921 have individual verified records. The official 49916 page lists eleven related questions dated 2026-12-18. Seven candidate records (49922-49926, 49930-49931) preserve question text observed in that related-question list, but their individual detail pages and answers have NOT been verified. Their status is `listed_unverified`, answer fields are blank, and they must never be used to decide game legality. The remaining candidate sequence 49927-49929 and 49932 is not yet registered. Candidate numeric IDs are based on list order and must be confirmed from each detail URL before treating them as definitive. Game-engine interactions remain separately unimplemented until dedicated logic and tests exist.
+## 2026-12-18 メモッタ関連Q&A
+The official detail pages 49916-49931 were opened and their answers read individually. Records 49916-49931 are registered as `verified`. The Q&A list also links to 49954 (デュエパーティー), which is a separate format-specific question; it must not be merged into the 49916-49931 sequence. The official detail page 49954 was also opened and its answer read, but this batch does not register it as a general-format ruling because its page is explicitly labeled デュエパーティー. Its answer states that the same 《天災 デドダム》 can be summoned or put into the battle zone again in the same turn under the デュエパーティー same-name restriction: the once-per-turn restriction applies to 《秘王邪伏 メモッタ》, not 《天災 デドダム》.
+
+All verified records remain source evidence only. They do not imply that the game engine implements the interactions. Each interaction requires separate rule logic and tests.
