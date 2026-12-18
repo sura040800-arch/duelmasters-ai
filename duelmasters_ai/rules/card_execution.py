@@ -1,0 +1,108 @@
+"""Explicit, fail-closed card execution lifecycle (official rule 601.1)."""
+from dataclasses import dataclass, replace
+from enum import Enum
+
+from .status import DecisionStatus, RuleDecision
+
+SOURCE = "総合ゲームルール Ver.1.54 601.1a-601.1g"
+
+
+class ExecutionStage(str, Enum):
+    DECLARED = "declared"
+    HELD = "held"
+    CIVILIZATIONS_PAID = "civilizations_paid"
+    COST_DETERMINED = "cost_determined"
+    MANA_PAID = "mana_paid"
+    PRE_EXECUTION_DONE = "pre_execution_done"
+    EXECUTED = "executed"
+    BLOCKED = "blocked"
+
+
+@dataclass(frozen=True)
+class CardExecution:
+    player_id: str
+    card_instance_id: str
+    source_zone_id: str
+    stage: ExecutionStage
+    selected_cost_effect_ids: tuple[str, ...] = ()
+    effective_cost: int | None = None
+    from_mana_zone: bool = False
+
+
+@dataclass(frozen=True)
+class ExecutionResult:
+    decision: RuleDecision
+    execution: CardExecution | None
+
+
+def _result(status, reason, execution):
+    return ExecutionResult(RuleDecision(status, reason, SOURCE), execution)
+
+
+def declare_card_execution(*, player_id: str, card_instance_id: str,
+                           source_zone_id: str, prohibited: bool,
+                           alternative_cost_payable: bool,
+                           cost_effects_checked: bool,
+                           selected_cost_effect_ids: tuple[str, ...] = (),
+                           from_mana_zone: bool = False) -> ExecutionResult:
+    """Declare execution and lock the applicable cost-effect choices (601.1a-b)."""
+    if not cost_effects_checked:
+        return _result(DecisionStatus.UNKNOWN, "適用するコスト変更効果を確認できません", None)
+    if not all(x.strip() for x in (player_id, card_instance_id, source_zone_id)):
+        return _result(DecisionStatus.UNKNOWN, "プレイヤー・カード・元ゾーンを特定できません", None)
+    if len(selected_cost_effect_ids) != len(set(selected_cost_effect_ids)):
+        return _result(DecisionStatus.UNKNOWN, "コスト効果の選択が重複しています", None)
+    if prohibited:
+        return _result(DecisionStatus.ILLEGAL, "カードの実行が禁止されています", None)
+    if not alternative_cost_payable:
+        return _result(DecisionStatus.ILLEGAL, "宣言時点で代替コストを支払えません", None)
+    execution = CardExecution(player_id, card_instance_id, source_zone_id,
+                              ExecutionStage.HELD, selected_cost_effect_ids,
+                              None, from_mana_zone)
+    return _result(DecisionStatus.LEGAL, "実行を宣言し、カードを保留状態にしました", execution)
+
+
+def mark_civilizations_paid(execution: CardExecution, *, payment_verified: bool) -> ExecutionResult:
+    if execution.stage != ExecutionStage.HELD:
+        return _result(DecisionStatus.ILLEGAL, "文明支払いの順序が不正です", execution)
+    if not payment_verified:
+        return _result(DecisionStatus.UNKNOWN, "文明支払いの検証が未完了です", execution)
+    return _result(DecisionStatus.LEGAL, "文明の支払いを確認しました", replace(execution, stage=ExecutionStage.CIVILIZATIONS_PAID))
+
+
+def determine_execution_cost(execution: CardExecution, *, effective_cost: int | None,
+                             modifiers_checked: bool) -> ExecutionResult:
+    if execution.stage != ExecutionStage.CIVILIZATIONS_PAID:
+        return _result(DecisionStatus.ILLEGAL, "文明支払い後にコストを決定してください", execution)
+    if not modifiers_checked or effective_cost is None or effective_cost < 0:
+        return _result(DecisionStatus.UNKNOWN, "コスト変更効果または実際のコストが未確定です", execution)
+    return _result(DecisionStatus.LEGAL, "適用後のマナコストを確定しました",
+                   replace(execution, stage=ExecutionStage.COST_DETERMINED, effective_cost=effective_cost))
+
+
+def mark_execution_mana_paid(execution: CardExecution, *, payment_verified: bool) -> ExecutionResult:
+    if execution.stage != ExecutionStage.COST_DETERMINED:
+        return _result(DecisionStatus.ILLEGAL, "コスト確定前にマナ支払いはできません", execution)
+    if not payment_verified:
+        return _result(DecisionStatus.UNKNOWN, "マナ支払いの検証が未完了です", execution)
+    return _result(DecisionStatus.LEGAL, "マナ支払いを確認しました",
+                   replace(execution, stage=ExecutionStage.MANA_PAID))
+
+
+def mark_pre_execution_done(execution: CardExecution, *, required_actions_checked: bool,
+                            required_actions_done: bool) -> ExecutionResult:
+    if execution.stage != ExecutionStage.MANA_PAID:
+        return _result(DecisionStatus.ILLEGAL, "マナ支払い後の処理順序が不正です", execution)
+    if not required_actions_checked:
+        return _result(DecisionStatus.UNKNOWN, "実行前に必要な処理を確認できません", execution)
+    if not required_actions_done:
+        return _result(DecisionStatus.ILLEGAL, "実行前に必要な処理が完了していません", execution)
+    return _result(DecisionStatus.LEGAL, "実行前処理を確認しました",
+                   replace(execution, stage=ExecutionStage.PRE_EXECUTION_DONE))
+
+
+def mark_card_executed(execution: CardExecution) -> ExecutionResult:
+    if execution.stage != ExecutionStage.PRE_EXECUTION_DONE:
+        return _result(DecisionStatus.ILLEGAL, "コスト支払いと実行前処理の完了前には実行できません", execution)
+    return _result(DecisionStatus.LEGAL, "カードを即座に実行する段階に進みました",
+                   replace(execution, stage=ExecutionStage.EXECUTED))
