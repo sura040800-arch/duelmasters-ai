@@ -114,7 +114,7 @@ class BattleFlow:
             return self, _unknown("バトル後能力を完全に検出できていません")
         phase = BattlePhase.COMPLETE if count == 0 else BattlePhase.AFTER_BATTLE_TRIGGERS
         return BattleFlow(phase, self.attacker_id, self.defender_id,
-                          self.winner_id, self.loser_id,
+                          self.winner_id, self.loser_id, self.both_lost,
                           self.result_trigger_count, self.result_triggers_resolved,
                           count, 0), _legal("バトル後能力の待機数を記録しました")
 
@@ -128,7 +128,7 @@ class BattleFlow:
             return self, _unknown("待機能力数を超えています")
         phase = BattlePhase.COMPLETE if resolved == self.after_trigger_count else BattlePhase.AFTER_BATTLE_TRIGGERS
         return BattleFlow(phase, self.attacker_id, self.defender_id,
-                          self.winner_id, self.loser_id,
+                          self.winner_id, self.loser_id, self.both_lost,
                           self.result_trigger_count, self.result_triggers_resolved,
                           self.after_trigger_count, resolved), _legal(
             "バトル後能力の解決を記録しました")
