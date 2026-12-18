@@ -1,0 +1,155 @@
+"""Shield-break sequencing from Comprehensive Game Rules Ver.1.54, 509.1-509.5.
+
+All card abilities, shield identities, and trigger declarations are supplied as verified facts.
+"""
+from dataclasses import dataclass
+from enum import Enum
+
+from .status import DecisionStatus, RuleDecision
+
+SOURCE = "総合ゲームルール Ver.1.54 509.1-509.5"
+
+
+class ShieldBreakPhase(str, Enum):
+    CHECK_DIRECT_ATTACK = "check_direct_attack"
+    CHOOSE_SHIELDS = "choose_shields"
+    PRE_BREAK_TRIGGERS = "pre_break_triggers"
+    BREAK_SHIELDS = "break_shields"
+    DECLARE_SHIELD_ABILITIES = "declare_shield_abilities"
+    MOVE_SHIELDS = "move_shields"
+    RESOLVE_SHIELD_ABILITIES = "resolve_shield_abilities"
+    COMPLETE = "complete"
+    DIRECT_ATTACK_WIN = "direct_attack_win"
+
+
+@dataclass(frozen=True)
+class ShieldBreakFlow:
+    phase: ShieldBreakPhase = ShieldBreakPhase.CHECK_DIRECT_ATTACK
+    shield_count_at_start: int = 0
+    break_count: int = 0
+    selected_shield_ids: tuple[str, ...] = ()
+    pre_break_trigger_count: int | None = None
+    pre_break_resolved: int = 0
+    shield_ability_ids: tuple[str, ...] = ()
+    declared_shield_ability_ids: tuple[str, ...] = ()
+    resolved_shield_ability_ids: tuple[str, ...] = ()
+
+    def check_direct_attack(self, *, attack_target_unchanged: bool,
+                            defender_shield_count_verified: bool,
+                            defender_shield_count: int):
+        if self.phase is not ShieldBreakPhase.CHECK_DIRECT_ATTACK:
+            return self, _unknown("ダイレクトアタックステップの確認段階ではありません")
+        if not defender_shield_count_verified or defender_shield_count < 0:
+            return self, _unknown("相手のシールド枚数を確認できていません")
+        if attack_target_unchanged and defender_shield_count == 0:
+            return ShieldBreakFlow(ShieldBreakPhase.DIRECT_ATTACK_WIN), _legal(
+                "シールド0枚へのダイレクトアタックによる勝利条件を確認しました")
+        if not attack_target_unchanged:
+            return self, _unknown("攻撃先が変更されているため、この処理では扱えません")
+        return ShieldBreakFlow(ShieldBreakPhase.CHOOSE_SHIELDS,
+                               shield_count_at_start=defender_shield_count), _legal(
+            "シールドブレイク数の決定へ進みます")
+
+    def choose_breaker(self, *, breaker_abilities_verified: bool,
+                       chosen_break_count: int, shield_ids: tuple[str, ...],
+                       shield_selection_verified: bool):
+        if self.phase is not ShieldBreakPhase.CHOOSE_SHIELDS:
+            return self, _unknown("ブレイク数とシールドを選ぶ段階ではありません")
+        if not breaker_abilities_verified or not shield_selection_verified:
+            return self, _unknown("ブレイカー能力またはシールド選択の適正性が未確認です")
+        if chosen_break_count <= 0 or chosen_break_count > self.shield_count_at_start:
+            return self, _unknown("ブレイク枚数がシールド枚数と整合しません")
+        if len(shield_ids) != chosen_break_count or len(set(shield_ids)) != len(shield_ids):
+            return self, _unknown("ブレイクするシールドの選択数が不正または重複しています")
+        return ShieldBreakFlow(ShieldBreakPhase.PRE_BREAK_TRIGGERS,
+                               self.shield_count_at_start, chosen_break_count,
+                               tuple(shield_ids), 0), _legal(
+            "ブレイク数と対象シールドを確定しました")
+
+    def collect_pre_break_triggers(self, *, detection_complete: bool, count: int):
+        if self.phase is not ShieldBreakPhase.PRE_BREAK_TRIGGERS:
+            return self, _unknown("ブレイク前能力の収集段階ではありません")
+        if not detection_complete or count < 0:
+            return self, _unknown("ブレイク前能力を完全に検出できていません")
+        phase = ShieldBreakPhase.BREAK_SHIELDS if count == 0 else ShieldBreakPhase.PRE_BREAK_TRIGGERS
+        return ShieldBreakFlow(phase, self.shield_count_at_start, self.break_count,
+                               self.selected_shield_ids, count, 0), _legal(
+            "ブレイク前能力の待機数を記録しました")
+
+    def resolve_pre_break_trigger(self, *, resolution_confirmed: bool,
+                                  newly_detected_count: int = 0):
+        if self.phase is not ShieldBreakPhase.PRE_BREAK_TRIGGERS or self.pre_break_trigger_count is None:
+            return self, _unknown("ブレイク前能力の解決段階ではありません")
+        if not resolution_confirmed or newly_detected_count < 0:
+            return self, _unknown("能力の解決または新規誘発を確認できていません")
+        resolved = self.pre_break_resolved + 1
+        total = self.pre_break_trigger_count + newly_detected_count
+        phase = ShieldBreakPhase.BREAK_SHIELDS if resolved == total else ShieldBreakPhase.PRE_BREAK_TRIGGERS
+        return ShieldBreakFlow(phase, self.shield_count_at_start, self.break_count,
+                               self.selected_shield_ids, total, resolved), _legal(
+            "ブレイク前能力の解決を記録しました")
+
+    def break_selected_shields(self, *, simultaneous_break_verified: bool):
+        if self.phase is not ShieldBreakPhase.BREAK_SHIELDS:
+            return self, _unknown("シールドをブレイクする段階ではありません")
+        if not simultaneous_break_verified:
+            return self, _unknown("選択したシールドの同時ブレイクを確認できていません")
+        return ShieldBreakFlow(ShieldBreakPhase.DECLARE_SHIELD_ABILITIES,
+                               self.shield_count_at_start, self.break_count,
+                               self.selected_shield_ids), _legal(
+            "選択済みシールドのブレイクを記録しました")
+
+    def declare_shield_abilities(self, ability_ids: tuple[str, ...], *,
+                                 declarations_verified: bool,
+                                 shield_move_ids_verified: bool):
+        if self.phase is not ShieldBreakPhase.DECLARE_SHIELD_ABILITIES:
+            return self, _unknown("シールド由来能力の宣言段階ではありません")
+        if not declarations_verified or not shield_move_ids_verified:
+            return self, _unknown("S・トリガー等の宣言または対象カードを確認できていません")
+        if len(set(ability_ids)) != len(ability_ids) or any(not x.strip() for x in ability_ids):
+            return self, _unknown("宣言能力IDが重複または不正です")
+        return ShieldBreakFlow(ShieldBreakPhase.MOVE_SHIELDS,
+                               self.shield_count_at_start, self.break_count,
+                               self.selected_shield_ids, self.pre_break_trigger_count,
+                               self.pre_break_resolved, tuple(ability_ids),
+                               tuple(ability_ids)), _legal(
+            "シールド由来能力の宣言を記録しました")
+
+    def move_shields_to_hand(self, *, all_unreplaced_shields_moved: bool,
+                             sabaki_z_ids: tuple[str, ...] = ()):
+        if self.phase is not ShieldBreakPhase.MOVE_SHIELDS:
+            return self, _unknown("ブレイクしたシールドを移動する段階ではありません")
+        if not all_unreplaced_shields_moved:
+            return self, _unknown("置換後のシールド移動が完了していません")
+        if len(set(sabaki_z_ids)) != len(sabaki_z_ids) or any(not x.strip() for x in sabaki_z_ids):
+            return self, _unknown("サバキZの宣言IDが不正です")
+        abilities = self.declared_shield_ability_ids + tuple(sabaki_z_ids)
+        return ShieldBreakFlow(ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES,
+                               self.shield_count_at_start, self.break_count,
+                               self.selected_shield_ids, self.pre_break_trigger_count,
+                               self.pre_break_resolved, abilities), _legal(
+            "シールド移動とサバキZ宣言を記録しました")
+
+    def resolve_shield_ability(self, ability_id: str, *, resolution_confirmed: bool):
+        if self.phase is not ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES:
+            return self, _unknown("シールド由来能力の解決段階ではありません")
+        if ability_id not in self.declared_shield_ability_ids or ability_id in self.resolved_shield_ability_ids:
+            return self, _unknown("宣言されていない、または解決済みの能力です")
+        if not resolution_confirmed:
+            return self, _unknown("能力の解決完了を確認できていません")
+        resolved = self.resolved_shield_ability_ids + (ability_id,)
+        phase = (ShieldBreakPhase.COMPLETE if len(resolved) == len(self.declared_shield_ability_ids)
+                 else ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES)
+        return ShieldBreakFlow(phase, self.shield_count_at_start, self.break_count,
+                               self.selected_shield_ids, self.pre_break_trigger_count,
+                               self.pre_break_resolved, self.shield_ability_ids,
+                               self.declared_shield_ability_ids, resolved), _legal(
+            "シールド由来能力の解決を記録しました")
+
+
+def _legal(reason):
+    return RuleDecision(DecisionStatus.LEGAL, reason, SOURCE)
+
+
+def _unknown(reason):
+    return RuleDecision(DecisionStatus.UNKNOWN, reason, SOURCE)
