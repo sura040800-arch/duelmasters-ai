@@ -13,6 +13,7 @@ class CardInstance:
     instance_id: str
     card_definition_id: str
     owner_id: str
+    tapped: bool = False
 
 
 @dataclass(frozen=True)
