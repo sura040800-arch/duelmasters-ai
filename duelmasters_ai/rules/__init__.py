@@ -1,6 +1,7 @@
 """Rules engine primitives."""
 
-from .draw_process import DrawPhase, DrawProcess\nfrom .registry import ActionProposal, RuleRegistry
+from .draw_process import DrawPhase, DrawProcess
+from .registry import ActionProposal, RuleRegistry
 from .status import DecisionStatus, RuleDecision, unsupported
 from .triggers import PendingTrigger, TriggerQueue, TriggerStatus
 from .turn_steps import DrawStepFacts, ManaChargeFacts, evaluate_draw_step, evaluate_mana_charge
