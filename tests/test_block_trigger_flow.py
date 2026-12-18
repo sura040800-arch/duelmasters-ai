@@ -6,7 +6,7 @@ from duelmasters_ai.rules.status import DecisionStatus
 
 class BlockTriggerFlowTests(unittest.TestCase):
     def test_turn_player_declares_and_resolves_before_non_turn_declaration(self):
-        flow = BlockTriggerFlow("turn", "nonturn")
+        flow = BlockTriggerFlow("turn", "nonturn", turn_effects=("optional-t",))
         flow, decision = flow.declare_optional("turn", ("optional-t",), declarations_verified=True)
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
         flow, decision = flow.start_effect("optional-t")
@@ -18,7 +18,7 @@ class BlockTriggerFlowTests(unittest.TestCase):
         self.assertEqual(flow.phase, BlockTriggerPhase.NON_TURN_PLAYER_DECLARATIONS)
 
     def test_non_turn_effects_wait_until_declaration_then_resolve(self):
-        flow = BlockTriggerFlow("turn", "nonturn")
+        flow = BlockTriggerFlow("turn", "nonturn", non_turn_effects=("n1", "n2"))
         flow, _ = flow.declare_optional("turn", (), declarations_verified=True)
         flow, _ = flow.advance(current_group_complete=True)
         flow, _ = flow.declare_optional("nonturn", (), declarations_verified=True)
@@ -27,10 +27,10 @@ class BlockTriggerFlowTests(unittest.TestCase):
         self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
 
     def test_turn_player_trigger_during_non_turn_resolution_interrupts_after_current_effect(self):
-        flow = BlockTriggerFlow("turn", "nonturn")
+        flow = BlockTriggerFlow("turn", "nonturn", non_turn_effects=("n1", "n2"))
         flow, _ = flow.declare_optional("turn", (), declarations_verified=True)
         flow, _ = flow.advance(current_group_complete=True)
-        flow, _ = flow.declare_optional("nonturn", ("n1", "n2"), declarations_verified=True)
+        flow, _ = flow.declare_optional("nonturn", (), declarations_verified=True)
         flow, _ = flow.start_effect("n1")
         flow, _ = flow.finish_effect("n1", resolution_confirmed=True,
                                      new_turn_effect_ids=("t-new",))
