@@ -51,6 +51,22 @@ class CardExecutionTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
         self.assertEqual(result.execution.stage, ExecutionStage.HELD)
 
+
+    def test_mana_zone_card_must_pay_its_own_cost(self):
+        e = declare_card_execution(
+            player_id="p1", card_instance_id="mana-card", source_zone_id="mana-p1",
+            prohibited=False, alternative_cost_payable=True,
+            cost_effects_checked=True, from_mana_zone=True,
+        ).execution
+        e = mark_civilizations_paid(e, payment_verified=True).execution
+        e = determine_execution_cost(e, effective_cost=2, modifiers_checked=True).execution
+        missing = mark_execution_mana_paid(e, payment_verified=True,
+                                           paid_card_ids=("other",))
+        self.assertEqual(missing.decision.status, DecisionStatus.ILLEGAL)
+        valid = mark_execution_mana_paid(e, payment_verified=True,
+                                         paid_card_ids=("mana-card", "other"))
+        self.assertEqual(valid.decision.status, DecisionStatus.LEGAL)
+
     def test_unchecked_pre_execution_actions_fail_closed(self):
         e = self.declared()
         e = mark_civilizations_paid(e, payment_verified=True).execution
