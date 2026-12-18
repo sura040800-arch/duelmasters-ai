@@ -127,7 +127,7 @@ class ShieldBreakFlow:
         return ShieldBreakFlow(ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES,
                                self.shield_count_at_start, self.break_count,
                                self.selected_shield_ids, self.pre_break_trigger_count,
-                               self.pre_break_resolved, abilities), _legal(
+                               self.pre_break_resolved, abilities, abilities), _legal(
             "シールド移動とサバキZ宣言を記録しました")
 
     def resolve_shield_ability(self, ability_id: str, *, resolution_confirmed: bool):
