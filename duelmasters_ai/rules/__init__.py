@@ -4,5 +4,6 @@ from .registry import ActionProposal, RuleRegistry
 from .status import DecisionStatus, RuleDecision, unsupported
 from .triggers import PendingTrigger, TriggerQueue, TriggerStatus
 from .turn_steps import DrawStepFacts, ManaChargeFacts, evaluate_draw_step, evaluate_mana_charge
+from .turn_start import TurnStartUntapResult, UntapCardFacts, evaluate_turn_start_untap
 
-__all__ = ["ActionProposal", "DecisionStatus", "PendingTrigger", "RuleDecision", "RuleRegistry", "TriggerQueue", "TriggerStatus", "DrawStepFacts", "ManaChargeFacts", "evaluate_draw_step", "evaluate_mana_charge", "unsupported"]
+__all__ = ["ActionProposal", "DecisionStatus", "PendingTrigger", "RuleDecision", "RuleRegistry", "TriggerQueue", "TriggerStatus", "DrawStepFacts", "ManaChargeFacts", "evaluate_draw_step", "evaluate_mana_charge", "TurnStartUntapResult", "UntapCardFacts", "evaluate_turn_start_untap", "unsupported"]
