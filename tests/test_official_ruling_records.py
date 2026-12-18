@@ -34,5 +34,14 @@ class OfficialRulingRecordTests(unittest.TestCase):
                 self.assertTrue(record["limitations"])
 
 
+    def test_related_questions_are_not_used_as_verified_rulings(self):
+        for number in [49922, 49923, 49924, 49925, 49926, 49930, 49931]:
+            with self.subTest(qa=number):
+                record = json.loads((DATA / f"qa_{number}.json").read_text(encoding="utf-8"))
+                self.assertEqual(record["status"], "listed_unverified")
+                self.assertEqual(record["answer"], "")
+                self.assertIn("個別詳細ページ", record["verification_note"])
+
+
 if __name__ == "__main__":
     unittest.main()
