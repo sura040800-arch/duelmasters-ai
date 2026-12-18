@@ -1,0 +1,71 @@
+import unittest
+
+from duelmasters_ai.rules.block_flow import BlockFlow, BlockPhase
+from duelmasters_ai.rules.status import DecisionStatus
+
+
+class BlockFlowTests(unittest.TestCase):
+    def test_forced_blockers_must_all_be_selected(self):
+        flow = BlockFlow("attacker")
+        next_flow, decision = flow.select_blockers(
+            ("blocker-a",), eligibility_verified=True,
+            forced_ids=("blocker-a", "blocker-b"))
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(next_flow, flow)
+
+    def test_multiple_blocker_abilities_last_blocker_is_final(self):
+        flow = BlockFlow("attacker")
+        flow, decision = flow.select_blockers(
+            ("a", "b"), eligibility_verified=True, forced_ids=())
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        flow, _ = flow.resolve_selected_ability(
+            "a", resolution_confirmed=True, target_changed_to="a",
+            target_change_is_blocker=True)
+        flow, _ = flow.resolve_selected_ability(
+            "b", resolution_confirmed=True, target_changed_to="b",
+            target_change_is_blocker=True)
+        self.assertEqual(flow.phase, BlockPhase.COMPLETE)
+        self.assertEqual(flow.final_target_id, "b")
+        self.assertTrue(flow.blocked)
+
+    def test_last_guardman_redirect_is_not_a_block(self):
+        flow = BlockFlow("attacker")
+        flow, _ = flow.select_blockers(
+            ("blocker", "guard"), eligibility_verified=True, forced_ids=())
+        flow, _ = flow.resolve_selected_ability(
+            "blocker", resolution_confirmed=True, target_changed_to="blocker",
+            target_change_is_blocker=True)
+        flow, _ = flow.resolve_selected_ability(
+            "guard", resolution_confirmed=True, target_changed_to="guard",
+            target_change_is_blocker=False)
+        self.assertFalse(flow.blocked)
+        self.assertEqual(flow.final_target_id, "guard")
+
+    def test_block_remains_even_if_blocker_later_removed(self):
+        flow = BlockFlow("attacker")
+        flow, _ = flow.select_blockers(
+            ("blocker",), eligibility_verified=True, forced_ids=())
+        flow, _ = flow.resolve_selected_ability(
+            "blocker", resolution_confirmed=True, target_changed_to="blocker",
+            target_change_is_blocker=True)
+        # This state records the attack as blocked; removal is outside this flow.
+        self.assertTrue(flow.blocked)
+
+    def test_no_blockers_means_unblocked(self):
+        flow = BlockFlow("attacker")
+        flow, decision = flow.select_blockers(
+            (), eligibility_verified=True, forced_ids=())
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(flow.phase, BlockPhase.COMPLETE)
+        self.assertFalse(flow.blocked)
+
+    def test_unknown_eligibility_stops(self):
+        flow = BlockFlow("attacker")
+        next_flow, decision = flow.select_blockers(
+            ("blocker",), eligibility_verified=False, forced_ids=())
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(next_flow, flow)
+
+
+if __name__ == "__main__":
+    unittest.main()
