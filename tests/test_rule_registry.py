@@ -1,0 +1,55 @@
+import unittest
+
+from duelmasters_ai.rules import (
+    ActionProposal,
+    DecisionStatus,
+    RuleDecision,
+    RuleRegistry,
+)
+
+
+class RuleRegistryTests(unittest.TestCase):
+    def test_unregistered_action_is_unknown_and_cannot_execute(self):
+        registry = RuleRegistry()
+        result = registry.evaluate(object(), ActionProposal("attack", "p1"))
+        self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+        self.assertFalse(result.may_execute)
+
+    def test_registration_requires_official_reference(self):
+        registry = RuleRegistry()
+        with self.assertRaises(ValueError):
+            registry.register(
+                "attack",
+                lambda state, action: RuleDecision(DecisionStatus.LEGAL, "test"),
+                "",
+            )
+
+    def test_verified_checker_can_return_legal_with_reference(self):
+        registry = RuleRegistry()
+        registry.register(
+            "test_action",
+            lambda state, action: RuleDecision(DecisionStatus.LEGAL, "検証済み"),
+            "総合ゲームルール Ver.X 条項確認済み",
+        )
+        result = registry.evaluate(object(), ActionProposal("test_action", "p1"))
+        self.assertEqual(result.status, DecisionStatus.LEGAL)
+        self.assertTrue(result.may_execute)
+        self.assertEqual(result.rule_reference, "総合ゲームルール Ver.X 条項確認済み")
+
+    def test_checker_cannot_return_non_decision_and_gain_legality(self):
+        registry = RuleRegistry()
+        registry.register("broken", lambda state, action: True, "公式条項確認済み")
+        result = registry.evaluate(object(), ActionProposal("broken", "p1"))
+        self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+        self.assertFalse(result.may_execute)
+
+    def test_duplicate_checker_registration_is_rejected(self):
+        registry = RuleRegistry()
+        checker = lambda state, action: RuleDecision(DecisionStatus.UNKNOWN, "pending")
+        registry.register("x", checker, "official reference")
+        with self.assertRaises(ValueError):
+            registry.register("x", checker, "official reference")
+
+
+if __name__ == "__main__":
+    unittest.main()
