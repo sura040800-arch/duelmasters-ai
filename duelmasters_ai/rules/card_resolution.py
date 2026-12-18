@@ -30,6 +30,9 @@ def move_resolved_card(
     destination_zone_id: str,
     resolution_complete: bool,
     destination_rule_checked: bool,
+    movement_authorization_checked: bool,
+    movement_authorized: bool,
+    destination_tapped: bool,
 ) -> CardMoveResult:
     """Move exactly one resolved card, only after its destination is verified."""
     from duelmasters_ai.game.state import GameState, ZoneState
@@ -41,6 +44,10 @@ def move_resolved_card(
         return stop(DecisionStatus.ILLEGAL, "カードの効果解決が完了していません")
     if not destination_rule_checked:
         return stop(DecisionStatus.UNKNOWN, "カード種類・効果・置換効果から移動先を確認できていません")
+    if not movement_authorization_checked:
+        return stop(DecisionStatus.UNKNOWN, "そのカードを移動させる権限・効果を確認できていません")
+    if not movement_authorized:
+        return stop(DecisionStatus.ILLEGAL, "カード移動を行う権限または効果がありません")
     if not all(x.strip() for x in (player_id, card_instance_id, source_zone_id, destination_zone_id)):
         return stop(DecisionStatus.UNKNOWN, "プレイヤー・カード・ゾーンを特定できません")
     if source_zone_id == destination_zone_id:
@@ -60,12 +67,10 @@ def move_resolved_card(
     if len(matches) != 1:
         return stop(DecisionStatus.ILLEGAL, "カードが指定した移動元ゾーンに存在しません")
     card = matches[0]
-    if card.owner_id != player_id:
-        return stop(DecisionStatus.ILLEGAL, "指定プレイヤーがカードの所有者ではありません")
     if any(c.instance_id == card_instance_id for c in destination.cards):
         return stop(DecisionStatus.UNKNOWN, "移動先に同じカードインスタンスが既に存在します")
 
-    moved = replace(card)
+    moved = replace(card, tapped=destination_tapped)
     new_source = replace(source, cards=tuple(c for c in source.cards if c.instance_id != card_instance_id))
     new_destination = replace(destination, cards=destination.cards + (moved,))
     new_zones = tuple(
