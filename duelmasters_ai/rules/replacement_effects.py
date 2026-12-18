@@ -58,8 +58,10 @@ class ReplacementWindow:
         if self.event.status is ReplacementEventStatus.OPEN:
             if self.event.applied_replacement_id is not None:
                 raise ValueError("未置換イベントに適用済み置換効果は記録できません")
-        elif self.event.applied_replacement_id is None:
+        elif self.event.status is ReplacementEventStatus.REPLACED and self.event.applied_replacement_id is None:
             raise ValueError("置換済みイベントには適用した置換効果IDが必要です")
+        elif self.event.status is ReplacementEventStatus.COMPLETED and self.event.applied_replacement_id is not None:
+            raise ValueError("通常完了イベントに置換効果IDは記録できません")
 
     def register_candidate(
         self,
