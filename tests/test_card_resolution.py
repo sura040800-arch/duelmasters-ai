@@ -22,6 +22,8 @@ class CardResolutionTests(unittest.TestCase):
             player_id="p1", card_instance_id="c1",
             source_zone_id="stack", destination_zone_id="graveyard",
             resolution_complete=True, destination_rule_checked=True,
+            movement_authorization_checked=True, movement_authorized=True,
+            destination_tapped=False,
         )
         defaults.update(kwargs)
         return move_resolved_card(self.state, **defaults)
@@ -43,9 +45,18 @@ class CardResolutionTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, self.state)
 
-    def test_wrong_owner_is_rejected(self):
-        result = self.move(player_id="p2")
+    def test_unauthorized_movement_is_rejected(self):
+        result = self.move(movement_authorized=False)
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+
+    def test_unknown_movement_authority_fails_closed(self):
+        result = self.move(movement_authorization_checked=False)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
+    def test_destination_tapped_state_is_explicit(self):
+        result = self.move(destination_tapped=True)
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertTrue(result.game_state.zones[2].cards[0].tapped)
 
     def test_missing_source_card_is_rejected(self):
         result = self.move(card_instance_id="missing")
