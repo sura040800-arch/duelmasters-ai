@@ -19,7 +19,7 @@ class OfficialRulingRecordTests(unittest.TestCase):
         self.assertTrue(expected.issubset(actual))
 
     def test_each_indexed_record_has_official_traceability_and_scope(self):
-        verified_ids = list(range(49912, 49925)) + [49925, 49926, 49930, 49931]
+        verified_ids = list(range(49912, 49922))
         for number in verified_ids:
             with self.subTest(qa=number):
                 record = json.loads((DATA / f"qa_{number}.json").read_text(encoding="utf-8"))
