@@ -28,6 +28,7 @@ class BattleFlow:
     defender_id: str = ""
     winner_id: str | None = None
     loser_id: str | None = None
+    both_lost: bool = False
     result_trigger_count: int | None = None
     result_triggers_resolved: int = 0
     after_trigger_count: int | None = None
@@ -53,11 +54,13 @@ class BattleFlow:
         if not attacker_id.strip() or not defender_id.strip() or attacker_id == defender_id:
             return self, _unknown("バトルする2体を特定できません")
         if attacker_power > defender_power:
-            winner, loser = attacker_id, defender_id
+            winner, loser, both_lost = attacker_id, defender_id, False
+        elif defender_power > attacker_power:
+            winner, loser, both_lost = defender_id, attacker_id, False
         else:
-            winner, loser = defender_id, attacker_id
+            winner, loser, both_lost = None, None, True
         return BattleFlow(BattlePhase.LOSER_DESTRUCTION, attacker_id, defender_id,
-                          winner, loser), _legal("パワー比較結果を記録しました")
+                          winner, loser, both_lost), _legal("パワー比較結果を記録しました")
 
     def submit_loser_destruction(self, *, destruction_and_replacements_checked: bool,
                                  loser_destroyed_or_replacement_applied: bool):
@@ -68,7 +71,7 @@ class BattleFlow:
         if not loser_destroyed_or_replacement_applied:
             return self, _unknown("敗者への破壊または置換処理の結果が不明です")
         return BattleFlow(BattlePhase.RESULT_TRIGGERS, self.attacker_id, self.defender_id,
-                          self.winner_id, self.loser_id, 0, 0), _legal(
+                          self.winner_id, self.loser_id, self.both_lost, 0, 0), _legal(
             "敗者の破壊・置換処理を確認しました")
 
     def collect_result_triggers(self, *, detection_complete: bool, count: int):
@@ -78,7 +81,7 @@ class BattleFlow:
             return self, _unknown("バトル結果能力を完全に検出できていません")
         phase = BattlePhase.BATTLE_END if count == 0 else BattlePhase.RESULT_TRIGGERS
         return BattleFlow(phase, self.attacker_id, self.defender_id,
-                          self.winner_id, self.loser_id, count, 0), _legal(
+                          self.winner_id, self.loser_id, self.both_lost, count, 0), _legal(
             "バトル結果能力の待機数を記録しました")
 
     def resolve_result_trigger(self, *, resolution_confirmed: bool):
@@ -91,7 +94,7 @@ class BattleFlow:
             return self, _unknown("待機能力数を超えています")
         phase = BattlePhase.BATTLE_END if resolved == self.result_trigger_count else BattlePhase.RESULT_TRIGGERS
         return BattleFlow(phase, self.attacker_id, self.defender_id,
-                          self.winner_id, self.loser_id, self.result_trigger_count,
+                          self.winner_id, self.loser_id, self.both_lost, self.result_trigger_count,
                           resolved), _legal("バトル結果能力の解決を記録しました")
 
     def end_battle(self, *, battle_end_effects_checked: bool):
@@ -100,7 +103,7 @@ class BattleFlow:
         if not battle_end_effects_checked:
             return self, _unknown("バトル中効果の終了を確認できていません")
         return BattleFlow(BattlePhase.AFTER_BATTLE_TRIGGERS, self.attacker_id,
-                          self.defender_id, self.winner_id, self.loser_id,
+                          self.defender_id, self.winner_id, self.loser_id, self.both_lost,
                           self.result_trigger_count, self.result_triggers_resolved,
                           0, 0), _legal("バトル終了を記録しました")
 
