@@ -80,11 +80,16 @@ def determine_execution_cost(execution: CardExecution, *, effective_cost: int | 
                    replace(execution, stage=ExecutionStage.COST_DETERMINED, effective_cost=effective_cost))
 
 
-def mark_execution_mana_paid(execution: CardExecution, *, payment_verified: bool) -> ExecutionResult:
+def mark_execution_mana_paid(execution: CardExecution, *, payment_verified: bool,
+                             paid_card_ids: tuple[str, ...] = ()) -> ExecutionResult:
     if execution.stage != ExecutionStage.COST_DETERMINED:
         return _result(DecisionStatus.ILLEGAL, "コスト確定前にマナ支払いはできません", execution)
     if not payment_verified:
         return _result(DecisionStatus.UNKNOWN, "マナ支払いの検証が未完了です", execution)
+    if execution.from_mana_zone and execution.card_instance_id not in paid_card_ids:
+        return _result(DecisionStatus.ILLEGAL, "マナゾーンから実行するカード自身をタップして支払う必要があります", execution)
+    if len(paid_card_ids) != len(set(paid_card_ids)):
+        return _result(DecisionStatus.UNKNOWN, "支払いに使用したカードIDが重複しています", execution)
     return _result(DecisionStatus.LEGAL, "マナ支払いを確認しました",
                    replace(execution, stage=ExecutionStage.MANA_PAID))
 
