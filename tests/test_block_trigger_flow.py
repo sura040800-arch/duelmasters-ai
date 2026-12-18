@@ -24,7 +24,7 @@ class BlockTriggerFlowTests(unittest.TestCase):
         flow, _ = flow.declare_optional("nonturn", (), declarations_verified=True)
         self.assertEqual(flow.phase, BlockTriggerPhase.NON_TURN_PLAYER_EFFECTS)
         flow, decision = flow.start_effect("n1")
-        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
 
     def test_turn_player_trigger_during_non_turn_resolution_interrupts_after_current_effect(self):
         flow = BlockTriggerFlow("turn", "nonturn", non_turn_effects=("n1", "n2"))
