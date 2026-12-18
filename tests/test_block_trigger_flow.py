@@ -1,0 +1,52 @@
+import unittest
+
+from duelmasters_ai.rules.block_trigger_flow import BlockTriggerFlow, BlockTriggerPhase
+from duelmasters_ai.rules.status import DecisionStatus
+
+
+class BlockTriggerFlowTests(unittest.TestCase):
+    def test_turn_player_declares_and_resolves_before_non_turn_declaration(self):
+        flow = BlockTriggerFlow("turn", "nonturn")
+        flow, decision = flow.declare_optional("turn", ("optional-t",), declarations_verified=True)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        flow, decision = flow.start_effect("optional-t")
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        flow, decision = flow.finish_effect("optional-t", resolution_confirmed=True)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        flow, decision = flow.advance(current_group_complete=True)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(flow.phase, BlockTriggerPhase.NON_TURN_PLAYER_DECLARATIONS)
+
+    def test_non_turn_effects_wait_until_declaration_then_resolve(self):
+        flow = BlockTriggerFlow("turn", "nonturn")
+        flow, _ = flow.declare_optional("turn", (), declarations_verified=True)
+        flow, _ = flow.advance(current_group_complete=True)
+        flow, _ = flow.declare_optional("nonturn", (), declarations_verified=True)
+        self.assertEqual(flow.phase, BlockTriggerPhase.NON_TURN_PLAYER_EFFECTS)
+        flow, decision = flow.start_effect("n1")
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+
+    def test_turn_player_trigger_during_non_turn_resolution_interrupts_after_current_effect(self):
+        flow = BlockTriggerFlow("turn", "nonturn")
+        flow, _ = flow.declare_optional("turn", (), declarations_verified=True)
+        flow, _ = flow.advance(current_group_complete=True)
+        flow, _ = flow.declare_optional("nonturn", ("n1", "n2"), declarations_verified=True)
+        flow, _ = flow.start_effect("n1")
+        flow, _ = flow.finish_effect("n1", resolution_confirmed=True,
+                                     new_turn_effect_ids=("t-new",))
+        self.assertEqual(flow.turn_interrupts, ("t-new",))
+        flow, decision = flow.start_effect("t-new")
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        flow, _ = flow.finish_effect("t-new", resolution_confirmed=True)
+        flow, decision = flow.start_effect("n2")
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+
+    def test_wrong_player_cannot_make_declaration(self):
+        flow = BlockTriggerFlow("turn", "nonturn")
+        next_flow, decision = flow.declare_optional("nonturn", (), declarations_verified=True)
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(next_flow, flow)
+
+
+if __name__ == "__main__":
+    unittest.main()
