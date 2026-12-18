@@ -4,7 +4,8 @@ from .card_resolution import CardMoveResult, move_resolved_card
 from .card_play_resolution import CardPlayResolution, resolve_basic_card_play
 from .effect_sequence import EffectResolutionSequence, EffectSequenceStatus
 from .effect_ordering import EffectClass, EffectQueue, PendingEffect
-from .battle_flow import BattleFlow, BattlePhase\nfrom .block_flow import BlockFlow, BlockPhase
+from .battle_flow import BattleFlow, BattlePhase
+from .block_flow import BlockFlow, BlockPhase
 from .card_execution import (CardExecution, ExecutionResult, ExecutionStage, declare_card_execution, mark_civilizations_paid, determine_execution_cost, mark_execution_mana_paid, mark_pre_execution_done, mark_card_executed)
 from .draw_process import DrawPhase, DrawProcess
 from .mana_payment import ManaPaymentResult, ManaSourceFacts, pay_mana_cost
