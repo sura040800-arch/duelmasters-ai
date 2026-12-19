@@ -29,6 +29,16 @@ class EffectBatchTests(unittest.TestCase):
         _, q = q.finish("resolving", confirmed=True)
         self.assertEqual(q.choices()[1], ("new-active",))
 
+    def test_turn_player_effect_waiting_during_non_turn_resolution_takes_priority_afterward(self):
+        q = self.add(self.q, "nonactive-current", "nonactive", EffectClass.OTHER, "current")
+        _, q = q.declare("nonactive-current")
+        q = self.add(q, "active-triggered", "active", EffectClass.OTHER, "new-active")
+        q = self.add(q, "nonactive-waiting", "nonactive", EffectClass.OTHER, "old-nonactive")
+        decision, unchanged = q.choices()
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, ())
+        _, q = q.finish("nonactive-current", confirmed=True)
+        self.assertEqual(q.choices()[1], ("active-triggered",))
     def test_non_special_new_event_does_not_claim_101_4g_priority(self):
         q = self.add(self.q, "old", "active", EffectClass.S_TRIGGER, "old")
         _, q = q.declare("old")
