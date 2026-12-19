@@ -34,7 +34,8 @@ def execute_mana_charge_action(
     card_instance_id: str,
     charges_made: int,
     allowed_charges: int,
-    is_multicolor_card: bool,
+    civilization_count: int | None,
+    card_civilizations_checked: bool,
     placement_effects_checked: bool,
 ) -> ManaChargeActionResult:
     """Execute one ordinary charge only during the active player's charge step."""
@@ -55,6 +56,8 @@ def execute_mana_charge_action(
         return stop(DecisionStatus.UNKNOWN, "ターンカーソルとゲーム状態のターンプレイヤーが一致しません")
     if player_id != turn.active_player_id:
         return stop(DecisionStatus.ILLEGAL, "ターンプレイヤー以外は通常のマナチャージを行えません")
+    if not card_civilizations_checked or civilization_count is None or civilization_count < 0:
+        return stop(DecisionStatus.UNKNOWN, "カード全体の文明数を公式カード情報から確認できていません")
     if charges_made < 0 or allowed_charges < 0:
         return stop(DecisionStatus.UNKNOWN, "マナチャージ回数が不正です")
 
@@ -66,7 +69,7 @@ def execute_mana_charge_action(
         card_instance_id=card_instance_id,
         charges_already_made=charges_made,
         allowed_charges_this_step=allowed_charges,
-        is_multicolor_card=is_multicolor_card,
+        is_multicolor_card=civilization_count > 1,
         placement_effects_checked=placement_effects_checked,
     )
     if moved.decision.status is not DecisionStatus.LEGAL:
