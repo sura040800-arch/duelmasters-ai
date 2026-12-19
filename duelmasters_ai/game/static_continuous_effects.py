@@ -177,3 +177,94 @@ def project_static_power(
         applicable_effect_ids=applicable,
         modifiers=modifiers,
     )
+
+
+
+@dataclass(frozen=True)
+class AbilityModifier:
+    """Explicit ability grants/removals supplied by a verified effect interpreter.
+
+    Values are stable ability identifiers, not guessed keyword text.
+    """
+    effect_id: str
+    grant_ability_ids: frozenset[str] = frozenset()
+    remove_ability_ids: frozenset[str] = frozenset()
+
+    def validate(self) -> tuple[str, ...]:
+        errors: list[str] = []
+        if not self.effect_id.strip():
+            errors.append("effect_id は空にできません")
+        if any(not value.strip() for value in self.grant_ability_ids):
+            errors.append("付与する ability_id に空文字があります")
+        if any(not value.strip() for value in self.remove_ability_ids):
+            errors.append("無効化する ability_id に空文字があります")
+        if self.grant_ability_ids & self.remove_ability_ids:
+            errors.append("同一効果内で同じ能力を付与・無効化できません")
+        return tuple(errors)
+
+
+@dataclass(frozen=True)
+class AbilityProjection:
+    base_ability_ids: frozenset[str]
+    effective_ability_ids: frozenset[str]
+    applied_effect_ids: tuple[str, ...]
+
+
+def project_abilities(
+    *,
+    base_ability_ids: frozenset[str],
+    applicable_effect_ids: tuple[str, ...],
+    modifiers: tuple[AbilityModifier, ...],
+) -> AbilityProjection | None:
+    """Project explicit ability grants/removals without inventing precedence.
+
+    If simultaneously applicable effects both grant and remove the same
+    ability, return None rather than choosing an unsupported order.
+    """
+    if any(not value.strip() for value in base_ability_ids):
+        return None
+    if len(applicable_effect_ids) != len(set(applicable_effect_ids)):
+        return None
+    by_id: dict[str, AbilityModifier] = {}
+    for modifier in modifiers:
+        if modifier.validate() or modifier.effect_id in by_id:
+            return None
+        by_id[modifier.effect_id] = modifier
+    if any(effect_id not in by_id for effect_id in applicable_effect_ids):
+        return None
+    grants: set[str] = set()
+    removals: set[str] = set()
+    for effect_id in applicable_effect_ids:
+        modifier = by_id[effect_id]
+        grants.update(modifier.grant_ability_ids)
+        removals.update(modifier.remove_ability_ids)
+    if grants & removals:
+        return None
+    effective = (set(base_ability_ids) | grants) - removals
+    return AbilityProjection(
+        base_ability_ids=base_ability_ids,
+        effective_ability_ids=frozenset(effective),
+        applied_effect_ids=applicable_effect_ids,
+    )
+
+
+def project_static_abilities(
+    *,
+    base_ability_ids: frozenset[str],
+    element: ElementCharacteristics,
+    effects: tuple[StaticContinuousEffect, ...],
+    source_zones: dict[str, str],
+    modifiers: tuple[AbilityModifier, ...],
+) -> AbilityProjection | None:
+    """Evaluate current static applicability, then project explicit abilities."""
+    try:
+        applicable = applicable_static_effect_ids(
+            effects, element, source_zones=source_zones
+        )
+    except ValueError:
+        return None
+    return project_abilities(
+        base_ability_ids=base_ability_ids,
+        applicable_effect_ids=applicable,
+        modifiers=modifiers,
+    )
