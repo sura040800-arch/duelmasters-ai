@@ -19,7 +19,7 @@ class ManaChargeActionIntegrationTests(unittest.TestCase):
         self.args = dict(
             player_id="p1", hand_zone_id="hand-p1", mana_zone_id="mana-p1",
             card_instance_id="c1", charges_made=0, allowed_charges=1,
-            is_multicolor_card=False, placement_effects_checked=True,
+            civilization_count=1, card_civilizations_checked=True, placement_effects_checked=True,
         )
 
     def test_charge_is_integrated_with_turn_step_and_state(self):
@@ -48,6 +48,18 @@ class ManaChargeActionIntegrationTests(unittest.TestCase):
         result = execute_mana_charge_action(self.state, wrong_turn, **self.args)
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, self.state)
+
+    def test_unverified_civilizations_do_not_execute(self):
+        args = dict(self.args, card_civilizations_checked=False)
+        result = execute_mana_charge_action(self.state, self.turn, **args)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
+    def test_multicolor_card_enters_tapped_from_verified_count(self):
+        args = dict(self.args, civilization_count=2)
+        result = execute_mana_charge_action(self.state, self.turn, **args)
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertTrue(result.game_state.zones[1].cards[0].tapped)
 
     def test_unknown_placement_effects_do_not_execute(self):
         args = dict(self.args, placement_effects_checked=False)
