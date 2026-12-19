@@ -1,0 +1,21 @@
+{
+  "checked_at_utc": "2026-12-19T05:21:52.423571+00:00",
+  "sources": {
+    "comprehensive_rules": {
+      "url": "https://dm.takaratomy.co.jp/rule/rulechange/",
+      "sha256": "d7a17a0515cc201abd36c146659f19f696a11f6915e16d89808dd1d12eefa02b",
+      "http_status": 200
+    },
+    "latest_rulings": {
+      "url": "https://dm.takaratomy.co.jp/rule/rulechange/change/",
+      "sha256": "43b1d18ad4b0936a7df9d2b473c86465bf91f665651be4eeb0212a3afa047bf0",
+      "http_status": 200
+    },
+    "card_qa_index": {
+      "url": "https://dm.takaratomy.co.jp/rule/qa/",
+      "sha256": "284b3192b029d6aee8458b0538e0c0b8e748207047a43507a7c9278c9cfb62fc",
+      "http_status": 200
+    }
+  },
+  "fetch_errors": []
+}
