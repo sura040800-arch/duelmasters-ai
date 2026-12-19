@@ -13,6 +13,6 @@ __all__ = [
     "AbilityDefinition", "AbilityKind", "CardCatalog", "CardDefinition", "CardFaceDefinition",
     "CardIdentityOverlay", "ShieldOriginLink", "LeaveShieldReturnWatch", "ContinuousEffectState",
     "ContinuousEffectDuration", "ContinuousEffectOrigin", "ContinuousEffectRecord", "snapshot_resolution_values",
-    "CharacteristicCheckTiming", "ElementCharacteristics", "StaticContinuousEffect", "applicable_static_effect_ids", "zone_entry_characteristics_are_ready", "PowerModifier", "PowerProjection", "project_power",
+    "CharacteristicCheckTiming", "ElementCharacteristics", "StaticContinuousEffect", "applicable_static_effect_ids", "zone_entry_characteristics_are_ready", "PowerModifier", "PowerProjection", "project_power", "PowerModifier", "PowerProjection", "project_power",
     "TURN_STEP_ORDER", "TurnCursor", "TurnStep",
 ]
