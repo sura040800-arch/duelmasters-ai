@@ -3,6 +3,7 @@ import unittest
 from duelmasters_ai.game.static_continuous_effects import (
     CharacteristicCheckTiming, ElementCharacteristics, StaticContinuousEffect,
     applicable_static_effect_ids, zone_entry_characteristics_are_ready,
+    PowerModifier, project_power,
 )
 
 
@@ -75,6 +76,44 @@ class StaticContinuousEffectTests(unittest.TestCase):
             applicable_static_effect_ids(
                 (effect, effect), self.element, source_zones={"s1": "battlefield"}
             )
+
+
+    def test_additive_power_modifiers_apply_simultaneously(self):
+        result = project_power(
+            base_power=4000,
+            applicable_effect_ids=("a", "b"),
+            modifiers=(PowerModifier("a", 1000), PowerModifier("b", 2000)),
+        )
+        self.assertEqual(7000, result.effective_power)
+        self.assertEqual(("a", "b"), result.applied_effect_ids)
+
+    def test_unknown_base_power_fails_closed(self):
+        self.assertIsNone(project_power(
+            base_power=None,
+            applicable_effect_ids=("a",),
+            modifiers=(PowerModifier("a", 1000),),
+        ))
+
+    def test_missing_or_duplicate_modifier_fails_closed(self):
+        self.assertIsNone(project_power(
+            base_power=4000,
+            applicable_effect_ids=("a", "b"),
+            modifiers=(PowerModifier("a", 1000),),
+        ))
+        self.assertIsNone(project_power(
+            base_power=4000,
+            applicable_effect_ids=("a",),
+            modifiers=(PowerModifier("a", 1000), PowerModifier("a", 2000)),
+        ))
+
+    def test_non_applicable_modifier_is_not_applied(self):
+        result = project_power(
+            base_power=4000,
+            applicable_effect_ids=("a",),
+            modifiers=(PowerModifier("a", 1000), PowerModifier("b", 9000)),
+        )
+        self.assertEqual(5000, result.effective_power)
+        self.assertEqual(("a",), result.applied_effect_ids)
 
 
 if __name__ == "__main__":
