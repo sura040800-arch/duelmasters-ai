@@ -150,3 +150,30 @@ def project_power(
         effective_power=base_power + total,
         applied_effect_ids=applicable_effect_ids,
     )
+
+
+
+def project_static_power(
+    *,
+    element: ElementCharacteristics,
+    base_power: int | None,
+    effects: tuple[StaticContinuousEffect, ...],
+    source_zones: dict[str, str],
+    modifiers: tuple[PowerModifier, ...],
+) -> PowerProjection | None:
+    """Evaluate current static-effect applicability, then project additive power.
+
+    The caller must provide already verified effect predicates and modifier
+    amounts. This function does not infer either from printed card text.
+    """
+    try:
+        applicable = applicable_static_effect_ids(
+            effects, element, source_zones=source_zones
+        )
+    except ValueError:
+        return None
+    return project_power(
+        base_power=base_power,
+        applicable_effect_ids=applicable,
+        modifiers=modifiers,
+    )
