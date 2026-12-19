@@ -5,6 +5,7 @@ from .card_definition import AbilityDefinition, AbilityKind, CardCatalog, CardDe
 from .continuous_effects import CardIdentityOverlay, ShieldOriginLink, LeaveShieldReturnWatch
 from .effect_state import ContinuousEffectState
 from .continuous_effect_runtime import ContinuousEffectDuration, ContinuousEffectOrigin, ContinuousEffectRecord, snapshot_resolution_values
+from .static_continuous_effects import (CharacteristicCheckTiming, ElementCharacteristics, StaticContinuousEffect, applicable_static_effect_ids, zone_entry_characteristics_are_ready)
 from .turn import TURN_STEP_ORDER, TurnCursor, TurnStep
 
 __all__ = [
@@ -12,5 +13,6 @@ __all__ = [
     "AbilityDefinition", "AbilityKind", "CardCatalog", "CardDefinition", "CardFaceDefinition",
     "CardIdentityOverlay", "ShieldOriginLink", "LeaveShieldReturnWatch", "ContinuousEffectState",
     "ContinuousEffectDuration", "ContinuousEffectOrigin", "ContinuousEffectRecord", "snapshot_resolution_values",
+    "CharacteristicCheckTiming", "ElementCharacteristics", "StaticContinuousEffect", "applicable_static_effect_ids", "zone_entry_characteristics_are_ready",
     "TURN_STEP_ORDER", "TurnCursor", "TurnStep",
 ]
