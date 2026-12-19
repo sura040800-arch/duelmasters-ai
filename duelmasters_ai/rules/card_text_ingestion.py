@@ -8,7 +8,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from duelmasters_ai.game.card_definition import AbilityDefinition, AbilityKind, CardFaceDefinition
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from duelmasters_ai.game.card_definition import CardFaceDefinition
 from duelmasters_ai.rules.status import DecisionStatus, RuleDecision
 
 SOURCE = "カード面に収録された印刷テキスト（原文保持。ルール判定ではない）"
@@ -75,11 +78,13 @@ def ingest_printed_text(face: CardFaceDefinition) -> PrintedTextIngestion:
 def promote_verified_ability(
     record: PrintedTextRecord,
     *,
-    official_kind: AbilityKind,
+    official_kind: str,
     official_source_checked: bool,
     ability_id: str,
 ) -> tuple[RuleDecision, AbilityDefinition | None]:
     """Create a typed ability only after an explicit official-source check."""
+    from duelmasters_ai.game.card_definition import AbilityDefinition, AbilityKind
+
     if not official_source_checked:
         return (
             RuleDecision(DecisionStatus.UNKNOWN, "公式カード情報・裁定の確認が未完了です", SOURCE),
