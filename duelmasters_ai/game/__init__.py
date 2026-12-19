@@ -5,7 +5,7 @@ from .card_definition import AbilityDefinition, AbilityKind, CardCatalog, CardDe
 from .continuous_effects import CardIdentityOverlay, ShieldOriginLink, LeaveShieldReturnWatch
 from .effect_state import ContinuousEffectState
 from .continuous_effect_runtime import ContinuousEffectDuration, ContinuousEffectOrigin, ContinuousEffectRecord, snapshot_resolution_values
-from .static_continuous_effects import (CharacteristicCheckTiming, ElementCharacteristics, StaticContinuousEffect, applicable_static_effect_ids, zone_entry_characteristics_are_ready, PowerModifier, PowerProjection, project_power, project_static_power, AbilityModifier, AbilityProjection, project_abilities, project_static_abilities)
+from .static_continuous_effects import (CharacteristicCheckTiming, ElementCharacteristics, StaticContinuousEffect, applicable_static_effect_ids, zone_entry_characteristics_are_ready, PowerModifier, PowerProjection, project_power, project_static_power, AbilityModifier, AbilityProjection, project_abilities, project_static_abilities, StaticCharacteristicProjection, project_static_characteristics)
 from .turn import TURN_STEP_ORDER, TurnCursor, TurnStep
 
 __all__ = [
@@ -13,6 +13,6 @@ __all__ = [
     "AbilityDefinition", "AbilityKind", "CardCatalog", "CardDefinition", "CardFaceDefinition",
     "CardIdentityOverlay", "ShieldOriginLink", "LeaveShieldReturnWatch", "ContinuousEffectState",
     "ContinuousEffectDuration", "ContinuousEffectOrigin", "ContinuousEffectRecord", "snapshot_resolution_values",
-    "CharacteristicCheckTiming", "ElementCharacteristics", "StaticContinuousEffect", "applicable_static_effect_ids", "zone_entry_characteristics_are_ready", "PowerModifier", "PowerProjection", "project_power", "project_static_power", "AbilityModifier", "AbilityProjection", "project_abilities", "project_static_abilities",
+    "CharacteristicCheckTiming", "ElementCharacteristics", "StaticContinuousEffect", "applicable_static_effect_ids", "zone_entry_characteristics_are_ready", "PowerModifier", "PowerProjection", "project_power", "project_static_power", "AbilityModifier", "AbilityProjection", "project_abilities", "project_static_abilities", "StaticCharacteristicProjection", "project_static_characteristics",
     "TURN_STEP_ORDER", "TurnCursor", "TurnStep",
 ]
