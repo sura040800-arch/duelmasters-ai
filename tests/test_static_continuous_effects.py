@@ -3,7 +3,7 @@ import unittest
 from duelmasters_ai.game.static_continuous_effects import (
     CharacteristicCheckTiming, ElementCharacteristics, StaticContinuousEffect,
     applicable_static_effect_ids, zone_entry_characteristics_are_ready,
-    PowerModifier, project_power,
+    PowerModifier, project_power, project_static_power,
 )
 
 
@@ -114,6 +114,42 @@ class StaticContinuousEffectTests(unittest.TestCase):
         )
         self.assertEqual(5000, result.effective_power)
         self.assertEqual(("a",), result.applied_effect_ids)
+
+
+    def test_static_applicability_drives_power_projection(self):
+        effects = (
+            StaticContinuousEffect(
+                "light-buff", "source-1", "battlefield", "battlefield",
+                required_civilizations=frozenset({"光"}),
+            ),
+            StaticContinuousEffect(
+                "fire-buff", "source-2", "battlefield", "battlefield",
+                required_civilizations=frozenset({"火"}),
+            ),
+        )
+        result = project_static_power(
+            element=self.element,
+            base_power=3000,
+            effects=effects,
+            source_zones={"source-1": "battlefield", "source-2": "battlefield"},
+            modifiers=(PowerModifier("light-buff", 2000), PowerModifier("fire-buff", 5000)),
+        )
+        self.assertEqual(5000, result.effective_power)
+        self.assertEqual(("light-buff",), result.applied_effect_ids)
+
+    def test_static_power_projection_stops_when_source_leaves_zone(self):
+        effect = StaticContinuousEffect(
+            "buff", "source-1", "battlefield", "battlefield",
+        )
+        result = project_static_power(
+            element=self.element,
+            base_power=3000,
+            effects=(effect,),
+            source_zones={"source-1": "graveyard"},
+            modifiers=(PowerModifier("buff", 2000),),
+        )
+        self.assertEqual(3000, result.effective_power)
+        self.assertEqual((), result.applied_effect_ids)
 
 
 if __name__ == "__main__":
