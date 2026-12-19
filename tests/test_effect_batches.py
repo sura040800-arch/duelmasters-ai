@@ -46,6 +46,12 @@ class EffectBatchTests(unittest.TestCase):
         self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(unchanged, q)
 
+    def test_101_4g_cannot_be_claimed_during_an_ordinary_effect(self):
+        q = self.add(self.q, "ordinary", "active", EffectClass.OTHER, "ordinary")
+        _, q = q.declare("ordinary")
+        decision, unchanged = q.add("new-trigger", "active", EffectClass.S_TRIGGER, "new", triggered_during_special_resolution=True)
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, q)
     def test_effects_wait_until_current_effect_finishes(self):
         q = self.add(self.q, "one", "active", EffectClass.OTHER, "b1")
         _, q = q.declare("one")
