@@ -16,7 +16,7 @@ class IntegratedTurnAdvanceTests(unittest.TestCase):
     def test_normal_turn_handoff_updates_cursor_and_game_state_atomically(self):
         result = advance_integrated_turn(
             self.state, self.cursor, no_pending_effects=True,
-            turn_player_has_no_more_actions=True, next_active_player_id="p2", pending_cards_cleared=True, pending_cards_cleared=True,
+            turn_player_has_no_more_actions=True, next_active_player_id="p2", pending_cards_cleared=True,
         )
         self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
         self.assertEqual(result.cursor.active_player_id, "p2")
