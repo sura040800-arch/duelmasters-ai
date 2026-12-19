@@ -21,11 +21,12 @@ class EffectBatchTests(unittest.TestCase):
         self.assertEqual(set(q.choices()[1]), {"a1", "a2"})
 
     def test_new_special_batch_during_special_resolution_preempts_older_batch(self):
-        q = self.add(self.q, "old", "active", EffectClass.S_TRIGGER, "old")
-        _, q = q.declare("old")
+        q = self.add(self.q, "resolving", "active", EffectClass.S_TRIGGER, "current")
+        q = self.add(q, "older-waiting", "nonactive", EffectClass.S_TRIGGER, "older")
+        _, q = q.declare("resolving")
         q = self.add(q, "new-active", "active", EffectClass.G_STRIKE, "new", triggered_during_special_resolution=True)
         q = self.add(q, "new-nonactive", "nonactive", EffectClass.S_BACK, "new", triggered_during_special_resolution=True)
-        _, q = q.finish("old", confirmed=True)
+        _, q = q.finish("resolving", confirmed=True)
         self.assertEqual(q.choices()[1], ("new-active",))
 
     def test_non_special_new_event_does_not_claim_101_4g_priority(self):
