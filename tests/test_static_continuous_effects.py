@@ -3,7 +3,7 @@ import unittest
 from duelmasters_ai.game.static_continuous_effects import (
     CharacteristicCheckTiming, ElementCharacteristics, StaticContinuousEffect,
     applicable_static_effect_ids, zone_entry_characteristics_are_ready,
-    PowerModifier, project_power, project_static_power,
+    PowerModifier, project_power, project_static_power, AbilityModifier, project_abilities, project_static_abilities,
 )
 
 
@@ -150,6 +150,58 @@ class StaticContinuousEffectTests(unittest.TestCase):
         )
         self.assertEqual(3000, result.effective_power)
         self.assertEqual((), result.applied_effect_ids)
+
+
+    def test_explicit_ability_grant_and_removal(self):
+        result = project_abilities(
+            base_ability_ids=frozenset({"blocker", "draw"}),
+            applicable_effect_ids=("grant", "remove"),
+            modifiers=(
+                AbilityModifier("grant", grant_ability_ids=frozenset({"shield_trigger"})),
+                AbilityModifier("remove", remove_ability_ids=frozenset({"draw"})),
+            ),
+        )
+        self.assertEqual(
+            frozenset({"blocker", "shield_trigger"}),
+            result.effective_ability_ids,
+        )
+
+    def test_conflicting_simultaneous_ability_changes_fail_closed(self):
+        result = project_abilities(
+            base_ability_ids=frozenset({"blocker"}),
+            applicable_effect_ids=("grant", "remove"),
+            modifiers=(
+                AbilityModifier("grant", grant_ability_ids=frozenset({"draw"})),
+                AbilityModifier("remove", remove_ability_ids=frozenset({"draw"})),
+            ),
+        )
+        self.assertIsNone(result)
+
+    def test_static_applicability_drives_ability_projection(self):
+        effect = StaticContinuousEffect(
+            "grant", "source-1", "battlefield", "battlefield",
+            required_civilizations=frozenset({"光"}),
+        )
+        result = project_static_abilities(
+            base_ability_ids=frozenset({"blocker"}),
+            element=self.element,
+            effects=(effect,),
+            source_zones={"source-1": "battlefield"},
+            modifiers=(AbilityModifier("grant", grant_ability_ids=frozenset({"draw"})),),
+        )
+        self.assertEqual(frozenset({"blocker", "draw"}), result.effective_ability_ids)
+
+    def test_missing_or_duplicate_ability_modifier_fails_closed(self):
+        self.assertIsNone(project_abilities(
+            base_ability_ids=frozenset(),
+            applicable_effect_ids=("a",),
+            modifiers=(),
+        ))
+        self.assertIsNone(project_abilities(
+            base_ability_ids=frozenset(),
+            applicable_effect_ids=("a",),
+            modifiers=(AbilityModifier("a"), AbilityModifier("a")),
+        ))
 
 
 if __name__ == "__main__":
