@@ -1,0 +1,35 @@
+name: Watch official Duel Masters rules and rulings
+on:
+  schedule:
+    - cron: '17 0 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+jobs:
+  check-official-sources:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Detect official source changes
+        id: watch
+        run: python .github/scripts/check_official_updates.py
+      - name: Open review issue when a source changes or cannot be checked
+        if: steps.watch.outputs.changed == 'true' && steps.watch.outputs.first_run != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create \
+            --title "Official Duel Masters rules/rulings need review" \
+            --body-file official-update-report.md \
+            --label "rules-update-review" || true
+      - name: Save latest source fingerprints
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add data/official_sources/watch_state.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update official rules source fingerprints"
+            git push
+          fi
