@@ -1,0 +1,66 @@
+import unittest
+
+from duelmasters_ai.game.state import GameState, PlayerState
+from duelmasters_ai.game.turn import TurnCursor, TurnStep
+from duelmasters_ai.rules.turn_advance import advance_integrated_turn
+from duelmasters_ai.rules.status import DecisionStatus
+
+
+class IntegratedTurnAdvanceTests(unittest.TestCase):
+    def setUp(self):
+        self.state = GameState(
+            (PlayerState("p1"), PlayerState("p2")), (), "p1",
+        )
+        self.cursor = TurnCursor(1, "p1", TurnStep.TURN_END)
+
+    def test_normal_turn_handoff_updates_cursor_and_game_state_atomically(self):
+        result = advance_integrated_turn(
+            self.state, self.cursor, no_pending_effects=True,
+            turn_player_has_no_more_actions=True, next_active_player_id="p2",
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.cursor.active_player_id, "p2")
+        self.assertEqual(result.game_state.active_player_id, "p2")
+        self.assertEqual(result.cursor.turn_number, 2)
+        self.assertEqual(result.game_state.revision, 1)
+
+    def test_extra_turn_keeps_same_player_in_both(self):
+        result = advance_integrated_turn(
+            self.state, self.cursor, no_pending_effects=True,
+            turn_player_has_no_more_actions=True, extra_turn_granted=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.cursor.active_player_id, "p1")
+        self.assertEqual(result.game_state.active_player_id, "p1")
+
+    def test_unknown_next_player_does_not_mutate(self):
+        result = advance_integrated_turn(
+            self.state, self.cursor, no_pending_effects=True,
+            turn_player_has_no_more_actions=True, next_active_player_id="p3",
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+        self.assertEqual(result.cursor, self.cursor)
+
+    def test_cursor_state_mismatch_does_not_mutate(self):
+        wrong = TurnCursor(1, "p2", TurnStep.TURN_END)
+        result = advance_integrated_turn(
+            self.state, wrong, no_pending_effects=True,
+            turn_player_has_no_more_actions=True, next_active_player_id="p2",
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+        self.assertEqual(result.cursor, wrong)
+
+    def test_pending_effects_block_both_updates(self):
+        result = advance_integrated_turn(
+            self.state, self.cursor, no_pending_effects=False,
+            turn_player_has_no_more_actions=True, next_active_player_id="p2",
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+        self.assertEqual(result.cursor, self.cursor)
+
+
+if __name__ == "__main__":
+    unittest.main()
