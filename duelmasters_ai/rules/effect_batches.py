@@ -23,6 +23,7 @@ class EffectBatchQueue:
     non_turn_player_id: str
     pending: tuple[BatchedPendingEffect, ...] = ()
     resolving_effect_id: str | None = None
+    resolving_effect_class: EffectClass | None = None
     priority_batch_id: str | None = None
 
     def add(self, effect_id: str, controller_id: str, effect_class: EffectClass, batch_id: str, *, triggered_during_special_resolution: bool = False):
@@ -34,12 +35,12 @@ class EffectBatchQueue:
             return _unknown("効果コントローラーを確認できません"), self
         if any(x.effect_id == effect_id for x in self.pending) or effect_id == self.resolving_effect_id:
             return _unknown("効果IDが重複しています"), self
-        if triggered_during_special_resolution and effect_class not in SPECIAL_CLASSES:
-            return _unknown("101.4gの優先対象ではありません"), self
+        if triggered_during_special_resolution and (self.resolving_effect_class not in SPECIAL_CLASSES or effect_class not in SPECIAL_CLASSES):
+            return _unknown("101.4gはS・トリガー等の解決中に新たに待機したS・トリガー等に限られます"), self
         order = max((x.arrival_order for x in self.pending), default=-1) + 1
         item = BatchedPendingEffect(effect_id, controller_id, effect_class, batch_id, order)
         priority = batch_id if triggered_during_special_resolution else self.priority_batch_id
-        return RuleDecision(DecisionStatus.LEGAL, "待機効果を同時発生バッチに登録しました", SOURCE), EffectBatchQueue(self.turn_player_id, self.non_turn_player_id, self.pending + (item,), self.resolving_effect_id, priority)
+        return RuleDecision(DecisionStatus.LEGAL, "待機効果を同時発生バッチに登録しました", SOURCE), EffectBatchQueue(self.turn_player_id, self.non_turn_player_id, self.pending + (item,), self.resolving_effect_id, self.resolving_effect_class, priority)
 
     def choices(self):
         if self.resolving_effect_id is not None:
@@ -60,13 +61,13 @@ class EffectBatchQueue:
         decision, choices = self.choices()
         if decision.status is not DecisionStatus.LEGAL or effect_id not in choices:
             return _unknown("現在選択できない効果です"), self
-        return RuleDecision(DecisionStatus.LEGAL, "効果の解決を開始しました", SOURCE), EffectBatchQueue(self.turn_player_id, self.non_turn_player_id, self.pending, effect_id, self.priority_batch_id)
+        return RuleDecision(DecisionStatus.LEGAL, "効果の解決を開始しました", SOURCE), EffectBatchQueue(self.turn_player_id, self.non_turn_player_id, self.pending, effect_id, next(x.effect_class for x in self.pending if x.effect_id == effect_id), self.priority_batch_id)
 
     def finish(self, effect_id: str, *, confirmed: bool):
         if self.resolving_effect_id != effect_id or not confirmed:
             return _unknown("解決中の効果または完了事実を確認できません"), self
         remaining = tuple(x for x in self.pending if x.effect_id != effect_id)
-        return RuleDecision(DecisionStatus.LEGAL, "効果の解決完了を記録しました", SOURCE), EffectBatchQueue(self.turn_player_id, self.non_turn_player_id, remaining, None, self.priority_batch_id)
+        return RuleDecision(DecisionStatus.LEGAL, "効果の解決完了を記録しました", SOURCE), EffectBatchQueue(self.turn_player_id, self.non_turn_player_id, remaining, None, None, self.priority_batch_id)
 
 def _unknown(reason):
     return RuleDecision(DecisionStatus.UNKNOWN, reason, SOURCE)
