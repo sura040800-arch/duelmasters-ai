@@ -268,3 +268,54 @@ def project_static_abilities(
         applicable_effect_ids=applicable,
         modifiers=modifiers,
     )
+
+
+
+@dataclass(frozen=True)
+class StaticCharacteristicProjection:
+    """Combined read-only projection; never mutates printed card data or GameState."""
+    element_instance_id: str
+    power: PowerProjection | None
+    abilities: AbilityProjection | None
+    applied_effect_ids: tuple[str, ...]
+
+
+def project_static_characteristics(
+    *,
+    element: ElementCharacteristics,
+    base_power: int | None,
+    base_ability_ids: frozenset[str],
+    effects: tuple[StaticContinuousEffect, ...],
+    source_zones: dict[str, str],
+    power_modifiers: tuple[PowerModifier, ...],
+    ability_modifiers: tuple[AbilityModifier, ...],
+) -> StaticCharacteristicProjection | None:
+    """Build one consistent snapshot for the supported characteristic types.
+
+    Both projections use the same currently applicable effect IDs. If either
+    side is incomplete or ambiguous, the combined result is UNKNOWN (None).
+    """
+    try:
+        applicable = applicable_static_effect_ids(
+            effects, element, source_zones=source_zones
+        )
+    except ValueError:
+        return None
+    power = project_power(
+        base_power=base_power,
+        applicable_effect_ids=applicable,
+        modifiers=power_modifiers,
+    )
+    abilities = project_abilities(
+        base_ability_ids=base_ability_ids,
+        applicable_effect_ids=applicable,
+        modifiers=ability_modifiers,
+    )
+    if power is None or abilities is None:
+        return None
+    return StaticCharacteristicProjection(
+        element_instance_id=element.instance_id,
+        power=power,
+        abilities=abilities,
+        applied_effect_ids=applicable,
+    )
