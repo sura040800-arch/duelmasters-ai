@@ -53,12 +53,31 @@ class TurnSequenceTests(unittest.TestCase):
         next_cursor, result = cursor.advance(
             no_pending_effects=True,
             turn_player_has_no_more_actions=True,
+            next_active_player_id="p1",
         )
         self.assertEqual(next_cursor.turn_number, 5)
         self.assertEqual(next_cursor.step, TurnStep.TURN_START)
-        self.assertEqual(next_cursor.active_player_id, "p2")
+        self.assertEqual(next_cursor.active_player_id, "p1")
         self.assertEqual(result.status, DecisionStatus.LEGAL)
 
+    def test_end_of_turn_requires_next_player(self):
+        cursor = TurnCursor(4, "p2", TurnStep.TURN_END)
+        next_cursor, result = cursor.advance(no_pending_effects=True, turn_player_has_no_more_actions=True)
+        self.assertIsNone(next_cursor)
+        self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+
+    def test_normal_turn_cannot_pass_to_same_player(self):
+        cursor = TurnCursor(4, "p2", TurnStep.TURN_END)
+        next_cursor, result = cursor.advance(no_pending_effects=True, turn_player_has_no_more_actions=True, next_active_player_id="p2")
+        self.assertIsNone(next_cursor)
+        self.assertEqual(result.status, DecisionStatus.ILLEGAL)
+
+    def test_extra_turn_keeps_same_player(self):
+        cursor = TurnCursor(4, "p2", TurnStep.TURN_END)
+        next_cursor, result = cursor.advance(no_pending_effects=True, turn_player_has_no_more_actions=True, extra_turn_granted=True)
+        self.assertEqual(next_cursor.active_player_id, "p2")
+        self.assertEqual(next_cursor.turn_number, 5)
+        self.assertEqual(result.status, DecisionStatus.LEGAL)
     def test_invalid_turn_number_is_rejected(self):
         with self.assertRaises(ValueError):
             TurnCursor(0, "p1")
