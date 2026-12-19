@@ -8,6 +8,8 @@ perform general characteristic-layer calculations.
 from dataclasses import dataclass
 from enum import Enum
 
+from .card_definition import CardDefinition
+
 
 class CharacteristicCheckTiming(str, Enum):
     ZONE_ENTRY_CHARACTERISTICS = "zone_entry_characteristics"
@@ -318,4 +320,51 @@ def project_static_characteristics(
         power=power,
         abilities=abilities,
         applied_effect_ids=applicable,
+    )
+
+
+def project_card_face_characteristics(
+    *,
+    definition: CardDefinition,
+    face_id: str,
+    instance_id: str,
+    zone_id: str,
+    effects: tuple[StaticContinuousEffect, ...],
+    source_zones: dict[str, str],
+    power_modifiers: tuple[PowerModifier, ...],
+    ability_modifiers: tuple[AbilityModifier, ...],
+) -> StaticCharacteristicProjection | None:
+    """Project a selected printed face without splitting the physical card.
+
+    The face must be explicitly selected. This is especially important for
+    Twin-Pact cards: both faces remain in one CardDefinition, while this
+    projection uses only the chosen face's printed characteristics/abilities.
+    """
+    if definition.validate():
+        return None
+    matches = tuple(face for face in definition.faces if face.face_id == face_id)
+    if len(matches) != 1:
+        return None
+    face = matches[0]
+    element = ElementCharacteristics(
+        instance_id=instance_id,
+        zone_id=zone_id,
+        civilizations=frozenset(face.civilizations),
+        card_types=frozenset(face.card_types),
+    )
+    ability_ids = tuple(
+        ability.ability_id
+        for ability in definition.abilities
+        if ability.source_face_id == face_id
+    )
+    if len(ability_ids) != len(set(ability_ids)):
+        return None
+    return project_static_characteristics(
+        element=element,
+        base_power=face.power,
+        base_ability_ids=frozenset(ability_ids),
+        effects=effects,
+        source_zones=source_zones,
+        power_modifiers=power_modifiers,
+        ability_modifiers=ability_modifiers,
     )
