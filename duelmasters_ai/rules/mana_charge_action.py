@@ -9,12 +9,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from duelmasters_ai.game.state import GameState
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from duelmasters_ai.game.state import GameState
     from duelmasters_ai.game.turn import TurnCursor
-from .mana_charge import perform_mana_charge
 from .status import DecisionStatus, RuleDecision
 
 
@@ -40,6 +39,7 @@ def execute_mana_charge_action(
 ) -> ManaChargeActionResult:
     """Execute one ordinary charge only during the active player's charge step."""
     from duelmasters_ai.game.turn import TurnStep
+    from .mana_charge import perform_mana_charge
 
     source = "総合ゲームルール Ver.1.54 500.1, 503.1-503.2"
 
