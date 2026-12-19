@@ -3,7 +3,7 @@ import unittest
 from duelmasters_ai.game.static_continuous_effects import (
     CharacteristicCheckTiming, ElementCharacteristics, StaticContinuousEffect,
     applicable_static_effect_ids, zone_entry_characteristics_are_ready,
-    PowerModifier, project_power, project_static_power, AbilityModifier, project_abilities, project_static_abilities,
+    PowerModifier, project_power, project_static_power, AbilityModifier, project_abilities, project_static_abilities, project_static_characteristics,
 )
 
 
@@ -202,6 +202,43 @@ class StaticContinuousEffectTests(unittest.TestCase):
             applicable_effect_ids=("a",),
             modifiers=(AbilityModifier("a"), AbilityModifier("a")),
         ))
+
+
+    def test_combined_projection_uses_same_applicable_effect_snapshot(self):
+        effect = StaticContinuousEffect(
+            "boost", "source-1", "battlefield", "battlefield",
+            required_civilizations=frozenset({"光"}),
+        )
+        result = project_static_characteristics(
+            element=self.element,
+            base_power=3000,
+            base_ability_ids=frozenset({"blocker"}),
+            effects=(effect,),
+            source_zones={"source-1": "battlefield"},
+            power_modifiers=(PowerModifier("boost", 2000),),
+            ability_modifiers=(
+                AbilityModifier("boost", grant_ability_ids=frozenset({"draw"})),
+            ),
+        )
+        self.assertEqual("creature-1", result.element_instance_id)
+        self.assertEqual(5000, result.power.effective_power)
+        self.assertEqual(frozenset({"blocker", "draw"}), result.abilities.effective_ability_ids)
+        self.assertEqual(("boost",), result.applied_effect_ids)
+
+    def test_combined_projection_fails_if_one_characteristic_is_unknown(self):
+        effect = StaticContinuousEffect(
+            "boost", "source-1", "battlefield", "battlefield",
+        )
+        result = project_static_characteristics(
+            element=self.element,
+            base_power=None,
+            base_ability_ids=frozenset({"blocker"}),
+            effects=(effect,),
+            source_zones={"source-1": "battlefield"},
+            power_modifiers=(PowerModifier("boost", 2000),),
+            ability_modifiers=(AbilityModifier("boost"),),
+        )
+        self.assertIsNone(result)
 
 
 if __name__ == "__main__":
