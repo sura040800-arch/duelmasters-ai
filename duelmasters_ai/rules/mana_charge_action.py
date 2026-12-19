@@ -5,6 +5,8 @@ It checks the turn cursor and active player, then delegates the actual
 immutable zone move to the Ver.1.54 baseline implementation. It does not
 infer replacement effects, card identity, or civilization classification.
 """
+from __future__ import annotations
+
 from dataclasses import dataclass
 
 from duelmasters_ai.game.state import GameState
