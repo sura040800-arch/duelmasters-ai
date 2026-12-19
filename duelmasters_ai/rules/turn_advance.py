@@ -33,6 +33,7 @@ def advance_integrated_turn(
     pending_cards_cleared: bool | None = None,
 ) -> TurnAdvanceResult:
     """Advance turn and state together, or leave both unchanged."""
+    from duelmasters_ai.game.state import GameState
     source = "総合ゲームルール Ver.1.54 500.1-500.2, 500.5, 512.1"
 
     def stop(status, reason):
