@@ -95,3 +95,58 @@ def zone_entry_characteristics_are_ready(
 ) -> bool:
     """608.3c: characteristics are determined before enter-zone triggers."""
     return timing is CharacteristicCheckTiming.ENTERED_ZONE_TRIGGERS
+
+
+
+@dataclass(frozen=True)
+class PowerModifier:
+    """A verified additive power change supplied by an effect interpreter.
+
+    This record does not parse card text or decide whether an effect applies.
+    Applicability is established separately by StaticContinuousEffect.
+    """
+    effect_id: str
+    amount: int
+
+    def validate(self) -> tuple[str, ...]:
+        if not self.effect_id.strip():
+            return ("effect_id は空にできません",)
+        return ()
+
+
+@dataclass(frozen=True)
+class PowerProjection:
+    base_power: int
+    effective_power: int
+    applied_effect_ids: tuple[str, ...]
+
+
+def project_power(
+    *,
+    base_power: int | None,
+    applicable_effect_ids: tuple[str, ...],
+    modifiers: tuple[PowerModifier, ...],
+) -> PowerProjection | None:
+    """Project additive power modifiers simultaneously from a printed base.
+
+    Returns None when base power is unknown or the supplied modifier set is
+    incomplete/ambiguous. Additive changes commute, so no arbitrary ordering
+    or layer precedence is introduced here.
+    """
+    if base_power is None:
+        return None
+    if len(applicable_effect_ids) != len(set(applicable_effect_ids)):
+        return None
+    by_id: dict[str, PowerModifier] = {}
+    for modifier in modifiers:
+        if modifier.validate() or modifier.effect_id in by_id:
+            return None
+        by_id[modifier.effect_id] = modifier
+    if any(effect_id not in by_id for effect_id in applicable_effect_ids):
+        return None
+    total = sum(by_id[effect_id].amount for effect_id in applicable_effect_ids)
+    return PowerProjection(
+        base_power=base_power,
+        effective_power=base_power + total,
+        applied_effect_ids=applicable_effect_ids,
+    )
