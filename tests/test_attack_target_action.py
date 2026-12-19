@@ -1,0 +1,50 @@
+import unittest
+
+from duelmasters_ai.game.state import CardInstance, GameState, PlayerState, ZoneState
+from duelmasters_ai.rules.attack_target_action import declare_target_from_state
+from duelmasters_ai.rules.attack_declaration import AttackDeclaration, AttackPhase
+from duelmasters_ai.rules.status import DecisionStatus
+
+
+class AttackTargetActionTests(unittest.TestCase):
+    def setUp(self):
+        self.flow, _ = AttackDeclaration().select_attacker("a", eligibility_verified=True)
+        self.untapped = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (ZoneState("battle", (CardInstance("a", "creature", "p1"),), "p1"),),
+            "p1",
+        )
+        self.tapped = GameState(
+            self.untapped.players,
+            (ZoneState("battle", (CardInstance("a", "creature", "p1", True),), "p1"),),
+            "p1", 1,
+        )
+
+    def test_target_is_committed_only_when_attacker_is_tapped_in_state(self):
+        result = declare_target_from_state(
+            self.tapped, self.flow, target_id="p2", target_is_player=True,
+            target_legality_verified=True, battle_zone_id="battle",
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.declaration.phase, AttackPhase.DECLARED)
+        self.assertEqual(result.declaration.target_id, "p2")
+
+    def test_caller_cannot_claim_attacker_tapped_when_state_says_untapped(self):
+        result = declare_target_from_state(
+            self.untapped, self.flow, target_id="p2", target_is_player=True,
+            target_legality_verified=True, battle_zone_id="battle",
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.declaration, self.flow)
+
+    def test_unverified_target_is_not_committed(self):
+        result = declare_target_from_state(
+            self.tapped, self.flow, target_id="p2", target_is_player=True,
+            target_legality_verified=False, battle_zone_id="battle",
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.declaration, self.flow)
+
+
+if __name__ == "__main__":
+    unittest.main()
