@@ -16,7 +16,7 @@ class IntegratedTurnAdvanceTests(unittest.TestCase):
     def test_normal_turn_handoff_updates_cursor_and_game_state_atomically(self):
         result = advance_integrated_turn(
             self.state, self.cursor, no_pending_effects=True,
-            turn_player_has_no_more_actions=True, next_active_player_id="p2",
+            turn_player_has_no_more_actions=True, next_active_player_id="p2", pending_cards_cleared=True, pending_cards_cleared=True,
         )
         self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
         self.assertEqual(result.cursor.active_player_id, "p2")
@@ -27,7 +27,7 @@ class IntegratedTurnAdvanceTests(unittest.TestCase):
     def test_extra_turn_keeps_same_player_in_both(self):
         result = advance_integrated_turn(
             self.state, self.cursor, no_pending_effects=True,
-            turn_player_has_no_more_actions=True, extra_turn_granted=True,
+            turn_player_has_no_more_actions=True, extra_turn_granted=True, pending_cards_cleared=True,
         )
         self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
         self.assertEqual(result.cursor.active_player_id, "p1")
@@ -36,7 +36,7 @@ class IntegratedTurnAdvanceTests(unittest.TestCase):
     def test_unknown_next_player_does_not_mutate(self):
         result = advance_integrated_turn(
             self.state, self.cursor, no_pending_effects=True,
-            turn_player_has_no_more_actions=True, next_active_player_id="p3",
+            turn_player_has_no_more_actions=True, next_active_player_id="p3", pending_cards_cleared=True,
         )
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, self.state)
@@ -51,6 +51,26 @@ class IntegratedTurnAdvanceTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, self.state)
         self.assertEqual(result.cursor, wrong)
+
+    def test_turn_end_requires_pending_card_cleanup_confirmation(self):
+        result = advance_integrated_turn(
+            self.state, self.cursor, no_pending_effects=True,
+            turn_player_has_no_more_actions=True, next_active_player_id="p2",
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
+    def test_three_player_state_is_rejected(self):
+        state = GameState(
+            (PlayerState("p1"), PlayerState("p2"), PlayerState("p3")), (), "p1",
+        )
+        result = advance_integrated_turn(
+            state, self.cursor, no_pending_effects=True,
+            turn_player_has_no_more_actions=True, next_active_player_id="p2",
+            pending_cards_cleared=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
 
     def test_pending_effects_block_both_updates(self):
         result = advance_integrated_turn(
