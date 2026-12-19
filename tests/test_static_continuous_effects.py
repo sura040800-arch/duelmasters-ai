@@ -1,9 +1,11 @@
 import unittest
 
+from duelmasters_ai.game.card_definition import AbilityDefinition, AbilityKind, CardDefinition, CardFaceDefinition
+
 from duelmasters_ai.game.static_continuous_effects import (
     CharacteristicCheckTiming, ElementCharacteristics, StaticContinuousEffect,
     applicable_static_effect_ids, zone_entry_characteristics_are_ready,
-    PowerModifier, project_power, project_static_power, AbilityModifier, project_abilities, project_static_abilities, project_static_characteristics,
+    PowerModifier, project_power, project_static_power, AbilityModifier, project_abilities, project_static_abilities, project_static_characteristics, project_card_face_characteristics,
 )
 
 
@@ -239,6 +241,59 @@ class StaticContinuousEffectTests(unittest.TestCase):
             ability_modifiers=(AbilityModifier("boost"),),
         )
         self.assertIsNone(result)
+
+
+    def test_selected_twin_pact_face_projects_only_its_own_characteristics(self):
+        definition = CardDefinition(
+            "tp-1",
+            (
+                CardFaceDefinition("upper", "上", ("クリーチャー",), ("光",), power=4000),
+                CardFaceDefinition("lower", "下", ("呪文",), ("水",), power=None),
+            ),
+            (
+                AbilityDefinition("upper-ability", "upper", AbilityKind.STATIC, "上面能力"),
+                AbilityDefinition("lower-ability", "lower", AbilityKind.SPELL, "下面能力"),
+            ),
+            is_twin_pact=True,
+        )
+        effect = StaticContinuousEffect(
+            "upper-only", "source", "battlefield", "battlefield",
+            required_civilizations=frozenset({"光"}),
+        )
+        result = project_card_face_characteristics(
+            definition=definition,
+            face_id="upper",
+            instance_id="physical-card-1",
+            zone_id="battlefield",
+            effects=(effect,),
+            source_zones={"source": "battlefield"},
+            power_modifiers=(PowerModifier("upper-only", 1000),),
+            ability_modifiers=(AbilityModifier("upper-only"),),
+        )
+        self.assertEqual("physical-card-1", result.element_instance_id)
+        self.assertEqual(5000, result.power.effective_power)
+        self.assertEqual(frozenset({"upper-ability"}), result.abilities.base_ability_ids)
+
+    def test_missing_or_ambiguous_face_selection_fails_closed(self):
+        definition = CardDefinition(
+            "tp-1",
+            (
+                CardFaceDefinition("upper", "上", ("クリーチャー",), power=4000),
+                CardFaceDefinition("lower", "下", ("呪文",)),
+            ),
+            is_twin_pact=True,
+        )
+        kwargs = dict(
+            definition=definition,
+            instance_id="physical-card-1",
+            zone_id="battlefield",
+            effects=(),
+            source_zones={},
+            power_modifiers=(),
+            ability_modifiers=(),
+        )
+        self.assertIsNone(project_card_face_characteristics(face_id="unknown", **kwargs))
+        self.assertIsNone(project_card_face_characteristics(face_id="", **kwargs))
 
 
 if __name__ == "__main__":
