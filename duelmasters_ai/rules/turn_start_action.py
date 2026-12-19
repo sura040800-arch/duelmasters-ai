@@ -53,6 +53,18 @@ def execute_turn_start_untap(
     if not complete_snapshot_and_effect_checks_verified:
         return stop(DecisionStatus.UNKNOWN, "アンタップ対象の完全な盤面情報または継続・禁止効果が未確認です")
 
+    current_instances = {
+        card.instance_id: card
+        for zone in game_state.zones
+        for card in zone.cards
+    }
+    for fact in cards:
+        instance = current_instances.get(fact.card_id)
+        if instance is None:
+            return stop(DecisionStatus.UNKNOWN, "盤面情報にあるカードがゲーム状態に存在しません")
+        if instance.owner_id != fact.controller_id or instance.tapped != fact.tapped:
+            return stop(DecisionStatus.UNKNOWN, "カード所有者またはタップ状態が盤面情報と一致しません")
+
     evaluated = evaluate_turn_start_untap(
         turn_player_id=turn_player_id,
         cards=cards,
