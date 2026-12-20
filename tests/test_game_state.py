@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import CardComposition, CardInstance, CardLink, GameState, PlayerState, ZoneState
 
 
 class GameStateStructureTests(unittest.TestCase):
@@ -49,6 +49,62 @@ class GameStateStructureTests(unittest.TestCase):
         malformed = CardInstance("instance-bad", "card-1", "p1", tapped=1)
         state = GameState(self.players, (ZoneState("zone-a", (malformed,)),), "p1")
         self.assertTrue(any("tapped" in e for e in state.validate_structure()))
+
+
+    def test_composition_can_record_multiple_physical_cards_without_rules_interpretation(self):
+        second = CardInstance("instance-2", "official-card-id-2", "p1")
+        composition = CardComposition(
+            "assembly-1", "king_cell", ("instance-1", "instance-2"),
+            (CardLink("instance-1", "instance-2", "adjacent", "left", "right"),),
+        )
+        state = GameState(
+            self.players, (ZoneState("battle", (self.card, second), "p1"),),
+            "p1", compositions=(composition,),
+        )
+        self.assertEqual(state.validate_structure(), ())
+
+    def test_composition_rejects_unknown_component_instance(self):
+        composition = CardComposition("assembly-1", "evolution_stack", ("missing", "instance-1"))
+        state = GameState(self.players, (ZoneState("battle", (self.card,), "p1"),),
+                          "p1", compositions=(composition,))
+        self.assertTrue(any("存在しない物理カード" in e for e in state.validate_structure()))
+
+    def test_composition_rejects_duplicate_component_instance(self):
+        composition = CardComposition("assembly-1", "evolution_stack",
+                                      ("instance-1", "instance-1"))
+        state = GameState(self.players, (ZoneState("battle", (self.card,), "p1"),),
+                          "p1", compositions=(composition,))
+        self.assertTrue(any("component instance ID が重複" in e for e in state.validate_structure()))
+
+    def test_link_endpoints_must_belong_to_the_composition(self):
+        composition = CardComposition(
+            "assembly-1", "god_link", ("instance-1",),
+            (CardLink("instance-1", "outside", "g_link"),),
+        )
+        state = GameState(self.players, (ZoneState("battle", (self.card,), "p1"),),
+                          "p1", compositions=(composition,))
+        self.assertTrue(any("link endpoint が構成カードに含まれていません" in e
+                            for e in state.validate_structure()))
+
+    def test_malformed_link_endpoint_is_rejected_without_exception(self):
+        composition = CardComposition(
+            "assembly-1", "god_link", ("instance-1",),
+            (CardLink([], "instance-1", "g_link"),),
+        )
+        state = GameState(self.players, (ZoneState("battle", (self.card,), "p1"),),
+                          "p1", compositions=(composition,))
+        self.assertTrue(any("link endpoint が不正" in e for e in state.validate_structure()))
+
+    def test_duplicate_composition_id_is_rejected(self):
+        one = CardComposition("assembly", "kind-a", ("instance-1",))
+        two = CardComposition("assembly", "kind-b", ("instance-1",))
+        state = GameState(self.players, (ZoneState("battle", (self.card,), "p1"),),
+                          "p1", compositions=(one, two))
+        self.assertTrue(any("composition_id が重複" in e for e in state.validate_structure()))
+
+    def test_non_tuple_compositions_are_rejected(self):
+        state = GameState(self.players, (), "p1", compositions=[])
+        self.assertTrue(any("compositions は tuple" in e for e in state.validate_structure()))
 
     def test_negative_revision_is_reported(self):
         state = GameState(self.players, (), "p1", revision=-1)
