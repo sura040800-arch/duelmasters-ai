@@ -49,6 +49,13 @@ class CrossgearAttachment:
 
 
 @dataclass(frozen=True)
+class WeaponAttachment:
+    """Observed Dragheart Weapon-to-creature attachment (rules 305.1-305.3)."""
+    weapon_instance_id: str
+    host_instance_id: str
+
+
+@dataclass(frozen=True)
 class CardLink:
     """Observed relationship between two physical cards in a composition.
 
@@ -259,6 +266,31 @@ class GameState:
                     errors.append(f"存在しないクロスギア装着先です: {host_id}")
                 if isinstance(gear_id, str) and isinstance(host_id, str) and gear_id == host_id:
                     errors.append("クロスギア自身を装着先にはできません")
+
+        if not isinstance(self.weapon_attachments, tuple):
+            errors.append("weapon_attachments は tuple である必要があります")
+        else:
+            attached_weapon_ids: set[str] = set()
+            for attachment in self.weapon_attachments:
+                if not isinstance(attachment, WeaponAttachment):
+                    errors.append("weapon_attachments に不正な要素があります")
+                    continue
+                weapon_id = attachment.weapon_instance_id
+                host_id = attachment.host_instance_id
+                if not isinstance(weapon_id, str) or not weapon_id.strip():
+                    errors.append("weapon_instance_id が空または不正です")
+                elif weapon_id not in seen_card_ids:
+                    errors.append(f"存在しないウエポン物理カードです: {weapon_id}")
+                elif weapon_id in attached_weapon_ids:
+                    errors.append(f"同じウエポンが複数のクリーチャーに装備されています: {weapon_id}")
+                else:
+                    attached_weapon_ids.add(weapon_id)
+                if not isinstance(host_id, str) or not host_id.strip():
+                    errors.append("weapon host_instance_id が空または不正です")
+                elif host_id not in seen_card_ids:
+                    errors.append(f"存在しないウエポン装備先です: {host_id}")
+                if isinstance(weapon_id, str) and isinstance(host_id, str) and weapon_id == host_id:
+                    errors.append("ウエポン自身を装備先にはできません")
 
         composition_ids: set[str] = set()
         known_instance_ids = seen_card_ids
