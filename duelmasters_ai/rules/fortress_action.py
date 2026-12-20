@@ -52,8 +52,17 @@ def deploy_dragheart_fortress(game_state: GameState, *, card_catalog: CardCatalo
     definition = definitions.get(card.card_definition_id)
     if definition is None or definition.validate():
         return stop(DecisionStatus.UNKNOWN, "有効な公式カード定義がありません")
-    if not any(FORTRESS_TYPES.intersection(face.card_types) for face in definition.faces):
-        return stop(DecisionStatus.ILLEGAL, "公式カード定義にフォートレス面がありません")
+    if card.current_face_id is None:
+        if len(definition.faces) != 1:
+            return stop(DecisionStatus.UNKNOWN, "複数面ドラグハートの現在面が状態に記録されていません")
+        active_face = definition.faces[0]
+    else:
+        active_faces = [face for face in definition.faces if face.face_id == card.current_face_id]
+        if len(active_faces) != 1:
+            return stop(DecisionStatus.UNKNOWN, "current_face_id が公式カード定義の面と一致しません")
+        active_face = active_faces[0]
+    if not FORTRESS_TYPES.intersection(active_face.card_types):
+        return stop(DecisionStatus.ILLEGAL, "現在有効な面はフォートレスではありません")
     if any(fortress_instance_id in comp.component_instance_ids for comp in game_state.compositions):
         return stop(DecisionStatus.UNKNOWN, "複数カード構成に含まれるため専用処理が必要です")
     moved = replace(card, tapped=False, physical_orientation="horizontal")
