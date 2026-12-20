@@ -18,3 +18,8 @@ Source: Duel Masters Comprehensive Game Rules Ver.1.55 (updated 2026-12-18), sec
 
 ## Deliberately not inferred
 The generic state does not infer the active face. Multi-face cards return `UNKNOWN` until CardInstance.current_face_id identifies a face that exists in the official card definition. The active face is then checked against the required Weapon/Creature type. Dragonbreak and Dragon Escape are separate explicit actions; neither is inferred from generic movement. The orphan processing path requires explicit confirmation of host departure, the single-Weapon condition, and the absence of relevant replacement effects. Trigger resolution after the graveyard event remains external.
+
+
+## Simultaneous state-based processing
+
+Rule 703.3 requires all currently applicable state-based actions found by a check to be processed simultaneously as one event, followed by another check. Therefore, multiple orphaned Weapons must not be resolved as independent sequential SBA checks. `resolve_orphaned_weapons_batch` provides a guarded batch transition for a complete caller-supplied set. It fails closed if verification or graveyard replacement checks are missing. The function does not itself enumerate all game-wide SBAs or establish that the caller's list is complete.
