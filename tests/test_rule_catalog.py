@@ -35,6 +35,18 @@ class OfficialRuleCatalogTests(unittest.TestCase):
             with self.subTest(section=section):
                 self.assertEqual(get_rule_reference(section).coverage, Coverage.NOT_IMPLEMENTED)
 
+    def test_every_official_card_type_section_is_explicitly_catalogued(self):
+        sections = (
+            "204.2", "204.3", "300.1", "301", "302", "303", "304",
+            "305", "306", "307", "308", "309", "310.1-310.8b",
+            "311", "312", "313", "314", "315", "316", "317",
+        )
+        for section in sections:
+            with self.subTest(section=section):
+                reference = get_rule_reference(section)
+                self.assertIsNotNone(reference)
+                self.assertEqual(reference.coverage, Coverage.NOT_IMPLEMENTED)
+
     def test_all_catalog_entries_have_section_and_topic(self):
         self.assertGreater(len(CORE_RULE_REFERENCES), 0)
         for item in CORE_RULE_REFERENCES:
