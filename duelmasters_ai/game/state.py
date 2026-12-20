@@ -30,6 +30,18 @@ class AuraAttachment:
 
 
 @dataclass(frozen=True)
+class CrossgearAttachment:
+    """Observed Crossgear-to-creature attachment (rules 303.3-303.5).
+
+    Crossgear has its own phase and remains in the battle zone if its host
+    leaves. This record stores the relationship; it does not authorize a
+    cross action or verify its cost.
+    """
+    crossgear_instance_id: str
+    host_instance_id: str
+
+
+@dataclass(frozen=True)
 class CardLink:
     """Observed relationship between two physical cards in a composition.
 
@@ -78,6 +90,7 @@ class GameState:
     revision: int = 0
     compositions: tuple[CardComposition, ...] = ()
     aura_attachments: tuple[AuraAttachment, ...] = ()
+    crossgear_attachments: tuple[CrossgearAttachment, ...] = ()
 
     def validate_structure(self) -> tuple[str, ...]:
         """Return structural errors; an empty tuple means structurally consistent.
@@ -188,6 +201,31 @@ class GameState:
                     if position in attachment_positions:
                         errors.append(f"同じ装着先でオーラの重なり順が重複しています: {host_id}")
                     attachment_positions.add(position)
+
+        if not isinstance(self.crossgear_attachments, tuple):
+            errors.append("crossgear_attachments は tuple である必要があります")
+        else:
+            attached_crossgear_ids: set[str] = set()
+            for attachment in self.crossgear_attachments:
+                if not isinstance(attachment, CrossgearAttachment):
+                    errors.append("crossgear_attachments に不正な要素があります")
+                    continue
+                gear_id = attachment.crossgear_instance_id
+                host_id = attachment.host_instance_id
+                if not isinstance(gear_id, str) or not gear_id.strip():
+                    errors.append("crossgear_instance_id が空または不正です")
+                elif gear_id not in seen_card_ids:
+                    errors.append(f"存在しないクロスギア物理カードです: {gear_id}")
+                elif gear_id in attached_crossgear_ids:
+                    errors.append(f"同じクロスギアが複数のクリーチャーにクロスされています: {gear_id}")
+                else:
+                    attached_crossgear_ids.add(gear_id)
+                if not isinstance(host_id, str) or not host_id.strip():
+                    errors.append("crossgear host_instance_id が空または不正です")
+                elif host_id not in seen_card_ids:
+                    errors.append(f"存在しないクロスギア装着先です: {host_id}")
+                if isinstance(gear_id, str) and isinstance(host_id, str) and gear_id == host_id:
+                    errors.append("クロスギア自身を装着先にはできません")
 
         composition_ids: set[str] = set()
         known_instance_ids = seen_card_ids
