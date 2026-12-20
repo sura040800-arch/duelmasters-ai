@@ -18,6 +18,11 @@ class OfficialRuleCatalogTests(unittest.TestCase):
         self.assertIsNotNone(get_rule_reference("101.1"))
         self.assertIsNotNone(get_rule_reference("101.4-101.4g"))
         self.assertIsNotNone(get_rule_reference("101.5-101.5b"))
+        for section in ("102", "106", "108-118", "200-203", "204",
+                        "205-208", "300-317", "400-410", "500-512",
+                        "600-609", "700-703", "800", "823.1-823.2a"):
+            with self.subTest(section=section):
+                self.assertIsNotNone(get_rule_reference(section))
 
     def test_unimplemented_turn_and_effect_systems_are_not_mislabeled(self):
         self.assertEqual(get_rule_reference("500-512").coverage, Coverage.NOT_IMPLEMENTED)
