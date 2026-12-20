@@ -12,7 +12,8 @@ Source: Duel Masters Comprehensive Game Rules Ver.1.55 (updated 2026-12-18), sec
 - WeaponAttachment records the physical Weapon-to-creature relationship.
 - GameState structural validation rejects missing endpoints, self-attachment, and one Weapon attached to multiple creatures.
 - CardInstance.current_face_id records the active face for a multi-face card. attach_dragheart_weapon checks that the active Weapon face and active host Creature face are both identified before recording the attachment. A missing or invalid active face returns UNKNOWN. It does not change Weapon phase when the host is tapped.
-- Catalog section 305 remains NOT_IMPLEMENTED because actual Dragheart entry, Dragonbreak/Dragon Escape face changes, replacement effects, state-based processing, and host departure integration are incomplete.
+- transform_dragheart_by_dragonbreak applies a verified 807.1a transition from Weapon to Creature. It preserves tapped state and physical orientation, and removes the Weapon attachment relationship when the Weapon itself becomes a Creature.
+- Catalog section 305 remains NOT_IMPLEMENTED because actual Dragheart entry, Dragon Escape replacement, replacement-effect ordering, state-based processing, and full host departure integration are incomplete.
 
 ## Deliberately not inferred
 The generic state does not infer the active face. Multi-face cards return `UNKNOWN` until CardInstance.current_face_id identifies a face that exists in the official card definition. The active face is then checked against the required Weapon/Creature type. Dragonbreak and Dragon Escape are not inferred. The orphan processing path requires explicit confirmation of host departure, the single-Weapon condition, and the absence of relevant replacement effects. Trigger resolution after the graveyard event remains external.
