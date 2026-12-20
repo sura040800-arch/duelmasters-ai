@@ -1,6 +1,6 @@
 """Game-state data structures."""
 
-from .state import AuraAttachment, CardComposition, CardInstance, CardLink, CrossgearAttachment, GameState, PlayerState, ZoneState
+from .state import AuraAttachment, CardComposition, CardInstance, CardLink, CastleFortification, CrossgearAttachment, GameState, PlayerState, ZoneState
 from .card_definition import AbilityDefinition, AbilityKind, CardCatalog, CardDefinition, CardFaceDefinition
 from .continuous_effects import CardIdentityOverlay, ShieldOriginLink, LeaveShieldReturnWatch
 from .effect_state import ContinuousEffectState
@@ -9,7 +9,7 @@ from .static_continuous_effects import (CharacteristicCheckTiming, ElementCharac
 from .turn import TURN_STEP_ORDER, TurnCursor, TurnStep
 
 __all__ = [
-    "AuraAttachment", "CardComposition", "CardInstance", "CardLink", "CrossgearAttachment", "GameState", "PlayerState", "ZoneState",
+    "AuraAttachment", "CardComposition", "CardInstance", "CardLink", "CastleFortification", "CrossgearAttachment", "GameState", "PlayerState", "ZoneState",
     "AbilityDefinition", "AbilityKind", "CardCatalog", "CardDefinition", "CardFaceDefinition",
     "CardIdentityOverlay", "ShieldOriginLink", "LeaveShieldReturnWatch", "ContinuousEffectState",
     "ContinuousEffectDuration", "ContinuousEffectOrigin", "ContinuousEffectRecord", "snapshot_resolution_values",
