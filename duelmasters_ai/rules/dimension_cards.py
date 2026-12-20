@@ -46,9 +46,14 @@ class DimensionAssemblyRecipe:
             errors.append("構成カード定義または指定ゾーンが不明です")
         if not self.combined_card_definition_id.strip() or not self.combined_face_id.strip():
             errors.append("合体後カード定義または面が不明です")
-        if isinstance(self.effective_cost, bool) or self.effective_cost < 0:
+        if (isinstance(self.effective_cost, bool) or not isinstance(self.effective_cost, int)
+                or self.effective_cost < 0):
             errors.append("合体後コストが不正です")
-        if len(self.required_civilizations) != len(set(self.required_civilizations)):
+        valid_civilizations = {"光", "水", "闇", "火", "自然"}
+        if (not isinstance(self.required_civilizations, tuple)
+                or any(c not in valid_civilizations for c in self.required_civilizations)):
+            errors.append("必要文明が不明または不正です")
+        elif len(self.required_civilizations) != len(set(self.required_civilizations)):
             errors.append("必要文明が重複しています")
         if not self.official_recipe_verified or not self.source_reference:
             errors.append("カード個別の公式合体情報が検証されていません")
