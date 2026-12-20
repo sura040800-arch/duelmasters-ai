@@ -75,6 +75,18 @@ class DecisionPolicyTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertIsNone(result.candidate_id)
 
+    def test_non_collection_candidate_input_fails_closed(self):
+        result = select_legal_action(None)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.candidate_id)
+
+    def test_overflowing_integer_score_fails_closed(self):
+        result = select_legal_action((
+            ActionCandidate("overflow", self.legal(), 10 ** 10000),
+        ))
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.candidate_id)
+
 
 if __name__ == "__main__":
     unittest.main()
