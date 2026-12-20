@@ -94,6 +94,15 @@ def move_resolved_card(
         game_state.revision + 1,
         compositions=game_state.compositions,
         aura_attachments=game_state.aura_attachments,
+        # Rule 303.5: a Crossgear remains in the battle zone when its host
+        # leaves; rule 303.3d: its phase is independent of the host.
+        # Moving either card ends only the attachment relationship.
+        crossgear_attachments=tuple(
+            attachment for attachment in game_state.crossgear_attachments
+            if card_instance_id not in (
+                attachment.crossgear_instance_id, attachment.host_instance_id
+            )
+        ),
     )
     if updated.validate_structure():
         return stop(DecisionStatus.UNKNOWN, "移動後のゲーム状態が不整合です")
