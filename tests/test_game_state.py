@@ -231,6 +231,35 @@ class GameStateStructureTests(unittest.TestCase):
         self.assertTrue(any("複数のシールドを要塞化" in e
                             for e in state.validate_structure()))
 
+    def test_weapon_attachment_records_independent_phase(self):
+        weapon = CardInstance("weapon-1", "weapon-def", "p1", tapped=True)
+        state = GameState(
+            self.players, (ZoneState("battle", (self.card, weapon), "p1"),), "p1",
+            weapon_attachments=(WeaponAttachment("weapon-1", "instance-1"),),
+        )
+        self.assertEqual(state.validate_structure(), ())
+        self.assertTrue(weapon.tapped)
+
+    def test_weapon_cannot_be_attached_to_multiple_creatures(self):
+        weapon = CardInstance("weapon-1", "weapon-def", "p1")
+        host2 = CardInstance("host-2", "creature-def", "p1")
+        state = GameState(
+            self.players, (ZoneState("battle", (self.card, weapon, host2), "p1"),), "p1",
+            weapon_attachments=(
+                WeaponAttachment("weapon-1", "instance-1"),
+                WeaponAttachment("weapon-1", "host-2"),
+            ),
+        )
+        self.assertTrue(any("複数のクリーチャー" in e for e in state.validate_structure()))
+
+    def test_weapon_attachment_rejects_unknown_host(self):
+        weapon = CardInstance("weapon-1", "weapon-def", "p1")
+        state = GameState(
+            self.players, (ZoneState("battle", (self.card, weapon), "p1"),), "p1",
+            weapon_attachments=(WeaponAttachment("weapon-1", "missing"),),
+        )
+        self.assertTrue(any("存在しないウエポン装備先" in e for e in state.validate_structure()))
+
     def test_negative_revision_is_reported(self):
         state = GameState(self.players, (), "p1", revision=-1)
         self.assertIn("revision は 0 以上である必要があります", state.validate_structure())
