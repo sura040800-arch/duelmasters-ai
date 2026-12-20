@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import AuraAttachment, CardComposition, CardInstance, GameState, PlayerState, ZoneState
 from duelmasters_ai.rules.card_resolution import move_resolved_card
 from duelmasters_ai.rules.status import DecisionStatus
 
@@ -57,6 +57,67 @@ class CardResolutionTests(unittest.TestCase):
         result = self.move(destination_tapped=True)
         self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
         self.assertTrue(result.game_state.zones[2].cards[0].tapped)
+
+    def test_single_card_move_fails_closed_for_aura_attachment(self):
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState("stack", (CardInstance("c1", "def1", "p1"),
+                                    CardInstance("aura", "aura-def", "p1")), "p1"),
+                ZoneState("battle", (), None),
+                ZoneState("graveyard", (), "p1"),
+            ),
+            "p1", aura_attachments=(AuraAttachment("aura", "c1", 0),),
+        )
+        result = move_resolved_card(
+            state, player_id="p1", card_instance_id="c1",
+            source_zone_id="stack", destination_zone_id="graveyard",
+            resolution_complete=True, destination_rule_checked=True,
+            movement_authorization_checked=True, movement_authorized=True,
+            destination_tapped=False,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
+    def test_single_card_move_fails_closed_for_composition_component(self):
+        state = GameState(
+            self.state.players, self.state.zones, "p1",
+            compositions=(CardComposition("stack-1", "evolution", ("c1",)),),
+        )
+        result = move_resolved_card(
+            state, player_id="p1", card_instance_id="c1",
+            source_zone_id="stack", destination_zone_id="graveyard",
+            resolution_complete=True, destination_rule_checked=True,
+            movement_authorization_checked=True, movement_authorized=True,
+            destination_tapped=False,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
+    def test_unrelated_composition_and_aura_metadata_are_preserved(self):
+        state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState("stack", (CardInstance("c1", "def1", "p1"),
+                                    CardInstance("host", "host-def", "p1"),
+                                    CardInstance("aura", "aura-def", "p1")), "p1"),
+                ZoneState("battle", (), None),
+                ZoneState("graveyard", (), "p1"),
+            ),
+            "p1",
+            compositions=(CardComposition("unrelated", "other", ("host",)),),
+            aura_attachments=(AuraAttachment("aura", "host", 0),),
+        )
+        result = move_resolved_card(
+            state, player_id="p1", card_instance_id="c1",
+            source_zone_id="stack", destination_zone_id="graveyard",
+            resolution_complete=True, destination_rule_checked=True,
+            movement_authorization_checked=True, movement_authorized=True,
+            destination_tapped=False,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.game_state.compositions, state.compositions)
+        self.assertEqual(result.game_state.aura_attachments, state.aura_attachments)
 
     def test_missing_source_card_is_rejected(self):
         result = self.move(card_instance_id="missing")
