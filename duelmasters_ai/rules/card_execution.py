@@ -4,7 +4,7 @@ from enum import Enum
 
 from .status import DecisionStatus, RuleDecision
 
-SOURCE = "総合ゲームルール Ver.1.54 601.1a-601.1g"
+SOURCE = "総合ゲームルール Ver.1.55 601.1a-601.1g"
 
 
 class ExecutionStage(str, Enum):
