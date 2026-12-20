@@ -166,9 +166,10 @@ def resolve_fortified_shield_departure(
     moving_ids = {shield_instance_id, *attached_ids}
     new_source = replace(source, cards=tuple(c for c in source.cards if c.instance_id not in moving_ids))
     moved_shield = shields[0]
-    moved_shield = replace(moved_shield, tapped=False)
     new_destination_cards = destination.cards + (moved_shield,)
     new_graveyard_cards = graveyard.cards + tuple(castle_cards)
+    if shield_destination_zone_id == graveyard_zone_id:
+        new_graveyard_cards = graveyard.cards + (moved_shield,) + tuple(castle_cards)
     updated_zones = []
     for zone in game_state.zones:
         if zone.zone_id == shield_zone_id:
