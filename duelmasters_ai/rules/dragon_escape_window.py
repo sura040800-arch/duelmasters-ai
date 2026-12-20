@@ -6,6 +6,7 @@ from duelmasters_ai.game.state import GameState
 from .dragon_escape_action import DragonEscapeResult, apply_dragon_escape_replacement
 from .replacement_effects import ReplacementEventStatus, ReplacementWindow
 from .status import DecisionStatus, RuleDecision
+from .weapon_batch_action import resolve_orphaned_weapons_batch
 
 SOURCE = "総合ゲームルール Ver.1.55 101.5-101.5b; 807.1b"
 
@@ -27,6 +28,11 @@ def resolve_dragon_escape_in_window(
     dragon_escape_condition_verified: bool,
     weapon_host_instance_id: str | None = None,
     weapon_host_verified: bool = False,
+    orphaned_weapon_sba_verified: bool = False,
+    orphaned_weapon_graveyard_replacements_checked: bool = False,
+    orphaned_weapon_graveyard_replacement_present: bool = False,
+    graveyard_zone_ids_by_owner: dict[str, str] | None = None,
+    super_dimension_zone_ids_by_owner: dict[str, str] | None = None,
 ) -> DragonEscapeWindowResult:
     """Apply Dragon Escape only through a currently selectable 101.5 candidate.
 
@@ -68,6 +74,10 @@ def resolve_dragon_escape_in_window(
     if decision.status is not DecisionStatus.LEGAL:
         return stop(decision.status, decision.reason)
 
+    orphaned_weapon_ids = tuple(
+        a.weapon_instance_id for a in game_state.weapon_attachments
+        if a.host_instance_id == card_instance_id
+    )
     action: DragonEscapeResult = apply_dragon_escape_replacement(
         game_state,
         card_catalog=card_catalog,
@@ -84,5 +94,27 @@ def resolve_dragon_escape_in_window(
     )
     if action.decision.status is not DecisionStatus.LEGAL:
         return stop(action.decision.status, action.decision.reason)
-    return DragonEscapeWindowResult(action.decision, action.game_state,
-                                    selected_window, action.events)
+
+    final_state = action.game_state
+    events = list(action.events)
+    if orphaned_weapon_ids:
+        if graveyard_zone_ids_by_owner is None or super_dimension_zone_ids_by_owner is None:
+            return stop(DecisionStatus.UNKNOWN,
+                        "龍回避で装備先を失ったウエポンの墓地・超次元ゾーン指定がありません")
+        batch = resolve_orphaned_weapons_batch(
+            final_state,
+            weapon_instance_ids=orphaned_weapon_ids,
+            battle_zone_id=battle_zone_id,
+            graveyard_zone_ids_by_owner=graveyard_zone_ids_by_owner,
+            super_dimension_zone_ids_by_owner=super_dimension_zone_ids_by_owner,
+            all_single_weapon_conditions_verified=orphaned_weapon_sba_verified,
+            all_graveyard_replacements_checked=orphaned_weapon_graveyard_replacements_checked,
+            any_graveyard_replacement_present=orphaned_weapon_graveyard_replacement_present,
+        )
+        if batch.decision.status is not DecisionStatus.LEGAL:
+            return stop(batch.decision.status, batch.decision.reason)
+        final_state = batch.game_state
+        events.extend(batch.events)
+
+    return DragonEscapeWindowResult(action.decision, final_state,
+                                    selected_window, tuple(events))
