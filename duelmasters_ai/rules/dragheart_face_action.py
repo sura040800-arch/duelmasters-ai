@@ -86,7 +86,10 @@ def transform_dragheart_by_dragonbreak(
                      if a.weapon_instance_id == card_instance_id)
     if attached and not source_types.intersection(WEAPON_TYPES):
         return stop(DecisionStatus.UNKNOWN, "ウエポン以外の面に装備関係が残っており、状態を確定できません")
-    updated_card = replace(card, current_face_id=target_face.face_id)
+    # Phase is unchanged (807.1a); physical orientation follows the new Creature face.
+    creature_orientation = "horizontal" if card.tapped else "vertical"
+    updated_card = replace(card, current_face_id=target_face.face_id,
+                           physical_orientation=creature_orientation)
     updated_battle = replace(battle, cards=tuple(
         updated_card if c.instance_id == card_instance_id else c for c in battle.cards))
     updated = replace(
