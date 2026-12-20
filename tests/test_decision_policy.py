@@ -1,6 +1,7 @@
 import unittest
 
-from duelmasters_ai.ai import ActionCandidate, select_legal_action
+from duelmasters_ai.ai import (ActionCandidate, select_legal_action, select_legal_action_for_state)
+from duelmasters_ai.game import GameState, PlayerState, ZoneState
 from duelmasters_ai.rules.status import DecisionStatus, RuleDecision
 
 
@@ -103,6 +104,47 @@ class DecisionPolicyTests(unittest.TestCase):
 
     def test_invalid_current_revision_fails_closed(self):
         result = self.select((self.candidate("valid", self.legal()),), revision=True)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.candidate_id)
+
+    def test_state_bound_selection_uses_actual_game_revision(self):
+        state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (ZoneState("hand-p1", owner_id="p1"),),
+            "p1",
+            revision=7,
+        )
+        result = select_legal_action_for_state(
+            state, (self.candidate("legal", self.legal(), revision=7),)
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.candidate_id, "legal")
+
+    def test_state_bound_selection_rejects_stale_candidate(self):
+        state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (),
+            "p1",
+            revision=8,
+        )
+        result = select_legal_action_for_state(
+            state, (self.candidate("stale", self.legal(), revision=7),)
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.candidate_id)
+
+    def test_state_bound_selection_rejects_invalid_game_state(self):
+        state = GameState((PlayerState("p1"),), (), "p2", revision=7)
+        result = select_legal_action_for_state(
+            state, (self.candidate("candidate", self.legal(), revision=7),)
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.candidate_id)
+
+    def test_state_bound_selection_rejects_non_game_state(self):
+        result = select_legal_action_for_state(
+            object(), (self.candidate("candidate", self.legal(), revision=7),)
+        )
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertIsNone(result.candidate_id)
 
