@@ -33,6 +33,23 @@ class GameStateStructureTests(unittest.TestCase):
         state = GameState(self.players, (ZoneState("zone-a", (unknown_owner_card,)),), "p1")
         self.assertTrue(any("owner_id が不明" in e for e in state.validate_structure()))
 
+    def test_boolean_revision_is_rejected(self):
+        state = GameState(self.players, (), "p1", revision=True)
+        self.assertTrue(any("revision" in e for e in state.validate_structure()))
+
+    def test_non_tuple_player_collection_is_rejected(self):
+        state = GameState(list(self.players), (), "p1")
+        self.assertTrue(any("players" in e for e in state.validate_structure()))
+
+    def test_malformed_player_element_is_rejected_without_exception(self):
+        state = GameState((object(),), (), "p1")
+        self.assertTrue(any("不正な要素" in e for e in state.validate_structure()))
+
+    def test_non_boolean_tapped_flag_is_rejected(self):
+        malformed = CardInstance("instance-bad", "card-1", "p1", tapped=1)
+        state = GameState(self.players, (ZoneState("zone-a", (malformed,)),), "p1")
+        self.assertTrue(any("tapped" in e for e in state.validate_structure()))
+
     def test_negative_revision_is_reported(self):
         state = GameState(self.players, (), "p1", revision=-1)
         self.assertIn("revision は 0 以上である必要があります", state.validate_structure())
