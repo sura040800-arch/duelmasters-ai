@@ -79,7 +79,7 @@ CORE_RULE_REFERENCES: tuple[RuleReference, ...] = (
     RuleReference("303", "クロスギア", Coverage.NOT_IMPLEMENTED,
                   "クロスギアのジェネレート、ターン/ステップと実コスト支払いの統合、能力適用は未実装。単一面の公式カード定義と事前検証済み支払い/効果許可を条件とするクロス/付け替え、関係データ、クロス先離脱時の残留・関係解除は実装。"),
     RuleReference("304", "城", Coverage.NOT_IMPLEMENTED,
-                  "シールドへの要塞化、要塞化先との関係、シールド移動時の処理は未実装。"),
+                  "城の要塞化タイミング/コスト支払いの統合とS・トリガー解決自体は未実装。シールドへの関係記録、事前確認済みコストでの要塞化、シールド離脱後に全ての城を墓地へ置く専用処理は実装。"),
     RuleReference("305", "ウエポン", Coverage.NOT_IMPLEMENTED,
                   "サイキック/ドラグハート等のウエポンの装備・龍解・装備先との移動関係は未実装。"),
     RuleReference("306", "フォートレス", Coverage.NOT_IMPLEMENTED,
