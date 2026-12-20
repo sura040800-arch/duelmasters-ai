@@ -16,6 +16,19 @@ class CardInstance:
 
 
 
+
+@dataclass(frozen=True)
+class AuraAttachment:
+    """Observed attachment of one physical Aura card to a creature.
+
+    order_index preserves the stacking order. It does not authorize the
+    attachment or implement Aura movement/continuous effects.
+    """
+    aura_instance_id: str
+    host_instance_id: str
+    order_index: int
+
+
 @dataclass(frozen=True)
 class CardLink:
     """Observed relationship between two physical cards in a composition.
@@ -64,6 +77,7 @@ class GameState:
     active_player_id: str
     revision: int = 0
     compositions: tuple[CardComposition, ...] = ()
+    aura_attachments: tuple[AuraAttachment, ...] = ()
 
     def validate_structure(self) -> tuple[str, ...]:
         """Return structural errors; an empty tuple means structurally consistent.
@@ -139,6 +153,41 @@ class GameState:
                     errors.append(f"カード {card.instance_id}: owner_id が不明です")
                 if not isinstance(card.tapped, bool):
                     errors.append(f"カード {card.instance_id}: tapped が bool ではありません")
+
+        if not isinstance(self.aura_attachments, tuple):
+            errors.append("aura_attachments は tuple である必要があります")
+        else:
+            attached_aura_ids: set[str] = set()
+            attachment_positions: set[tuple[str, int]] = set()
+            for attachment in self.aura_attachments:
+                if not isinstance(attachment, AuraAttachment):
+                    errors.append("aura_attachments に不正な要素があります")
+                    continue
+                aura_id = attachment.aura_instance_id
+                host_id = attachment.host_instance_id
+                if not isinstance(aura_id, str) or not aura_id.strip():
+                    errors.append("aura_instance_id が空または不正です")
+                elif aura_id not in seen_card_ids:
+                    errors.append(f"存在しないオーラ物理カードです: {aura_id}")
+                elif aura_id in attached_aura_ids:
+                    errors.append(f"同じオーラが複数回装着されています: {aura_id}")
+                else:
+                    attached_aura_ids.add(aura_id)
+                if not isinstance(host_id, str) or not host_id.strip():
+                    errors.append("aura host_instance_id が空または不正です")
+                elif host_id not in seen_card_ids:
+                    errors.append(f"存在しないオーラ装着先です: {host_id}")
+                if isinstance(aura_id, str) and isinstance(host_id, str) and aura_id == host_id:
+                    errors.append("オーラ自身を装着先にはできません")
+                if (isinstance(attachment.order_index, bool)
+                        or not isinstance(attachment.order_index, int)
+                        or attachment.order_index < 0):
+                    errors.append("オーラの重なり順 order_index が不正です")
+                elif isinstance(host_id, str):
+                    position = (host_id, attachment.order_index)
+                    if position in attachment_positions:
+                        errors.append(f"同じ装着先でオーラの重なり順が重複しています: {host_id}")
+                    attachment_positions.add(position)
 
         composition_ids: set[str] = set()
         known_instance_ids = seen_card_ids
