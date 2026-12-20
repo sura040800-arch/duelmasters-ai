@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import AuraAttachment, CardComposition, CardInstance, CardLink, CrossgearAttachment, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import AuraAttachment, CardComposition, CardInstance, CardLink, CastleFortification, CrossgearAttachment, GameState, PlayerState, ZoneState
 
 
 class GameStateStructureTests(unittest.TestCase):
@@ -192,6 +192,43 @@ class GameStateStructureTests(unittest.TestCase):
             crossgear_attachments=(CrossgearAttachment("gear-1", "missing"),),
         )
         self.assertTrue(any("存在しないクロスギア装着先" in e
+                            for e in state.validate_structure()))
+
+    def test_multiple_castles_may_fortify_the_same_shield(self):
+        castle1 = CardInstance("castle-1", "castle-def-1", "p1")
+        castle2 = CardInstance("castle-2", "castle-def-2", "p1")
+        state = GameState(
+            self.players,
+            (ZoneState("shields", (self.card, castle1, castle2), "p1"),),
+            "p1",
+            castle_fortifications=(
+                CastleFortification("castle-1", "instance-1"),
+                CastleFortification("castle-2", "instance-1"),
+            ),
+        )
+        self.assertEqual(state.validate_structure(), ())
+
+    def test_castle_fortification_rejects_missing_shield(self):
+        castle = CardInstance("castle-1", "castle-def", "p1")
+        state = GameState(
+            self.players, (ZoneState("shields", (castle,), "p1"),), "p1",
+            castle_fortifications=(CastleFortification("castle-1", "missing"),),
+        )
+        self.assertTrue(any("存在しない要塞化先シールド" in e
+                            for e in state.validate_structure()))
+
+    def test_one_castle_cannot_fortify_multiple_shields(self):
+        castle = CardInstance("castle-1", "castle-def", "p1")
+        shield2 = CardInstance("shield-2", "shield-def", "p1")
+        state = GameState(
+            self.players, (ZoneState("shields", (self.card, castle, shield2), "p1"),),
+            "p1",
+            castle_fortifications=(
+                CastleFortification("castle-1", "instance-1"),
+                CastleFortification("castle-1", "shield-2"),
+            ),
+        )
+        self.assertTrue(any("複数のシールドを要塞化" in e
                             for e in state.validate_structure()))
 
     def test_negative_revision_is_reported(self):
