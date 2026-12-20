@@ -39,7 +39,7 @@ class WeaponActionTests(unittest.TestCase):
         self.assertEqual(r.decision.status, DecisionStatus.UNKNOWN)
 
     def test_multi_face_weapon_uses_recorded_active_face(self):
-        weapon_def = CardDefinition("weapon-def", (CardFaceDefinition("weapon", "装備面", ("ウエポン",)), CardFaceDefinition("creature", "龍解後", ("クリーチャー",))), is_twin_pact=True)
+        weapon_def = CardDefinition("weapon-def", (CardFaceDefinition("weapon", "装備面", ("ウエポン",)), CardFaceDefinition("creature", "龍解後", ("クリーチャー",))))
         cat = CardCatalog((weapon_def, self.catalog.definitions[1]))
         weapon = CardInstance("weapon", "weapon-def", "p1", current_face_id="weapon")
         state = GameState(self.state.players, (ZoneState("battle", (weapon, self.host), "p1"),), "p1")
