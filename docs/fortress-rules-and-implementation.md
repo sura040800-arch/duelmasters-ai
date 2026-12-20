@@ -10,9 +10,10 @@ Source: Duel Masters Comprehensive Game Rules Ver.1.55 (updated 2026-12-18), sec
 
 ## Implemented
 - CardInstance.physical_orientation records vertical, horizontal, or inverted physical orientation independently from its logical tapped flag.
-- deploy_dragheart_fortress requires explicit confirmation of the Dragheart entry authorization and the Fortress face, verifies the card definition and owner Super Dimension Zone, then moves it to the battle zone as untapped and horizontally oriented.
+- CardInstance.current_face_id records the active face when a physical multi-face card is in play. A single-face definition can be resolved without an explicit face ID; a multi-face Dragheart without a valid current face returns UNKNOWN.
+- deploy_dragheart_fortress requires explicit confirmation of the Dragheart entry authorization, verifies the currently active face is a Fortress, and then moves it to the battle zone as untapped and horizontally oriented.
 - A Fortress can remain alone in the battle zone; no creature attachment is required.
 - Rule 306 remains NOT_IMPLEMENTED because the general Dragheart entry procedure, face changes (Dragonbreak/Dragon Escape), replacement effects, and full zone/trigger integration are not complete.
 
 ## Fail-closed boundaries
-This action does not infer the active face from a multi-face definition. The caller must explicitly verify that the Fortress face is the one being deployed. It does not resolve Dragonbreak, Dragon Escape, or the card-specific effect authorizing deployment.
+The action reads the active face from CardInstance.current_face_id; it does not guess the face from card identity or printed text. The separate caller confirmation remains required for the entry authorization. It does not resolve Dragonbreak, Dragon Escape, or the card-specific effect authorizing deployment.
