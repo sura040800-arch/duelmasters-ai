@@ -1,6 +1,6 @@
 """Rule-grounded basic play resolution for creatures and spells.
 
-Official basis: Comprehensive Game Rules Ver.1.54, 301.2 and 302.2.
+Official basis: Comprehensive Game Rules Ver.1.55, 301.2 and 302.2.
 This adapter handles only the ordinary post-play destination. It does not
 interpret card text, replacement effects, triggers, or special card types.
 """
@@ -11,7 +11,7 @@ from .card_resolution import CardMoveResult, move_resolved_card
 from .status import DecisionStatus, RuleDecision
 
 CardPlayKind = Literal["creature", "spell"]
-SOURCE = "総合ゲームルール Ver.1.54: 301.2 / 302.2"
+SOURCE = "総合ゲームルール Ver.1.55: 301.2 / 302.2"
 
 
 @dataclass(frozen=True)
