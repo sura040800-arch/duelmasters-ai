@@ -28,6 +28,11 @@ class CardDefinitionTests(unittest.TestCase):
         )
         self.assertTrue(any("2面" in error for error in definition.validate()))
 
+    def test_non_twinpact_multi_face_definition_is_supported(self):
+        definition = CardDefinition("dragheart", (CardFaceDefinition("weapon", "ウエポン面", ("ウエポン",)), CardFaceDefinition("dragon", "龍解面", ("クリーチャー",))))
+        self.assertEqual((), definition.validate())
+        self.assertFalse(definition.is_twin_pact)
+
     def test_ability_must_reference_existing_face(self):
         definition = CardDefinition(
             "c-1",
