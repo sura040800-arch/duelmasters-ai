@@ -12,7 +12,7 @@ from .status import DecisionStatus, RuleDecision
 if TYPE_CHECKING:
     from duelmasters_ai.game.state import GameState
 
-SOURCE = "総合ゲームルール Ver.1.54: カードの実行後の処理（移動先は個別ルール確認必須）"
+SOURCE = "総合ゲームルール Ver.1.55: カードの実行後の処理（移動先は個別ルール確認必須）"
 
 
 @dataclass(frozen=True)
@@ -67,6 +67,17 @@ def move_resolved_card(
     if len(matches) != 1:
         return stop(DecisionStatus.ILLEGAL, "カードが指定した移動元ゾーンに存在しません")
     card = matches[0]
+    # A single-card mover cannot safely detach a component from a
+    # multi-card permanent or an attached-card relationship. Such moves need
+    # a dedicated simultaneous-movement resolver with verified rule facts.
+    if any(card_instance_id in composition.component_instance_ids
+           for composition in game_state.compositions):
+        return stop(DecisionStatus.UNKNOWN,
+                    "複数カード構成の一部です。構成全体を扱う専用移動処理が必要です")
+    if any(card_instance_id in (attachment.aura_instance_id, attachment.host_instance_id)
+           for attachment in game_state.aura_attachments):
+        return stop(DecisionStatus.UNKNOWN,
+                    "オーラ装着関係に含まれています。同時移動を扱う専用処理が必要です")
     if any(c.instance_id == card_instance_id for c in destination.cards):
         return stop(DecisionStatus.UNKNOWN, "移動先に同じカードインスタンスが既に存在します")
 
@@ -78,8 +89,12 @@ def move_resolved_card(
         new_destination if z.zone_id == destination_zone_id else z
         for z in game_state.zones
     )
-    updated = GameState(game_state.players, new_zones,
-                        game_state.active_player_id, game_state.revision + 1)
+    updated = GameState(
+        game_state.players, new_zones, game_state.active_player_id,
+        game_state.revision + 1,
+        compositions=game_state.compositions,
+        aura_attachments=game_state.aura_attachments,
+    )
     if updated.validate_structure():
         return stop(DecisionStatus.UNKNOWN, "移動後のゲーム状態が不整合です")
     return CardMoveResult(
