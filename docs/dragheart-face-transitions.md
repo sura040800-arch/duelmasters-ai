@@ -16,12 +16,12 @@ When the physical card was an attached Weapon, transforming that same card into 
 ### Dragon Escape (807.1b)
 Dragon Escape is not Dragonbreak. It is a replacement effect: when a Dragheart Creature would leave the battle zone, it instead turns to a lower-cost face. It must be resolved in the replacement-effect window, not as an ordinary face-change action.
 
-- `apply_dragon_escape_replacement` requires a verified would-leave event, the active-face Dragon Escape ability, its card-specific condition, and confirmation that Dragon Escape was selected in the replacement window.
+- `apply_dragon_escape_replacement` remains the guarded face-transition primitive. `resolve_dragon_escape_in_window` now connects it to the shared `ReplacementWindow`: it checks the exact event subject, candidate source, and 101.5b selectable priority, then commits the replacement-window state only if the face transition succeeds. The caller must register the Dragon Escape candidate only after verifying its card-specific applicability.
 - It checks that the destination face has a strictly lower printed cost and that the current face is a Creature.
 - A Fortress face remains in the battle zone. Weapons attached to the Creature are detached and remain in the battle zone for their own state-based action; they are not silently moved by the replacement function.
 - A Weapon face requires a separately verified Creature host. It is attached to that host and uses the Weapon phase rules.
 - If the event was already replaced, the function returns UNKNOWN; one event cannot receive a second replacement (101.5).
-- The function does not decide which replacement wins among multiple applicable effects. That ordering/choice must already be resolved by the replacement-window layer and supplied as a verified fact.
+- The window adapter does not discover arbitrary card-text applicability or automatically register competing effects. All applicable candidates must first be registered with verified references; the shared window enforces the turn-player priority and same-controller choice rules.
 
 Dragon Escape is implemented as a guarded partial action, not a complete card-text or replacement-effect engine.
 
@@ -32,6 +32,6 @@ Official Q&A 48118 asks about a Weapon attached to a Dragheart Creature that use
 ## Implementation boundary
 
 - Dragonbreak: partial, explicit verified transition implemented and tested. It preserves logical phase under 807.1a.
-- Dragon Escape: guarded replacement action implemented and tested, but the caller must already have verified the event, ability condition, and replacement choice.
+- Dragon Escape: guarded replacement action plus shared replacement-window adapter implemented and tested. The caller must still verify the event, card-specific ability condition, and complete set of applicable replacement candidates.
 - Attached Weapons detached by Dragon Escape remain in the battle zone for a separate 703.4m/807.4b state-based action. The official Q&A 48118 sequence is documented; complete SBA scheduling and trigger integration remain external.
 - General Dragheart entry, automatic card-text interpretation, and full replacement-effect ordering remain incomplete.
