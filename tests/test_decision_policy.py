@@ -6,7 +6,7 @@ from duelmasters_ai.rules.status import DecisionStatus, RuleDecision
 
 class DecisionPolicyTests(unittest.TestCase):
     def candidate(self, candidate_id, decision, score=0, revision=7):
-        return self.candidate(candidate_id, decision, score, revision)
+        return ActionCandidate(candidate_id, decision, score, revision)
 
     def select(self, candidates, revision=7):
         return select_legal_action(candidates, current_state_revision=revision)
@@ -22,52 +22,52 @@ class DecisionPolicyTests(unittest.TestCase):
 
     def test_selects_highest_scored_legal_candidate_only(self):
         result = self.select((
-            ActionCandidate("unknown-high", self.unknown(), 1000),
-            ActionCandidate("legal-low", self.legal(), 1),
-            ActionCandidate("illegal-mid", self.illegal(), 500),
-            ActionCandidate("legal-high", self.legal(), 5),
+            self.candidate("unknown-high", self.unknown(), 1000),
+            self.candidate("legal-low", self.legal(), 1),
+            self.candidate("illegal-mid", self.illegal(), 500),
+            self.candidate("legal-high", self.legal(), 5),
         ))
         self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
         self.assertEqual(result.candidate_id, "legal-high")
         self.assertEqual(result.strategy_score, 5.0)
 
     def test_unknown_candidate_cannot_be_upgraded_by_score(self):
-        result = select_legal_action((ActionCandidate("unknown", self.unknown(), 999),))
+        result = self.select((self.candidate("unknown", self.unknown(), 999),))
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertIsNone(result.candidate_id)
 
     def test_unknown_takes_precedence_when_no_candidate_is_legal(self):
-        result = select_legal_action((
-            ActionCandidate("illegal", self.illegal()),
-            ActionCandidate("unknown", self.unknown()),
+        result = self.select((
+            self.candidate("illegal", self.illegal()),
+            self.candidate("unknown", self.unknown()),
         ))
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
 
     def test_all_illegal_candidates_return_illegal(self):
-        result = select_legal_action((
-            ActionCandidate("one", self.illegal()),
-            ActionCandidate("two", self.illegal()),
+        result = self.select((
+            self.candidate("one", self.illegal()),
+            self.candidate("two", self.illegal()),
         ))
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
         self.assertIsNone(result.candidate_id)
 
     def test_ties_preserve_rule_layer_candidate_order(self):
-        result = select_legal_action((
-            ActionCandidate("first", self.legal(), 3),
-            ActionCandidate("second", self.legal(), 3),
+        result = self.select((
+            self.candidate("first", self.legal(), 3),
+            self.candidate("second", self.legal(), 3),
         ))
         self.assertEqual(result.candidate_id, "first")
 
     def test_duplicate_candidate_ids_fail_closed(self):
-        result = select_legal_action((
-            ActionCandidate("same", self.legal(), 1),
-            ActionCandidate("same", self.legal(), 2),
+        result = self.select((
+            self.candidate("same", self.legal(), 1),
+            self.candidate("same", self.legal(), 2),
         ))
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertIsNone(result.candidate_id)
 
     def test_non_finite_strategy_score_fails_closed(self):
-        result = select_legal_action((ActionCandidate("bad", self.legal(), float("nan")),))
+        result = self.select((self.candidate("bad", self.legal(), float("nan")),))
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertIsNone(result.candidate_id)
 
@@ -87,9 +87,7 @@ class DecisionPolicyTests(unittest.TestCase):
         self.assertIsNone(result.candidate_id)
 
     def test_overflowing_integer_score_fails_closed(self):
-        result = select_legal_action((
-            ActionCandidate("overflow", self.legal(), 10 ** 10000),
-        ))
+        result = self.select((self.candidate("overflow", self.legal(), 10 ** 10000),))
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertIsNone(result.candidate_id)
 
