@@ -8,9 +8,9 @@ from dataclasses import dataclass
 from enum import Enum
 
 
-OFFICIAL_RULES_VERSION = "1.54"
-OFFICIAL_RULES_UPDATED = "2026-11-06"
-OFFICIAL_RULES_URL = "https://dm.takaratomy.co.jp/img/dm_rule_20261106.pdf"
+OFFICIAL_RULES_VERSION = "1.55"
+OFFICIAL_RULES_UPDATED = "2026-12-18"
+OFFICIAL_RULES_URL = "https://dm.takaratomy.co.jp/img/dm_rule_20261214.pdf"
 
 
 class Coverage(str, Enum):
@@ -52,6 +52,8 @@ CORE_RULE_REFERENCES: tuple[RuleReference, ...] = (
                   "各ステップの進行とステップ間の遷移は未実装。"),
     RuleReference("600-609", "カードの実行・能力・効果", Coverage.NOT_IMPLEMENTED,
                   "カード実行、誘発・常在能力、効果、置換効果の処理は未実装。"),
+    RuleReference("823.1-823.2a", "ディメンジョン・カード", Coverage.NOT_IMPLEMENTED,
+                  "Ver.1.55の新設規定。呪文面とセル面の特性分離、指定ゾーンのセル合体、合体後特性の適用は仕様確認済みだが、複数物理カードの実行処理は未実装。関連行動はUNKNOWNとして扱う。"),
 )
 
 
