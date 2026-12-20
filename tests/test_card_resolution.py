@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import AuraAttachment, CardComposition, CardInstance, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import AuraAttachment, CardComposition, CardInstance, CrossgearAttachment, GameState, PlayerState, ZoneState
 from duelmasters_ai.rules.card_resolution import move_resolved_card
 from duelmasters_ai.rules.status import DecisionStatus
 
@@ -118,6 +118,59 @@ class CardResolutionTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
         self.assertEqual(result.game_state.compositions, state.compositions)
         self.assertEqual(result.game_state.aura_attachments, state.aura_attachments)
+
+    def test_host_leaving_battle_zone_detaches_but_keeps_crossgear_in_battle(self):
+        host = CardInstance("host", "creature-def", "p1")
+        gear = CardInstance("gear", "crossgear-def", "p1", tapped=True)
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState("battle", (host, gear), "p1"),
+                ZoneState("graveyard", (), "p1"),
+            ),
+            "p1",
+            crossgear_attachments=(CrossgearAttachment("gear", "host"),),
+        )
+        result = move_resolved_card(
+            state, player_id="p1", card_instance_id="host",
+            source_zone_id="battle", destination_zone_id="graveyard",
+            resolution_complete=True, destination_rule_checked=True,
+            movement_authorization_checked=True, movement_authorized=True,
+            destination_tapped=False,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        battle = next(z for z in result.game_state.zones if z.zone_id == "battle")
+        graveyard = next(z for z in result.game_state.zones if z.zone_id == "graveyard")
+        self.assertEqual(tuple(c.instance_id for c in battle.cards), ("gear",))
+        self.assertTrue(battle.cards[0].tapped)
+        self.assertEqual(tuple(c.instance_id for c in graveyard.cards), ("host",))
+        self.assertEqual(result.game_state.crossgear_attachments, ())
+
+    def test_crossgear_moving_to_another_zone_removes_its_attachment(self):
+        host = CardInstance("host", "creature-def", "p1")
+        gear = CardInstance("gear", "crossgear-def", "p1", tapped=True)
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState("battle", (host, gear), "p1"),
+                ZoneState("graveyard", (), "p1"),
+            ),
+            "p1",
+            crossgear_attachments=(CrossgearAttachment("gear", "host"),),
+        )
+        result = move_resolved_card(
+            state, player_id="p1", card_instance_id="gear",
+            source_zone_id="battle", destination_zone_id="graveyard",
+            resolution_complete=True, destination_rule_checked=True,
+            movement_authorization_checked=True, movement_authorized=True,
+            destination_tapped=False,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        battle = next(z for z in result.game_state.zones if z.zone_id == "battle")
+        graveyard = next(z for z in result.game_state.zones if z.zone_id == "graveyard")
+        self.assertEqual(tuple(c.instance_id for c in battle.cards), ("host",))
+        self.assertEqual(tuple(c.instance_id for c in graveyard.cards), ("gear",))
+        self.assertEqual(result.game_state.crossgear_attachments, ())
 
     def test_missing_source_card_is_rejected(self):
         result = self.move(card_instance_id="missing")
