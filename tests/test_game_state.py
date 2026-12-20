@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import CardComposition, CardInstance, CardLink, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import AuraAttachment, CardComposition, CardInstance, CardLink, GameState, PlayerState, ZoneState
 
 
 class GameStateStructureTests(unittest.TestCase):
@@ -105,6 +105,60 @@ class GameStateStructureTests(unittest.TestCase):
     def test_non_tuple_compositions_are_rejected(self):
         state = GameState(self.players, (), "p1", compositions=[])
         self.assertTrue(any("compositions は tuple" in e for e in state.validate_structure()))
+
+
+    def test_aura_attachment_records_multiple_auras_and_order(self):
+        aura1 = CardInstance("aura-1", "aura-def-1", "p1")
+        aura2 = CardInstance("aura-2", "aura-def-2", "p1")
+        state = GameState(
+            self.players,
+            (ZoneState("battle", (self.card, aura1, aura2), "p1"),),
+            "p1",
+            aura_attachments=(
+                AuraAttachment("aura-1", "instance-1", 0),
+                AuraAttachment("aura-2", "instance-1", 1),
+            ),
+        )
+        self.assertEqual(state.validate_structure(), ())
+
+    def test_aura_attachment_rejects_unknown_host(self):
+        aura = CardInstance("aura-1", "aura-def-1", "p1")
+        state = GameState(
+            self.players, (ZoneState("battle", (self.card, aura), "p1"),), "p1",
+            aura_attachments=(AuraAttachment("aura-1", "missing-host", 0),),
+        )
+        self.assertTrue(any("存在しないオーラ装着先" in e for e in state.validate_structure()))
+
+    def test_aura_cannot_be_attached_twice(self):
+        aura = CardInstance("aura-1", "aura-def-1", "p1")
+        state = GameState(
+            self.players, (ZoneState("battle", (self.card, aura), "p1"),), "p1",
+            aura_attachments=(
+                AuraAttachment("aura-1", "instance-1", 0),
+                AuraAttachment("aura-1", "instance-1", 1),
+            ),
+        )
+        self.assertTrue(any("複数回装着" in e for e in state.validate_structure()))
+
+    def test_aura_stack_order_must_be_unique_per_host(self):
+        aura1 = CardInstance("aura-1", "aura-def-1", "p1")
+        aura2 = CardInstance("aura-2", "aura-def-2", "p1")
+        state = GameState(
+            self.players, (ZoneState("battle", (self.card, aura1, aura2), "p1"),), "p1",
+            aura_attachments=(
+                AuraAttachment("aura-1", "instance-1", 0),
+                AuraAttachment("aura-2", "instance-1", 0),
+            ),
+        )
+        self.assertTrue(any("重なり順が重複" in e for e in state.validate_structure()))
+
+    def test_aura_attachment_rejects_boolean_order(self):
+        aura = CardInstance("aura-1", "aura-def-1", "p1")
+        state = GameState(
+            self.players, (ZoneState("battle", (self.card, aura), "p1"),), "p1",
+            aura_attachments=(AuraAttachment("aura-1", "instance-1", True),),
+        )
+        self.assertTrue(any("order_index が不正" in e for e in state.validate_structure()))
 
     def test_negative_revision_is_reported(self):
         state = GameState(self.players, (), "p1", revision=-1)
