@@ -124,6 +124,46 @@ class RuleRegistryTests(unittest.TestCase):
         self.assertEqual(result.status, DecisionStatus.LEGAL)
         self.assertEqual(result.rule_reference, "official test reference")
 
+    def test_batch_evaluation_preserves_proposal_order_and_unknowns(self):
+        from duelmasters_ai.game import CardCatalog, GameState, PlayerState
+        from duelmasters_ai.rules import evaluate_proposals_for_state
+
+        registry = RuleRegistry()
+        registry.register(
+            "known",
+            lambda state, action: RuleDecision(DecisionStatus.LEGAL, "checked"),
+            "official test reference",
+        )
+        proposals = (
+            ActionProposal("known", "p1"),
+            ActionProposal("not_registered", "p1"),
+        )
+        results = evaluate_proposals_for_state(
+            GameState((PlayerState("p1"),), (), "p1"),
+            CardCatalog(()),
+            registry,
+            proposals,
+        )
+        self.assertEqual(
+            tuple(result.status for result in results),
+            (DecisionStatus.LEGAL, DecisionStatus.UNKNOWN),
+        )
+        self.assertEqual(results[0].rule_reference, "official test reference")
+        self.assertFalse(results[1].may_execute)
+
+    def test_batch_evaluation_rejects_malformed_batch(self):
+        from duelmasters_ai.game import CardCatalog, GameState, PlayerState
+        from duelmasters_ai.rules import evaluate_proposals_for_state
+
+        results = evaluate_proposals_for_state(
+            GameState((PlayerState("p1"),), (), "p1"),
+            CardCatalog(()),
+            RuleRegistry(),
+            (ActionProposal("known", "p1"), object()),
+        )
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].status, DecisionStatus.UNKNOWN)
+
     def test_duplicate_checker_registration_is_rejected(self):
         registry = RuleRegistry()
         checker = lambda state, action: RuleDecision(DecisionStatus.UNKNOWN, "pending")
