@@ -1,0 +1,117 @@
+"""Fail-closed planning boundary for Dimension Card assembly (rules 823.1-823.2a).
+
+This module validates only a fully verified, card-specific assembly recipe and
+the observed source-zone locations. It does not pay costs, move cards, execute
+the resulting card, or infer missing card text/rulings.
+"""
+from collections import Counter
+from dataclasses import dataclass
+
+from .status import DecisionStatus, RuleDecision
+
+SOURCE = "総合ゲームルール Ver.1.55 823.1-823.2a"
+
+
+@dataclass(frozen=True)
+class DimensionComponent:
+    """One physical card definition required by an official recipe."""
+    card_definition_id: str
+    source_zone_id: str
+
+
+@dataclass(frozen=True)
+class DimensionAssemblyRecipe:
+    """Card-specific facts transcribed and reviewed from official sources.
+
+    The tuple preserves multiplicity: two identical component definitions may
+    be required as two distinct physical card instances.
+    """
+    recipe_id: str
+    components: tuple[DimensionComponent, ...]
+    combined_card_definition_id: str
+    combined_face_id: str
+    effective_cost: int
+    required_civilizations: tuple[str, ...]
+    official_recipe_verified: bool = False
+    source_reference: str | None = None
+
+    def validate(self) -> tuple[str, ...]:
+        errors: list[str] = []
+        if not self.recipe_id.strip():
+            errors.append("recipe_id が空です")
+        if not self.components:
+            errors.append("合体構成カードが指定されていません")
+        if any(not c.card_definition_id.strip() or not c.source_zone_id.strip()
+               for c in self.components):
+            errors.append("構成カード定義または指定ゾーンが不明です")
+        if not self.combined_card_definition_id.strip() or not self.combined_face_id.strip():
+            errors.append("合体後カード定義または面が不明です")
+        if isinstance(self.effective_cost, bool) or self.effective_cost < 0:
+            errors.append("合体後コストが不正です")
+        if len(self.required_civilizations) != len(set(self.required_civilizations)):
+            errors.append("必要文明が重複しています")
+        if not self.official_recipe_verified or not self.source_reference:
+            errors.append("カード個別の公式合体情報が検証されていません")
+        return tuple(errors)
+
+
+@dataclass(frozen=True)
+class DimensionAssemblyPlan:
+    decision: RuleDecision
+    recipe_id: str | None = None
+    component_instance_ids: tuple[str, ...] = ()
+    combined_card_definition_id: str | None = None
+    combined_face_id: str | None = None
+    effective_cost: int | None = None
+    required_civilizations: tuple[str, ...] = ()
+
+
+def validate_dimension_assembly(
+    game_state,
+    *,
+    recipe: DimensionAssemblyRecipe,
+    selected_instance_ids: tuple[str, ...],
+    zone_requirements_checked: bool,
+    combined_definition_checked: bool,
+) -> DimensionAssemblyPlan:
+    """Return a plan only; no card or zone is mutated by this function."""
+    def stop(status: DecisionStatus, reason: str) -> DimensionAssemblyPlan:
+        return DimensionAssemblyPlan(RuleDecision(status, reason, SOURCE))
+
+    if not zone_requirements_checked or not combined_definition_checked:
+        return stop(DecisionStatus.UNKNOWN, "指定ゾーンまたは合体後カード定義の確認が未完了です")
+    if recipe.validate():
+        return stop(DecisionStatus.UNKNOWN, "公式合体レシピが不完全または未検証です")
+    if game_state.validate_structure():
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しました")
+    if not selected_instance_ids or len(selected_instance_ids) != len(set(selected_instance_ids)):
+        return stop(DecisionStatus.UNKNOWN, "選択した物理カードIDが空または重複しています")
+    if len(selected_instance_ids) != len(recipe.components):
+        return stop(DecisionStatus.ILLEGAL, "選択した構成カード枚数が公式レシピと一致しません")
+
+    locations = {}
+    cards = {}
+    for zone in game_state.zones:
+        for card in zone.cards:
+            locations[card.instance_id] = zone.zone_id
+            cards[card.instance_id] = card
+    if any(instance_id not in cards for instance_id in selected_instance_ids):
+        return stop(DecisionStatus.ILLEGAL, "選択したカードがゲーム状態に存在しません")
+
+    expected = Counter((c.card_definition_id, c.source_zone_id) for c in recipe.components)
+    actual = Counter(
+        (cards[instance_id].card_definition_id, locations[instance_id])
+        for instance_id in selected_instance_ids
+    )
+    if actual != expected:
+        return stop(DecisionStatus.ILLEGAL, "構成カードまたは指定ゾーンが公式合体レシピと一致しません")
+
+    return DimensionAssemblyPlan(
+        RuleDecision(DecisionStatus.LEGAL, "公式確認済みレシピと構成カード・ゾーンが一致しました。これは合体実行許可ではなく事前検証結果です", SOURCE),
+        recipe.recipe_id,
+        tuple(selected_instance_ids),
+        recipe.combined_card_definition_id,
+        recipe.combined_face_id,
+        recipe.effective_cost,
+        recipe.required_civilizations,
+    )
