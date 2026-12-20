@@ -77,6 +77,53 @@ class RuleRegistryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             registry.register("attack", None, "公式条項確認済み")
 
+    def test_state_bound_evaluation_rejects_unknown_actor(self):
+        from duelmasters_ai.game import CardCatalog, GameState, PlayerState
+        from duelmasters_ai.rules import evaluate_proposal_for_state
+
+        result = evaluate_proposal_for_state(
+            GameState((PlayerState("p1"),), (), "p1"),
+            CardCatalog(()),
+            RuleRegistry(),
+            ActionProposal("attack", "p2"),
+        )
+        self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+        self.assertFalse(result.may_execute)
+
+    def test_state_bound_evaluation_rejects_missing_card_definition(self):
+        from duelmasters_ai.game import CardCatalog, CardInstance, GameState, PlayerState, ZoneState
+        from duelmasters_ai.rules import evaluate_proposal_for_state
+
+        state = GameState(
+            (PlayerState("p1"),),
+            (ZoneState("hand", (CardInstance("c1", "missing", "p1"),), "p1"),),
+            "p1",
+        )
+        result = evaluate_proposal_for_state(
+            state, CardCatalog(()), RuleRegistry(), ActionProposal("attack", "p1")
+        )
+        self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+        self.assertFalse(result.may_execute)
+
+    def test_state_bound_evaluation_delegates_only_after_validation(self):
+        from duelmasters_ai.game import CardCatalog, GameState, PlayerState
+        from duelmasters_ai.rules import evaluate_proposal_for_state
+
+        registry = RuleRegistry()
+        registry.register(
+            "test_action",
+            lambda state, action: RuleDecision(DecisionStatus.LEGAL, "checked"),
+            "official test reference",
+        )
+        result = evaluate_proposal_for_state(
+            GameState((PlayerState("p1"),), (), "p1"),
+            CardCatalog(()),
+            registry,
+            ActionProposal("test_action", "p1"),
+        )
+        self.assertEqual(result.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.rule_reference, "official test reference")
+
     def test_duplicate_checker_registration_is_rejected(self):
         registry = RuleRegistry()
         checker = lambda state, action: RuleDecision(DecisionStatus.UNKNOWN, "pending")
