@@ -3,6 +3,7 @@
 This module does not generate moves or determine legality. A rules module must
 supply a RuleDecision for every proposal. Strategy scores only rank proposals
 whose status is already LEGAL; they can never upgrade UNKNOWN or ILLEGAL.
+Every proposal must be tied to the exact game-state revision being evaluated.
 """
 from dataclasses import dataclass
 from math import isfinite
@@ -17,6 +18,7 @@ class ActionCandidate:
     candidate_id: str
     rule_decision: RuleDecision
     strategy_score: float = 0.0
+    state_revision: int | None = None
 
 
 @dataclass(frozen=True)
@@ -30,13 +32,20 @@ def _unknown(reason: str) -> ActionSelection:
     return ActionSelection(RuleDecision(DecisionStatus.UNKNOWN, reason, SOURCE))
 
 
-def select_legal_action(candidates: tuple[ActionCandidate, ...]) -> ActionSelection:
-    """Choose the highest-scored LEGAL candidate, preserving input order on ties.
+def select_legal_action(
+    candidates: tuple[ActionCandidate, ...] | list[ActionCandidate],
+    *,
+    current_state_revision: int,
+) -> ActionSelection:
+    """Choose a legal proposal only if it was verified against the current state.
 
-    Malformed candidate collections fail closed. If no legal candidate exists,
-    UNKNOWN takes precedence over ILLEGAL because an unresolved option means
-    the action space is not fully known.
+    Stale, missing, or malformed revisions fail closed. Ties preserve input
+    order. If no legal candidate exists, UNKNOWN takes precedence over ILLEGAL.
     """
+    if (isinstance(current_state_revision, bool)
+            or not isinstance(current_state_revision, int)
+            or current_state_revision < 0):
+        return _unknown("現在のゲーム状態revisionが不正です")
     if not isinstance(candidates, (tuple, list)):
         return _unknown("行動候補一覧の形式が不正です")
     if not candidates:
@@ -49,6 +58,13 @@ def select_legal_action(candidates: tuple[ActionCandidate, ...]) -> ActionSelect
         return _unknown("行動候補IDが空または不正です")
     if len(ids) != len(set(ids)):
         return _unknown("行動候補IDが重複しています")
+    if any(
+        isinstance(item.state_revision, bool)
+        or not isinstance(item.state_revision, int)
+        or item.state_revision != current_state_revision
+        for item in candidates
+    ):
+        return _unknown("行動候補が現在のゲーム状態revisionに基づいていません")
     if any(not isinstance(item.rule_decision, RuleDecision)
            or not isinstance(item.rule_decision.status, DecisionStatus)
            for item in candidates):
