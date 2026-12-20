@@ -12,6 +12,7 @@ WEAPON_TYPES = {"ウエポン", "ドラグハート・ウエポン"}
 class WeaponActionResult:
     decision: RuleDecision
     game_state: GameState
+    events: tuple[str, ...] = ()
 
 
 def attach_dragheart_weapon(game_state: GameState, *, card_catalog: CardCatalog, weapon_instance_id: str, host_instance_id: str, battle_zone_id: str, dragheart_entry_authorized: bool, host_is_creature_verified: bool) -> WeaponActionResult:
