@@ -1,13 +1,13 @@
 # 公式ルール・裁定の根拠台帳
 
-## 現在の公式基準（2026-12-18確認）
-- 総合ゲームルール：Ver.1.54（最終更新 2026-11-06）
+## 現在の公式基準（2026-12-21確認）
+- 総合ゲームルール：Ver.1.55（最終更新 2026-12-18）
 - 公式総合ルール一覧：https://dm.takaratomy.co.jp/rule/rulechange/
-- 公式PDF：https://dm.takaratomy.co.jp/img/dm_rule_20261106.pdf
+- 公式PDF：https://dm.takaratomy.co.jp/img/dm_rule_20261214.pdf
 - 最新のルール裁定：https://dm.takaratomy.co.jp/rule/rulechange/change/
 - よくある質問（カード個別Q&A）：https://dm.takaratomy.co.jp/rule/qa/
 
-**重要：2026-12-18時点で公式一覧に掲載されている総合ゲームルールはVer.1.54。Ver.1.55は公式掲載を確認できていないため採用しない。**
+**確認事項：公式PDF Ver.1.55を確認済み。823.1–823.2aのディメンジョン・カード規定を確認したが、エンジンへの実装は未完了。**
 
 ## 運用原則
 1. 公式一次資料を最優先し、非公式Wikiをルール根拠にしない。
