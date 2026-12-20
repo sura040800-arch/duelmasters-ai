@@ -54,6 +54,8 @@ CORE_RULE_REFERENCES: tuple[RuleReference, ...] = (
                   "文明の定義、複数文明、文明参照・変更に関する規則の全体実装は未完了。"),
     RuleReference("108-118", "数・カード・能力・タイミング・コスト・シールド・ドロー・バトル・封印・超次元・超GR", Coverage.NOT_IMPLEMENTED,
                   "各基本規則の詳細な状態変化・計算・タイミング・例外処理の全体実装は未完了。"),
+    RuleReference("109.2a-109.2c", "複数カード構成とエレメント", Coverage.NOT_IMPLEMENTED,
+                  "効果がカードを選ぶ場合の単一カード選択、構成カードの離脱、複数カードで構成されたエレメントへの能力適用、オーラ/魔導具とクロスギア/ウエポンの構成上の違いは未実装。"),
     RuleReference("200-203", "カード総則・コスト・カード名・種族", Coverage.NOT_IMPLEMENTED,
                   "カード情報の参照・特性定義・変更と例外裁定の全体実装は未完了。"),
     RuleReference("205-208", "テキストボックス・パワー・マナシンボル・その他情報群", Coverage.NOT_IMPLEMENTED,
