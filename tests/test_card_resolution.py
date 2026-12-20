@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import AuraAttachment, CardComposition, CardInstance, CrossgearAttachment, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import AuraAttachment, CardComposition, CardInstance, CrossgearAttachment, WeaponAttachment, GameState, PlayerState, ZoneState
 from duelmasters_ai.rules.card_resolution import move_resolved_card
 from duelmasters_ai.rules.status import DecisionStatus
 
@@ -171,6 +171,26 @@ class CardResolutionTests(unittest.TestCase):
         self.assertEqual(tuple(c.instance_id for c in battle.cards), ("host",))
         self.assertEqual(tuple(c.instance_id for c in graveyard.cards), ("gear",))
         self.assertEqual(result.game_state.crossgear_attachments, ())
+
+
+    def test_single_card_move_fails_closed_for_weapon_attachment(self):
+        weapon = CardInstance("weapon", "weapon-def", "p1")
+        host = CardInstance("host", "creature-def", "p1")
+        state = GameState(
+            self.state.players,
+            (ZoneState("battle", (weapon, host), "p1"),
+             ZoneState("graveyard", (), "p1")),
+            "p1", weapon_attachments=(WeaponAttachment("weapon", "host"),),
+        )
+        result = move_resolved_card(
+            state, player_id="p1", card_instance_id="host",
+            source_zone_id="battle", destination_zone_id="graveyard",
+            resolution_complete=True, destination_rule_checked=True,
+            movement_authorization_checked=True, movement_authorized=True,
+            destination_tapped=False,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
 
     def test_missing_source_card_is_rejected(self):
         result = self.move(card_instance_id="missing")
