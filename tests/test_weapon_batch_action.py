@@ -1,0 +1,66 @@
+import unittest
+
+from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState
+from duelmasters_ai.rules.status import DecisionStatus
+from duelmasters_ai.rules.weapon_batch_action import resolve_orphaned_weapons_batch
+
+
+class WeaponBatchSBATests(unittest.TestCase):
+    def setUp(self):
+        self.w1 = CardInstance("w1", "dragheart", "p1")
+        self.w2 = CardInstance("w2", "dragheart", "p2")
+        self.state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState("battle", (self.w1, self.w2), None),
+                ZoneState("gy1", (), "p1"),
+                ZoneState("gy2", (), "p2"),
+                ZoneState("sd1", (), "p1"),
+                ZoneState("sd2", (), "p2"),
+            ),
+            "p1",
+        )
+
+    def run_batch(self, **kwargs):
+        args = dict(
+            weapon_instance_ids=("w1", "w2"),
+            battle_zone_id="battle",
+            graveyard_zone_ids_by_owner={"p1": "gy1", "p2": "gy2"},
+            super_dimension_zone_ids_by_owner={"p1": "sd1", "p2": "sd2"},
+            all_single_weapon_conditions_verified=True,
+            all_graveyard_replacements_checked=True,
+        )
+        args.update(kwargs)
+        return resolve_orphaned_weapons_batch(self.state, **args)
+
+    def test_multiple_orphaned_weapons_are_processed_in_one_batch(self):
+        result = self.run_batch()
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        zones = {z.zone_id: z for z in result.game_state.zones}
+        self.assertEqual(zones["battle"].cards, ())
+        self.assertEqual(zones["gy1"].cards, ())
+        self.assertEqual(zones["gy2"].cards, ())
+        self.assertEqual(zones["sd1"].cards, (self.w1,))
+        self.assertEqual(zones["sd2"].cards, (self.w2,))
+        self.assertEqual(result.events, (
+            "weapon_put_into_graveyard", "dragheart_returned_to_super_dimension",
+            "weapon_put_into_graveyard", "dragheart_returned_to_super_dimension",
+        ))
+
+    def test_unverified_batch_fails_closed(self):
+        result = self.run_batch(all_graveyard_replacements_checked=False)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
+    def test_replacement_present_fails_closed(self):
+        result = self.run_batch(any_graveyard_replacement_present=True)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
+    def test_duplicate_ids_fail_closed(self):
+        result = self.run_batch(weapon_instance_ids=("w1", "w1"))
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
+
+if __name__ == "__main__":
+    unittest.main()
