@@ -23,6 +23,11 @@ class OfficialRuleCatalogTests(unittest.TestCase):
         self.assertEqual(get_rule_reference("500-512").coverage, Coverage.NOT_IMPLEMENTED)
         self.assertEqual(get_rule_reference("600-609").coverage, Coverage.NOT_IMPLEMENTED)
         self.assertEqual(get_rule_reference("823.1-823.2a").coverage, Coverage.NOT_IMPLEMENTED)
+        for section in ("801", "802", "803", "804", "805-806", "807-808",
+                        "809", "810", "811", "812", "813", "814", "815",
+                        "816", "817", "818", "819", "820-821", "822"):
+            with self.subTest(section=section):
+                self.assertEqual(get_rule_reference(section).coverage, Coverage.NOT_IMPLEMENTED)
 
     def test_all_catalog_entries_have_section_and_topic(self):
         self.assertGreater(len(CORE_RULE_REFERENCES), 0)
