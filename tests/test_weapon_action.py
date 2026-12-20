@@ -38,6 +38,17 @@ class WeaponActionTests(unittest.TestCase):
         r = attach_dragheart_weapon(self.state, card_catalog=cat, weapon_instance_id="weapon", host_instance_id="host", battle_zone_id="battle", dragheart_entry_authorized=True, host_is_creature_verified=True)
         self.assertEqual(r.decision.status, DecisionStatus.UNKNOWN)
 
+    def test_multi_face_weapon_uses_recorded_active_face(self):
+        weapon_def = CardDefinition("weapon-def", (CardFaceDefinition("weapon", "装備面", ("ウエポン",)), CardFaceDefinition("creature", "龍解後", ("クリーチャー",))), is_twin_pact=True)
+        cat = CardCatalog((weapon_def, self.catalog.definitions[1]))
+        weapon = CardInstance("weapon", "weapon-def", "p1", current_face_id="weapon")
+        state = GameState(self.state.players, (ZoneState("battle", (weapon, self.host), "p1"),), "p1")
+        result = attach_dragheart_weapon(state, card_catalog=cat, weapon_instance_id="weapon", host_instance_id="host", battle_zone_id="battle", dragheart_entry_authorized=True, host_is_creature_verified=True)
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        wrong_face = CardInstance("weapon", "weapon-def", "p1", current_face_id="creature")
+        wrong_state = GameState(self.state.players, (ZoneState("battle", (wrong_face, self.host), "p1"),), "p1")
+        result_wrong = attach_dragheart_weapon(wrong_state, card_catalog=cat, weapon_instance_id="weapon", host_instance_id="host", battle_zone_id="battle", dragheart_entry_authorized=True, host_is_creature_verified=True)
+        self.assertEqual(result_wrong.decision.status, DecisionStatus.ILLEGAL)
     def test_detach_after_host_departure_keeps_weapon_in_battle_zone(self):
         host_elsewhere = ZoneState("graveyard", (self.host,), "p1")
         battle = ZoneState("battle", (self.weapon,), "p1")
