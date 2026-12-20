@@ -4,7 +4,8 @@ from .card_text_ingestion import PrintedTextRecord, PrintedTextIngestion, TextRe
 from .card_resolution import CardMoveResult, move_resolved_card
 from .crossgear_action import CrossgearActionResult, cross_crossgear
 from .castle_action import CastleActionResult, fortify_castle, resolve_fortified_shield_departure
-from .weapon_action import (WeaponActionResult, attach_dragheart_weapon, detach_weapon_after_host_departure, resolve_single_weapon_state_based_action)\nfrom .weapon_batch_action import WeaponBatchSBAResult, resolve_orphaned_weapons_batch
+from .weapon_action import (WeaponActionResult, attach_dragheart_weapon, detach_weapon_after_host_departure, resolve_single_weapon_state_based_action)
+from .weapon_batch_action import WeaponBatchSBAResult, resolve_orphaned_weapons_batch
 from .fortress_action import FortressActionResult, deploy_dragheart_fortress
 from .dragheart_face_action import DragheartFaceResult, transform_dragheart_by_dragonbreak
 from .dragon_escape_action import DragonEscapeResult, apply_dragon_escape_replacement
