@@ -64,6 +64,8 @@ CORE_RULE_REFERENCES: tuple[RuleReference, ...] = (
                   "特別なカードに共通する特性・構成・状態変化の総則は未実装。"),
     RuleReference("204", "カードタイプ", Coverage.NOT_IMPLEMENTED,
                   "カードタイプ・複合タイプ・特殊タイプの参照規則を網羅的に実装する作業は未完了。"),
+    RuleReference("310.1-310.8b", "オーラ", Coverage.NOT_IMPLEMENTED,
+                  "GRへの装着/GR召喚、装着前に対象が離れた場合、複数枚の重ね順、パワーと能力の付与、進化後の残留、構成カードとしての同時ゾーン移動、2026年4月の公式FAQ変更を含む実処理は未実装。"),
     RuleReference("300-317", "基本カードタイプ・特殊カードタイプ", Coverage.NOT_IMPLEMENTED,
                   "クリーチャー、呪文、クロスギア、城、ウエポン、フォートレス、鼓動、フィールド、コア、オーラ、儀/星雲、Artifact、土地、ルール・プラス、タマシード、エレメント、デュエリストの個別処理・相互作用は未実装。"),
     RuleReference("400-410", "ゾーンと保留状態", Coverage.NOT_IMPLEMENTED,
