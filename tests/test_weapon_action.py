@@ -1,6 +1,6 @@
 import unittest
 from duelmasters_ai.game import CardCatalog, CardDefinition, CardFaceDefinition, CardInstance, GameState, PlayerState, ZoneState, WeaponAttachment
-from duelmasters_ai.rules.weapon_action import attach_dragheart_weapon
+from duelmasters_ai.rules.weapon_action import (attach_dragheart_weapon, detach_weapon_after_host_departure, resolve_single_weapon_state_based_action)
 from duelmasters_ai.rules.status import DecisionStatus
 
 class WeaponActionTests(unittest.TestCase):
@@ -37,6 +37,83 @@ class WeaponActionTests(unittest.TestCase):
         cat = CardCatalog((CardDefinition("weapon-def", (CardFaceDefinition("a", "面1", ("ウエポン",)), CardFaceDefinition("b", "面2", ("クリーチャー",)))), self.catalog.definitions[1]))
         r = attach_dragheart_weapon(self.state, card_catalog=cat, weapon_instance_id="weapon", host_instance_id="host", battle_zone_id="battle", dragheart_entry_authorized=True, host_is_creature_verified=True)
         self.assertEqual(r.decision.status, DecisionStatus.UNKNOWN)
+
+    def test_detach_after_host_departure_keeps_weapon_in_battle_zone(self):
+        host_elsewhere = ZoneState("graveyard", (self.host,), "p1")
+        battle = ZoneState("battle", (self.weapon,), "p1")
+        state = GameState(self.state.players, (battle, host_elsewhere), "p1",
+                          weapon_attachments=(WeaponAttachment("weapon", "host"),))
+        result = detach_weapon_after_host_departure(
+            state, weapon_instance_id="weapon", host_instance_id="host",
+            battle_zone_id="battle", host_departure_committed=True,
+            replacement_effects_checked=True)
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.game_state.weapon_attachments, ())
+        self.assertEqual(result.game_state.zones[0].cards, (self.weapon,))
+
+    def test_detach_requires_committed_host_departure(self):
+        state = GameState(self.state.players, self.state.zones, "p1",
+                          weapon_attachments=(WeaponAttachment("weapon", "host"),))
+        result = detach_weapon_after_host_departure(
+            state, weapon_instance_id="weapon", host_instance_id="host",
+            battle_zone_id="battle", host_departure_committed=False,
+            replacement_effects_checked=True)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
+    def test_single_weapon_moves_to_graveyard_then_super_dimension(self):
+        state = GameState(self.state.players, (
+            ZoneState("battle", (self.weapon,), "p1"),
+            ZoneState("graveyard", (), "p1"),
+            ZoneState("superdim", (), "p1"),
+        ), "p1")
+        result = resolve_single_weapon_state_based_action(
+            state, weapon_instance_id="weapon", battle_zone_id="battle",
+            graveyard_zone_id="graveyard", super_dimension_zone_id="superdim",
+            single_weapon_condition_verified=True, graveyard_replacement_checked=True)
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        zones = {z.zone_id: z for z in result.game_state.zones}
+        self.assertEqual(zones["battle"].cards, ())
+        self.assertEqual(zones["graveyard"].cards, ())
+        self.assertEqual(zones["superdim"].cards, (self.weapon,))
+        self.assertEqual(result.events, ("weapon_put_into_graveyard", "dragheart_returned_to_super_dimension"))
+
+    def test_single_weapon_does_not_process_without_sba_confirmation(self):
+        state = GameState(self.state.players, (
+            ZoneState("battle", (self.weapon,), "p1"),
+            ZoneState("graveyard", (), "p1"),
+            ZoneState("superdim", (), "p1",),
+        ), "p1")
+        result = resolve_single_weapon_state_based_action(
+            state, weapon_instance_id="weapon", battle_zone_id="battle",
+            graveyard_zone_id="graveyard", super_dimension_zone_id="superdim",
+            single_weapon_condition_verified=False, graveyard_replacement_checked=True)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
+    def test_single_weapon_with_replacement_effect_fails_closed(self):
+        state = GameState(self.state.players, (
+            ZoneState("battle", (self.weapon,), "p1"),
+            ZoneState("graveyard", (), "p1"),
+            ZoneState("superdim", (), "p1"),
+        ), "p1")
+        result = resolve_single_weapon_state_based_action(
+            state, weapon_instance_id="weapon", battle_zone_id="battle",
+            graveyard_zone_id="graveyard", super_dimension_zone_id="superdim",
+            single_weapon_condition_verified=True, graveyard_replacement_checked=True,
+            graveyard_replacement_present=True)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
+    def test_attached_weapon_cannot_be_processed_as_single(self):
+        state = GameState(self.state.players, (
+            ZoneState("battle", (self.weapon, self.host), "p1"),
+            ZoneState("graveyard", (), "p1"),
+            ZoneState("superdim", (), "p1"),
+        ), "p1", weapon_attachments=(WeaponAttachment("weapon", "host"),))
+        result = resolve_single_weapon_state_based_action(
+            state, weapon_instance_id="weapon", battle_zone_id="battle",
+            graveyard_zone_id="graveyard", super_dimension_zone_id="superdim",
+            single_weapon_condition_verified=True, graveyard_replacement_checked=True)
+        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
 
 if __name__ == "__main__":
     unittest.main()
