@@ -54,12 +54,18 @@ def attach_dragheart_weapon(game_state: GameState, *, card_catalog: CardCatalog,
         return stop(DecisionStatus.UNKNOWN, "公式カード定義がカタログにありません")
     if wd.validate() or hd.validate():
         return stop(DecisionStatus.UNKNOWN, "カード定義の検証に失敗しました")
-    if len(wd.faces) != 1 or len(hd.faces) != 1:
-        return stop(DecisionStatus.UNKNOWN, "複数面カードの有効面を特定できません")
-    if not WEAPON_TYPES.intersection(wd.faces[0].card_types):
-        return stop(DecisionStatus.ILLEGAL, "公式カード定義上、ドラグハート・ウエポンではありません")
-    if "クリーチャー" not in hd.faces[0].card_types:
-        return stop(DecisionStatus.ILLEGAL, "305.2: ウエポンの装備先はクリーチャーでなければなりません")
+    def active_face(instance, definition):
+        if instance.current_face_id is None:
+            return definition.faces[0] if len(definition.faces) == 1 else None
+        matches = [face for face in definition.faces if face.face_id == instance.current_face_id]
+        return matches[0] if len(matches) == 1 else None
+    weapon_face, host_face = active_face(weapon, wd), active_face(host, hd)
+    if weapon_face is None or host_face is None:
+        return stop(DecisionStatus.UNKNOWN, "複数面カードの現在有効面が状態から特定できません")
+    if not WEAPON_TYPES.intersection(weapon_face.card_types):
+        return stop(DecisionStatus.ILLEGAL, "現在有効な面はドラグハート・ウエポンではありません")
+    if "クリーチャー" not in host_face.card_types:
+        return stop(DecisionStatus.ILLEGAL, "305.2: 装備先の現在有効な面はクリーチャーではありません")
     if any(a.weapon_instance_id == weapon_instance_id for a in game_state.weapon_attachments):
         return stop(DecisionStatus.ILLEGAL, "このウエポンは既に装備先を持っています")
     updated = replace(game_state, weapon_attachments=game_state.weapon_attachments + (WeaponAttachment(weapon_instance_id, host_instance_id),), revision=game_state.revision + 1)
