@@ -111,7 +111,4 @@ class GameState:
 
         if isinstance(self.revision, bool) or not isinstance(self.revision, int) or self.revision < 0:
             errors.append("revision は 0 以上である必要があります")
-            if not isinstance(self.revision, bool) and isinstance(self.revision, int) and self.revision >= 0:
-                errors.pop()
-                errors.append("revision は 0 以上の整数である必要があります")
         return tuple(errors)
