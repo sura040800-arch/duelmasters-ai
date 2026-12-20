@@ -30,6 +30,13 @@ class AuraAttachment:
 
 
 @dataclass(frozen=True)
+class CastleFortification:
+    """Observed Castle-to-shield fortification relationship (rule 304)."""
+    castle_instance_id: str
+    shield_instance_id: str
+
+
+@dataclass(frozen=True)
 class CrossgearAttachment:
     """Observed Crossgear-to-creature attachment (rules 303.3-303.5).
 
@@ -91,6 +98,7 @@ class GameState:
     compositions: tuple[CardComposition, ...] = ()
     aura_attachments: tuple[AuraAttachment, ...] = ()
     crossgear_attachments: tuple[CrossgearAttachment, ...] = ()
+    castle_fortifications: tuple[CastleFortification, ...] = ()
 
     def validate_structure(self) -> tuple[str, ...]:
         """Return structural errors; an empty tuple means structurally consistent.
@@ -201,6 +209,36 @@ class GameState:
                     if position in attachment_positions:
                         errors.append(f"同じ装着先でオーラの重なり順が重複しています: {host_id}")
                     attachment_positions.add(position)
+
+        if not isinstance(self.castle_fortifications, tuple):
+            errors.append("castle_fortifications は tuple である必要があります")
+        else:
+            fortified_castle_ids: set[str] = set()
+            shield_targets: set[str] = set()
+            for relation in self.castle_fortifications:
+                if not isinstance(relation, CastleFortification):
+                    errors.append("castle_fortifications に不正な要素があります")
+                    continue
+                castle_id = relation.castle_instance_id
+                shield_id = relation.shield_instance_id
+                if not isinstance(castle_id, str) or not castle_id.strip():
+                    errors.append("castle_instance_id が空または不正です")
+                elif castle_id not in seen_card_ids:
+                    errors.append(f"存在しない城の物理カードです: {castle_id}")
+                elif castle_id in fortified_castle_ids:
+                    errors.append(f"同じ城が複数のシールドを要塞化しています: {castle_id}")
+                else:
+                    fortified_castle_ids.add(castle_id)
+                if not isinstance(shield_id, str) or not shield_id.strip():
+                    errors.append("fortified shield_instance_id が空または不正です")
+                elif shield_id not in seen_card_ids:
+                    errors.append(f"存在しない要塞化先シールドです: {shield_id}")
+                elif shield_id in shield_targets:
+                    errors.append(f"同じシールドに複数の城が要塞化されています: {shield_id}")
+                else:
+                    shield_targets.add(shield_id)
+                if isinstance(castle_id, str) and isinstance(shield_id, str) and castle_id == shield_id:
+                    errors.append("城自身を要塞化先にはできません")
 
         if not isinstance(self.crossgear_attachments, tuple):
             errors.append("crossgear_attachments は tuple である必要があります")
