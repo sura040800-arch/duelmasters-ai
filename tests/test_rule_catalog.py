@@ -18,6 +18,7 @@ class OfficialRuleCatalogTests(unittest.TestCase):
         self.assertIsNotNone(get_rule_reference("101.1"))
         self.assertIsNotNone(get_rule_reference("101.4-101.4g"))
         self.assertIsNotNone(get_rule_reference("101.5-101.5b"))
+        self.assertEqual(get_rule_reference("310.1-310.8b").coverage, Coverage.NOT_IMPLEMENTED)
         for section in ("102", "106", "108-118", "200-203", "204",
                         "205-208", "300-317", "400-410", "500-512",
                         "600-609", "700-703", "800", "823.1-823.2a"):
