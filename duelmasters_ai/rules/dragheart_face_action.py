@@ -11,6 +11,7 @@ from .status import DecisionStatus, RuleDecision
 SOURCE = "総合ゲームルール Ver.1.55 807.1a-807.3"
 WEAPON_TYPES = {"ウエポン", "ドラグハート・ウエポン"}
 FORTRESS_TYPES = {"フォートレス", "ドラグハート・フォートレス"}
+CREATURE_TYPES = {"クリーチャー", "ドラグハート・クリーチャー"}
 
 
 @dataclass(frozen=True)
@@ -76,7 +77,7 @@ def transform_dragheart_by_dragonbreak(
     target_types = set(target_face.card_types)
     if not (source_types.intersection(WEAPON_TYPES | FORTRESS_TYPES)):
         return stop(DecisionStatus.ILLEGAL, "現在面はドラグハート・ウエポン/フォートレスではありません")
-    if "クリーチャー" not in target_types:
+    if not target_types.intersection(CREATURE_TYPES):
         return stop(DecisionStatus.ILLEGAL, "龍解先の面がクリーチャーではありません")
     if source_face.face_id == target_face.face_id:
         return stop(DecisionStatus.ILLEGAL, "変化前と変化先の面が同一です")
