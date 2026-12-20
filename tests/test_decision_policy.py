@@ -70,6 +70,11 @@ class DecisionPolicyTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertIsNone(result.candidate_id)
 
+    def test_malformed_candidate_object_fails_closed(self):
+        result = select_legal_action((object(),))
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.candidate_id)
+
 
 if __name__ == "__main__":
     unittest.main()
