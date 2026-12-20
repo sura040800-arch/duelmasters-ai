@@ -7,6 +7,7 @@ from .status import DecisionStatus, RuleDecision
 
 SOURCE = "総合ゲームルール Ver.1.55 305.1-305.3; 807.4b"
 WEAPON_TYPES = {"ウエポン", "ドラグハート・ウエポン"}
+CREATURE_TYPES = {"クリーチャー", "ドラグハート・クリーチャー"}
 
 @dataclass(frozen=True)
 class WeaponActionResult:
@@ -64,7 +65,7 @@ def attach_dragheart_weapon(game_state: GameState, *, card_catalog: CardCatalog,
         return stop(DecisionStatus.UNKNOWN, "複数面カードの現在有効面が状態から特定できません")
     if not WEAPON_TYPES.intersection(weapon_face.card_types):
         return stop(DecisionStatus.ILLEGAL, "現在有効な面はドラグハート・ウエポンではありません")
-    if "クリーチャー" not in host_face.card_types:
+    if not CREATURE_TYPES.intersection(host_face.card_types):
         return stop(DecisionStatus.ILLEGAL, "305.2: 装備先の現在有効な面はクリーチャーではありません")
     if any(a.weapon_instance_id == weapon_instance_id for a in game_state.weapon_attachments):
         return stop(DecisionStatus.ILLEGAL, "このウエポンは既に装備先を持っています")
