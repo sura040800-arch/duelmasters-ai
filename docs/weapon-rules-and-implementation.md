@@ -11,8 +11,8 @@ Source: Duel Masters Comprehensive Game Rules Ver.1.55 (updated 2026-12-18), sec
 ## Implemented
 - WeaponAttachment records the physical Weapon-to-creature relationship.
 - GameState structural validation rejects missing endpoints, self-attachment, and one Weapon attached to multiple creatures.
-- attach_dragheart_weapon records an attachment only after the caller explicitly confirms Dragheart entry authorization and host creature status. It verifies single-face card definitions and battle-zone locations. It does not change Weapon phase when the host is tapped.
+- CardInstance.current_face_id records the active face for a multi-face card. attach_dragheart_weapon checks that the active Weapon face and active host Creature face are both identified before recording the attachment. A missing or invalid active face returns UNKNOWN. It does not change Weapon phase when the host is tapped.
 - Catalog section 305 remains NOT_IMPLEMENTED because actual Dragheart entry, Dragonbreak/Dragon Escape face changes, replacement effects, state-based processing, and host departure integration are incomplete.
 
 ## Deliberately not inferred
-The generic state cannot identify the active face of a multi-face Dragheart. Such cases return UNKNOWN. Multi-face cards still return `UNKNOWN` at the attachment step until the active face is represented in state. Dragonbreak and Dragon Escape are not inferred. The orphan processing path requires explicit confirmation of host departure, the single-Weapon condition, and the absence of relevant replacement effects. Trigger resolution after the graveyard event remains external.
+The generic state does not infer the active face. Multi-face cards return `UNKNOWN` until CardInstance.current_face_id identifies a face that exists in the official card definition. The active face is then checked against the required Weapon/Creature type. Dragonbreak and Dragon Escape are not inferred. The orphan processing path requires explicit confirmation of host departure, the single-Weapon condition, and the absence of relevant replacement effects. Trigger resolution after the graveyard event remains external.
