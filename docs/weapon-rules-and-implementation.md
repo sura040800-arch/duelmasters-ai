@@ -15,4 +15,4 @@ Source: Duel Masters Comprehensive Game Rules Ver.1.55 (updated 2026-12-18), sec
 - Catalog section 305 remains NOT_IMPLEMENTED because actual Dragheart entry, Dragonbreak/Dragon Escape face changes, replacement effects, state-based processing, and host departure integration are incomplete.
 
 ## Deliberately not inferred
-The generic state cannot identify the active face of a multi-face Dragheart. Such cases return UNKNOWN. This action does not resolve Dragonbreak, Dragon Escape, host departure, or the intermediate single-Weapon state-based action. These require explicit event ordering and replacement-effect checks.
+The generic state cannot identify the active face of a multi-face Dragheart. Such cases return UNKNOWN. Multi-face cards still return `UNKNOWN` at the attachment step until the active face is represented in state. Dragonbreak and Dragon Escape are not inferred. The orphan processing path requires explicit confirmation of host departure, the single-Weapon condition, and the absence of relevant replacement effects. Trigger resolution after the graveyard event remains external.
