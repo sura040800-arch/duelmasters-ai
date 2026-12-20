@@ -1,6 +1,6 @@
 """Baseline validation and immutable state update for mana cost payment.
 
-Official Comprehensive Game Rules Ver.1.54: 105.3-105.4a, 107.2,
+Official Comprehensive Game Rules Ver.1.55: 105.3-105.4a, 107.2,
 112.2a-112.2c. Only one-mana-per-card sources are supported here.
 Cost modifiers, replacement effects, special mana production, and card-specific
 payment instructions must be resolved before calling this function.
@@ -52,7 +52,7 @@ def pay_mana_cost(
     """
     from duelmasters_ai.game.state import GameState, ZoneState
 
-    source = "総合ゲームルール Ver.1.54 105.3-105.4a, 107.2, 112.2a-112.2c"
+    source = "総合ゲームルール Ver.1.55 105.3-105.4a, 107.2, 112.2a-112.2c"
 
     def stop(status, reason):
         return ManaPaymentResult(RuleDecision(status, reason, source), game_state)
