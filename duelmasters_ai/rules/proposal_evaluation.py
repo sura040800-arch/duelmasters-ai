@@ -49,3 +49,24 @@ def evaluate_proposal_for_state(
     except Exception:
         # Corrupt or malformed state data must never be treated as legal.
         return unsupported("状態・カード情報の検査中に例外が発生しました")
+
+
+def evaluate_proposals_for_state(
+    game_state: GameState,
+    catalog: CardCatalog,
+    registry: RuleRegistry,
+    proposals: tuple[ActionProposal, ...] | list[ActionProposal],
+) -> tuple[RuleDecision, ...]:
+    """Evaluate a batch in input order; malformed batches fail closed as a whole.
+
+    Each proposal still passes the same state/catalog gates and registered
+    checker path. This is evaluation, not automatic legal-move generation.
+    """
+    if not isinstance(proposals, (tuple, list)) or not proposals:
+        return (unsupported("行動提案一覧が空または不正です"),)
+    if any(not isinstance(proposal, ActionProposal) for proposal in proposals):
+        return (unsupported("行動提案一覧に不正な要素があります"),)
+    return tuple(
+        evaluate_proposal_for_state(game_state, catalog, registry, proposal)
+        for proposal in proposals
+    )
