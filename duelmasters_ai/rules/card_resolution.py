@@ -78,6 +78,10 @@ def move_resolved_card(
            for item in game_state.castle_fortifications):
         return stop(DecisionStatus.UNKNOWN,
                     "城で要塞化されたシールドです。S・トリガー処理後の専用移動処理が必要です")
+    if any(card_instance_id in (item.weapon_instance_id, item.host_instance_id)
+           for item in game_state.weapon_attachments):
+        return stop(DecisionStatus.UNKNOWN,
+                    "ドラグハート・ウエポンの装備関係に含まれています。専用の離脱・状況起因処理が必要です")
     if any(card_instance_id in (attachment.aura_instance_id, attachment.host_instance_id)
            for attachment in game_state.aura_attachments):
         return stop(DecisionStatus.UNKNOWN,
