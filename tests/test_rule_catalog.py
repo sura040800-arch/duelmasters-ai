@@ -35,6 +35,9 @@ class OfficialRuleCatalogTests(unittest.TestCase):
             with self.subTest(section=section):
                 self.assertEqual(get_rule_reference(section).coverage, Coverage.NOT_IMPLEMENTED)
 
+    def test_castle_is_not_marked_complete_without_full_execution_integration(self):
+        self.assertEqual(get_rule_reference("304").coverage, Coverage.NOT_IMPLEMENTED)
+
     def test_crossgear_is_not_marked_complete_from_partial_attachment_state(self):
         self.assertEqual(get_rule_reference("303").coverage, Coverage.NOT_IMPLEMENTED)
 
