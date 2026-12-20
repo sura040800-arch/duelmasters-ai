@@ -13,7 +13,7 @@ from enum import Enum
 
 from .status import DecisionStatus, RuleDecision
 
-SOURCE = "総合ゲームルール Ver.1.54 101.5-101.5b"
+SOURCE = "総合ゲームルール Ver.1.55 101.5-101.5b"
 
 
 class ReplacementEventStatus(str, Enum):
