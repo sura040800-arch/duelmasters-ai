@@ -47,11 +47,14 @@ def select_legal_action(candidates: tuple[ActionCandidate, ...]) -> ActionSelect
         return ActionSelection(
             RuleDecision(DecisionStatus.UNKNOWN, "行動候補IDが重複しています", SOURCE)
         )
-    if any(not isinstance(item.rule_decision, RuleDecision) for item in candidates):
+    if any(not isinstance(item.rule_decision, RuleDecision)
+           or not isinstance(item.rule_decision.status, DecisionStatus)
+           for item in candidates):
         return ActionSelection(
             RuleDecision(DecisionStatus.UNKNOWN, "ルール判定結果がありません", SOURCE)
         )
-    if any(not isinstance(item.strategy_score, (int, float))
+    if any(isinstance(item.strategy_score, bool)
+           or not isinstance(item.strategy_score, (int, float))
            or not isfinite(item.strategy_score) for item in candidates):
         return ActionSelection(
             RuleDecision(DecisionStatus.UNKNOWN, "戦略評価値が有限の数値ではありません", SOURCE)
