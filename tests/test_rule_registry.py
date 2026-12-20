@@ -43,6 +43,40 @@ class RuleRegistryTests(unittest.TestCase):
         self.assertEqual(result.status, DecisionStatus.UNKNOWN)
         self.assertFalse(result.may_execute)
 
+    def test_checker_exception_fails_closed(self):
+        registry = RuleRegistry()
+
+        def broken(state, action):
+            raise RuntimeError("unexpected failure")
+
+        registry.register("broken", broken, "公式条項確認済み")
+        result = registry.evaluate(object(), ActionProposal("broken", "p1"))
+        self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+        self.assertFalse(result.may_execute)
+        self.assertEqual(result.rule_reference, "公式条項確認済み")
+
+    def test_malformed_proposal_fails_closed(self):
+        registry = RuleRegistry()
+        result = registry.evaluate(object(), object())
+        self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+        self.assertFalse(result.may_execute)
+
+    def test_malformed_checker_decision_fails_closed(self):
+        registry = RuleRegistry()
+        registry.register(
+            "bad_status",
+            lambda state, action: RuleDecision("legal", "not an enum"),
+            "公式条項確認済み",
+        )
+        result = registry.evaluate(object(), ActionProposal("bad_status", "p1"))
+        self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+        self.assertFalse(result.may_execute)
+
+    def test_non_callable_checker_is_rejected(self):
+        registry = RuleRegistry()
+        with self.assertRaises(ValueError):
+            registry.register("attack", None, "公式条項確認済み")
+
     def test_duplicate_checker_registration_is_rejected(self):
         registry = RuleRegistry()
         checker = lambda state, action: RuleDecision(DecisionStatus.UNKNOWN, "pending")
