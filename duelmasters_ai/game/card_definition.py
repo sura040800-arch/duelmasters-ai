@@ -84,8 +84,6 @@ class CardDefinition:
             errors.extend(face.validate())
         if self.is_twin_pact and len(self.faces) != 2:
             errors.append("ツインパクトは1枚のカード定義に2面を保持します")
-        if not self.is_twin_pact and len(self.faces) > 1:
-            errors.append("複数面カードは is_twin_pact 等の特別な構造を明示してください")
         for ability in self.abilities:
             errors.extend(ability.validate())
             if ability.source_face_id not in set(face_ids):
