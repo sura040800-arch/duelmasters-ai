@@ -11,8 +11,8 @@ from duelmasters_ai.rules.catalog import (
 
 class OfficialRuleCatalogTests(unittest.TestCase):
     def test_catalog_is_pinned_to_official_version(self):
-        self.assertEqual(OFFICIAL_RULES_VERSION, "1.54")
-        self.assertEqual(OFFICIAL_RULES_UPDATED, "2026-11-06")
+        self.assertEqual(OFFICIAL_RULES_VERSION, "1.55")
+        self.assertEqual(OFFICIAL_RULES_UPDATED, "2026-12-18")
 
     def test_key_priority_and_replacement_rules_are_referenced(self):
         self.assertIsNotNone(get_rule_reference("101.1"))
@@ -22,6 +22,7 @@ class OfficialRuleCatalogTests(unittest.TestCase):
     def test_unimplemented_turn_and_effect_systems_are_not_mislabeled(self):
         self.assertEqual(get_rule_reference("500-512").coverage, Coverage.NOT_IMPLEMENTED)
         self.assertEqual(get_rule_reference("600-609").coverage, Coverage.NOT_IMPLEMENTED)
+        self.assertEqual(get_rule_reference("823.1-823.2a").coverage, Coverage.NOT_IMPLEMENTED)
 
     def test_all_catalog_entries_have_section_and_topic(self):
         self.assertGreater(len(CORE_RULE_REFERENCES), 0)
