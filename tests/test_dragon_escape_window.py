@@ -2,7 +2,7 @@ import unittest
 
 from duelmasters_ai.game import (
     AbilityDefinition, AbilityKind, CardCatalog, CardDefinition,
-    CardFaceDefinition, CardInstance, GameState, PlayerState, ZoneState,
+    CardFaceDefinition, CardInstance, GameState, PlayerState, ZoneState, WeaponAttachment,
 )
 from duelmasters_ai.rules.dragon_escape_window import resolve_dragon_escape_in_window
 from duelmasters_ai.rules.replacement_effects import ReplacementEvent, ReplacementWindow
@@ -33,7 +33,7 @@ class DragonEscapeWindowTests(unittest.TestCase):
             (ReplacementCandidate("dragon-escape", "p1", "dh-1", "公式カードテキストと条件確認済み"),),
         )
 
-    def run_window(self, window=None, **kwargs):
+    def run_window(self, window=None, state=None, **kwargs):
         args = dict(
             replacement_window=window or self.window,
             replacement_id="dragon-escape",
@@ -46,7 +46,7 @@ class DragonEscapeWindowTests(unittest.TestCase):
             dragon_escape_condition_verified=True,
         )
         args.update(kwargs)
-        return resolve_dragon_escape_in_window(self.state, **args)
+        return resolve_dragon_escape_in_window(state or self.state, **args)
 
     def test_selected_window_candidate_and_state_change_commit_together(self):
         result = self.run_window()
@@ -81,6 +81,55 @@ class DragonEscapeWindowTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.replacement_window, self.window)
         self.assertEqual(result.game_state, self.state)
+
+    def test_orphaned_weapons_are_processed_after_escape_as_a_batch(self):
+        w1 = CardInstance("w1", "weapon-def", "p1")
+        w2 = CardInstance("w2", "weapon-def", "p2")
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState("battle", (self.card, w1, w2), None),
+                ZoneState("gy1", (), "p1"),
+                ZoneState("gy2", (), "p2"),
+                ZoneState("sd1", (), "p1"),
+                ZoneState("sd2", (), "p2"),
+            ),
+            "p1",
+            weapon_attachments=(WeaponAttachment("w1", "dh-1"),
+                                WeaponAttachment("w2", "dh-1")),
+        )
+        result = self.run_window(
+            state=state,
+            orphaned_weapon_sba_verified=True,
+            orphaned_weapon_graveyard_replacements_checked=True,
+            graveyard_zone_ids_by_owner={"p1": "gy1", "p2": "gy2"},
+            super_dimension_zone_ids_by_owner={"p1": "sd1", "p2": "sd2"},
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        zones = {z.zone_id: z for z in result.game_state.zones}
+        self.assertEqual(zones["battle"].cards[0].current_face_id, "fortress")
+        self.assertEqual(zones["battle"].cards[1:], ())
+        self.assertEqual(zones["sd1"].cards, (w1,))
+        self.assertEqual(zones["sd2"].cards, (w2,))
+        self.assertEqual(result.game_state.weapon_attachments, ())
+
+    def test_missing_orphaned_weapon_sba_verification_rolls_back_entire_escape(self):
+        w1 = CardInstance("w1", "weapon-def", "p1")
+        state = GameState(
+            self.state.players,
+            (ZoneState("battle", (self.card, w1), None),
+             ZoneState("gy1", (), "p1"), ZoneState("sd1", (), "p1")),
+            "p1",
+            weapon_attachments=(WeaponAttachment("w1", "dh-1"),),
+        )
+        result = self.run_window(
+            state=state,
+            graveyard_zone_ids_by_owner={"p1": "gy1"},
+            super_dimension_zone_ids_by_owner={"p1": "sd1"},
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+        self.assertEqual(result.replacement_window, self.window)
 
 
 if __name__ == "__main__":
