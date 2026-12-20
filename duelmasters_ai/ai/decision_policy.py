@@ -110,3 +110,24 @@ def select_legal_action(
         selected.candidate_id,
         scores[selected_index],
     )
+
+
+def select_legal_action_for_state(game_state, candidates):
+    """Select only proposals verified against the supplied current GameState.
+
+    The revision is read from the state object itself, preventing callers from
+    accidentally comparing candidates against an unrelated revision number.
+    """
+    from duelmasters_ai.game.state import GameState
+
+    if not isinstance(game_state, GameState):
+        return _unknown("ゲーム状態の形式が不正です")
+    if game_state.validate_structure():
+        return _unknown("ゲーム状態の構造検査に失敗しています")
+    if (isinstance(game_state.revision, bool)
+            or not isinstance(game_state.revision, int)
+            or game_state.revision < 0):
+        return _unknown("ゲーム状態revisionが不正です")
+    return select_legal_action(
+        candidates, current_state_revision=game_state.revision
+    )
