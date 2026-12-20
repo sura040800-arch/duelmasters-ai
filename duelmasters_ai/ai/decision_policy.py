@@ -26,44 +26,45 @@ class ActionSelection:
     strategy_score: float | None = None
 
 
+def _unknown(reason: str) -> ActionSelection:
+    return ActionSelection(RuleDecision(DecisionStatus.UNKNOWN, reason, SOURCE))
+
+
 def select_legal_action(candidates: tuple[ActionCandidate, ...]) -> ActionSelection:
     """Choose the highest-scored LEGAL candidate, preserving input order on ties.
 
-    Empty, duplicate, or malformed candidate sets fail closed. If no legal
-    candidate exists, UNKNOWN takes precedence over ILLEGAL because an
-    unresolved option means the action space is not fully known.
+    Malformed candidate collections fail closed. If no legal candidate exists,
+    UNKNOWN takes precedence over ILLEGAL because an unresolved option means
+    the action space is not fully known.
     """
+    if not isinstance(candidates, (tuple, list)):
+        return _unknown("行動候補一覧の形式が不正です")
     if not candidates:
-        return ActionSelection(
-            RuleDecision(DecisionStatus.UNKNOWN, "選択可能な行動候補がありません", SOURCE)
-        )
-
+        return _unknown("選択可能な行動候補がありません")
     if any(not isinstance(item, ActionCandidate) for item in candidates):
-        return ActionSelection(
-            RuleDecision(DecisionStatus.UNKNOWN, "行動候補の形式が不正です", SOURCE)
-        )
+        return _unknown("行動候補の形式が不正です")
 
     ids = [item.candidate_id for item in candidates]
     if any(not isinstance(value, str) or not value.strip() for value in ids):
-        return ActionSelection(
-            RuleDecision(DecisionStatus.UNKNOWN, "行動候補IDが空または不正です", SOURCE)
-        )
+        return _unknown("行動候補IDが空または不正です")
     if len(ids) != len(set(ids)):
-        return ActionSelection(
-            RuleDecision(DecisionStatus.UNKNOWN, "行動候補IDが重複しています", SOURCE)
-        )
+        return _unknown("行動候補IDが重複しています")
     if any(not isinstance(item.rule_decision, RuleDecision)
            or not isinstance(item.rule_decision.status, DecisionStatus)
            for item in candidates):
-        return ActionSelection(
-            RuleDecision(DecisionStatus.UNKNOWN, "ルール判定結果がありません", SOURCE)
-        )
-    if any(isinstance(item.strategy_score, bool)
-           or not isinstance(item.strategy_score, (int, float))
-           or not isfinite(item.strategy_score) for item in candidates):
-        return ActionSelection(
-            RuleDecision(DecisionStatus.UNKNOWN, "戦略評価値が有限の数値ではありません", SOURCE)
-        )
+        return _unknown("ルール判定結果がありません")
+
+    scores: list[float] = []
+    for item in candidates:
+        if isinstance(item.strategy_score, bool) or not isinstance(item.strategy_score, (int, float)):
+            return _unknown("戦略評価値が有限の数値ではありません")
+        try:
+            score = float(item.strategy_score)
+        except (OverflowError, TypeError, ValueError):
+            return _unknown("戦略評価値が有限の数値ではありません")
+        if not isfinite(score):
+            return _unknown("戦略評価値が有限の数値ではありません")
+        scores.append(score)
 
     legal = [
         (index, item) for index, item in enumerate(candidates)
@@ -81,7 +82,9 @@ def select_legal_action(candidates: tuple[ActionCandidate, ...]) -> ActionSelect
         )
 
     # Stable tie-break: keep the first proposal supplied by the rule/action layer.
-    _, selected = max(legal, key=lambda pair: (pair[1].strategy_score, -pair[0]))
+    selected_index, selected = max(
+        legal, key=lambda pair: (scores[pair[0]], -pair[0])
+    )
     return ActionSelection(
         RuleDecision(
             DecisionStatus.LEGAL,
@@ -89,5 +92,5 @@ def select_legal_action(candidates: tuple[ActionCandidate, ...]) -> ActionSelect
             selected.rule_decision.rule_reference or SOURCE,
         ),
         selected.candidate_id,
-        float(selected.strategy_score),
+        scores[selected_index],
     )
