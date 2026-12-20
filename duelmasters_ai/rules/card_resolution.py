@@ -74,6 +74,10 @@ def move_resolved_card(
            for composition in game_state.compositions):
         return stop(DecisionStatus.UNKNOWN,
                     "複数カード構成の一部です。構成全体を扱う専用移動処理が必要です")
+    if any(card_instance_id in (item.castle_instance_id, item.shield_instance_id)
+           for item in game_state.castle_fortifications):
+        return stop(DecisionStatus.UNKNOWN,
+                    "城で要塞化されたシールドです。S・トリガー処理後の専用移動処理が必要です")
     if any(card_instance_id in (attachment.aura_instance_id, attachment.host_instance_id)
            for attachment in game_state.aura_attachments):
         return stop(DecisionStatus.UNKNOWN,
@@ -97,6 +101,7 @@ def move_resolved_card(
         # Rule 303.5: a Crossgear remains in the battle zone when its host
         # leaves; rule 303.3d: its phase is independent of the host.
         # Moving either card ends only the attachment relationship.
+        castle_fortifications=game_state.castle_fortifications,
         crossgear_attachments=tuple(
             attachment for attachment in game_state.crossgear_attachments
             if card_instance_id not in (
