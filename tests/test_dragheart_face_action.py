@@ -38,6 +38,17 @@ class DragonbreakTests(unittest.TestCase):
         self.assertTrue(card.tapped)
         self.assertEqual(card.physical_orientation, "horizontal")
 
+    def test_untapped_weapon_becomes_untapped_creature_without_untap_event(self):
+        card = CardInstance("dh-1", "dh", "p1", tapped=False,
+                            physical_orientation="horizontal", current_face_id="weapon")
+        state = GameState(self.players, (ZoneState("battle", (card,), "p1"),), "p1")
+        result = self.run_break(state=state)
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        transformed = result.game_state.zones[0].cards[0]
+        self.assertFalse(transformed.tapped)
+        self.assertEqual(transformed.physical_orientation, "vertical")
+        self.assertNotIn("card_untapped", result.events)
+
     def test_attached_weapon_detaches_when_it_becomes_creature(self):
         host = CardInstance("host", "host-def", "p1")
         state = GameState(self.players, (
