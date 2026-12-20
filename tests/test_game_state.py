@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import AuraAttachment, CardComposition, CardInstance, CardLink, CastleFortification, CrossgearAttachment, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import AuraAttachment, CardComposition, CardInstance, CardLink, CastleFortification, CrossgearAttachment, WeaponAttachment, GameState, PlayerState, ZoneState
 
 
 class GameStateStructureTests(unittest.TestCase):
