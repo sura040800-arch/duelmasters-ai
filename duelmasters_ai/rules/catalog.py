@@ -81,7 +81,7 @@ CORE_RULE_REFERENCES: tuple[RuleReference, ...] = (
     RuleReference("304", "城", Coverage.NOT_IMPLEMENTED,
                   "城の要塞化タイミング/コスト支払いの統合とS・トリガー解決自体は未実装。シールドへの関係記録、事前確認済みコストでの要塞化、シールド離脱後に全ての城を墓地へ置く専用処理は実装。"),
     RuleReference("305", "ウエポン", Coverage.NOT_IMPLEMENTED,
-                  "サイキック/ドラグハート等のウエポンの装備・龍解・装備先との移動関係は未実装。"),
+                  "ドラグハート・ウエポンの装備関係と位相独立性の記録、および事前確認済みの装備指示による装備は実装。ドラグハート出場処理、単独時の状況起因処理(703.4m)、超次元ゾーンへの即時帰還(807.4b)、龍解/龍回避、装備先離脱との統合は未実装。"),
     RuleReference("306", "フォートレス", Coverage.NOT_IMPLEMENTED,
                   "フォートレス面の配置、龍解等の面変化、構成カードの移動は未実装。"),
     RuleReference("307", "鼓動", Coverage.NOT_IMPLEMENTED,
