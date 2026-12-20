@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import AuraAttachment, CardComposition, CardInstance, CardLink, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import AuraAttachment, CardComposition, CardInstance, CardLink, CrossgearAttachment, GameState, PlayerState, ZoneState
 
 
 class GameStateStructureTests(unittest.TestCase):
@@ -159,6 +159,40 @@ class GameStateStructureTests(unittest.TestCase):
             aura_attachments=(AuraAttachment("aura-1", "instance-1", True),),
         )
         self.assertTrue(any("order_index が不正" in e for e in state.validate_structure()))
+
+    def test_crossgear_attachment_is_recorded_without_changing_its_own_phase(self):
+        gear = CardInstance("gear-1", "crossgear-def", "p1", tapped=True)
+        state = GameState(
+            self.players,
+            (ZoneState("battle", (self.card, gear), "p1"),),
+            "p1",
+            crossgear_attachments=(CrossgearAttachment("gear-1", "instance-1"),),
+        )
+        self.assertEqual(state.validate_structure(), ())
+        self.assertTrue(gear.tapped)
+
+    def test_crossgear_cannot_be_attached_to_multiple_creatures(self):
+        gear = CardInstance("gear-1", "crossgear-def", "p1")
+        host2 = CardInstance("host-2", "creature-def", "p1")
+        state = GameState(
+            self.players,
+            (ZoneState("battle", (self.card, gear, host2), "p1"),),
+            "p1",
+            crossgear_attachments=(
+                CrossgearAttachment("gear-1", "instance-1"),
+                CrossgearAttachment("gear-1", "host-2"),
+            ),
+        )
+        self.assertTrue(any("複数のクリーチャー" in e for e in state.validate_structure()))
+
+    def test_crossgear_attachment_rejects_unknown_host(self):
+        gear = CardInstance("gear-1", "crossgear-def", "p1")
+        state = GameState(
+            self.players, (ZoneState("battle", (self.card, gear), "p1"),), "p1",
+            crossgear_attachments=(CrossgearAttachment("gear-1", "missing"),),
+        )
+        self.assertTrue(any("存在しないクロスギア装着先" in e
+                            for e in state.validate_structure()))
 
     def test_negative_revision_is_reported(self):
         state = GameState(self.players, (), "p1", revision=-1)
