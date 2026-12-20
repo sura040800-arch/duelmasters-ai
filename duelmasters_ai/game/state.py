@@ -214,7 +214,6 @@ class GameState:
             errors.append("castle_fortifications は tuple である必要があります")
         else:
             fortified_castle_ids: set[str] = set()
-            shield_targets: set[str] = set()
             for relation in self.castle_fortifications:
                 if not isinstance(relation, CastleFortification):
                     errors.append("castle_fortifications に不正な要素があります")
@@ -233,10 +232,6 @@ class GameState:
                     errors.append("fortified shield_instance_id が空または不正です")
                 elif shield_id not in seen_card_ids:
                     errors.append(f"存在しない要塞化先シールドです: {shield_id}")
-                elif shield_id in shield_targets:
-                    errors.append(f"同じシールドに複数の城が要塞化されています: {shield_id}")
-                else:
-                    shield_targets.add(shield_id)
                 if isinstance(castle_id, str) and isinstance(shield_id, str) and castle_id == shield_id:
                     errors.append("城自身を要塞化先にはできません")
 
