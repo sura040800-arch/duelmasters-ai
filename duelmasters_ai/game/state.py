@@ -106,6 +106,7 @@ class GameState:
     aura_attachments: tuple[AuraAttachment, ...] = ()
     crossgear_attachments: tuple[CrossgearAttachment, ...] = ()
     castle_fortifications: tuple[CastleFortification, ...] = ()
+    weapon_attachments: tuple[WeaponAttachment, ...] = ()
 
     def validate_structure(self) -> tuple[str, ...]:
         """Return structural errors; an empty tuple means structurally consistent.
