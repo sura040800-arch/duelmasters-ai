@@ -3,7 +3,6 @@
 A checker may be registered only with an explicit official rule reference.
 This registry is infrastructure, not a source of Duel Masters rules by itself.
 """
-
 from dataclasses import dataclass
 from typing import Callable
 
@@ -36,9 +35,11 @@ class RuleRegistry:
         checker: RuleChecker,
         official_reference: str,
     ) -> None:
-        if not action_type.strip():
-            raise ValueError("action_type は空にできません")
-        if not official_reference.strip():
+        if not isinstance(action_type, str) or not action_type.strip():
+            raise ValueError("action_type は空または不正です")
+        if not callable(checker):
+            raise ValueError("checker は呼び出し可能である必要があります")
+        if not isinstance(official_reference, str) or not official_reference.strip():
             raise ValueError("公式ルールの根拠が必要です")
         if action_type in self._checkers:
             raise ValueError(f"checker は登録済みです: {action_type}")
@@ -48,6 +49,22 @@ class RuleRegistry:
         )
 
     def evaluate(self, state: object, proposal: ActionProposal) -> RuleDecision:
+        if (
+            not isinstance(proposal, ActionProposal)
+            or not isinstance(proposal.action_type, str)
+            or not proposal.action_type.strip()
+            or not isinstance(proposal.actor_id, str)
+            or not proposal.actor_id.strip()
+            or not isinstance(proposal.parameters, tuple)
+            or any(
+                not isinstance(pair, tuple)
+                or len(pair) != 2
+                or not all(isinstance(value, str) for value in pair)
+                for pair in proposal.parameters
+            )
+        ):
+            return unsupported("行動提案の形式が不正です", "公式ルール確認・実装待ち")
+
         verified = self._checkers.get(proposal.action_type)
         if verified is None:
             return unsupported(
@@ -55,8 +72,19 @@ class RuleRegistry:
                 "公式ルール確認・実装待ち",
             )
 
-        decision = verified.checker(state, proposal)
-        if not isinstance(decision, RuleDecision):
+        try:
+            decision = verified.checker(state, proposal)
+        except Exception:
+            return unsupported(
+                f"ルールcheckerの評価中に例外が発生: {proposal.action_type}",
+                verified.official_reference,
+            )
+        if (
+            not isinstance(decision, RuleDecision)
+            or not isinstance(decision.status, DecisionStatus)
+            or not isinstance(decision.reason, str)
+            or not decision.reason.strip()
+        ):
             return unsupported(
                 f"checker の戻り値が不正: {proposal.action_type}",
                 verified.official_reference,
