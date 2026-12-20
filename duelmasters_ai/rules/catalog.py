@@ -125,7 +125,7 @@ CORE_RULE_REFERENCES: tuple[RuleReference, ...] = (
     RuleReference("805-806", "サイキック・クリーチャー／サイキック・スーパー・クリーチャー", Coverage.NOT_IMPLEMENTED,
                   "両面・覚醒・リンク/合体を含む超次元カードの状態遷移は未実装。"),
     RuleReference("807-808", "ドラグハート／ドラグハート・スーパー・クリーチャー", Coverage.NOT_IMPLEMENTED,
-                  "装備・龍解・裏返し・構成カードの管理と個別裁定は未実装。"),
+                  "龍解の明示的な面変化と位相維持、龍回避の置換アクション（事前確認済みの離脱イベント/能力条件/置換選択、低コスト面への変更、付属ウエポンの関係解除）は部分実装。ドラグハート出場、置換効果選択の自動化、付属ウエポンの状況起因処理スケジューリング、カード固有能力の自動解釈と全体統合は未実装。"),
     RuleReference("809", "禁断の鼓動", Coverage.NOT_IMPLEMENTED,
                   "封印、禁断解放、禁断クリーチャーへの状態遷移は未実装。"),
     RuleReference("810", "ツインパクト", Coverage.NOT_IMPLEMENTED,
