@@ -13,6 +13,7 @@ class CardInstance:
     card_definition_id: str
     owner_id: str
     tapped: bool = False
+    physical_orientation: str = "vertical"
 
 
 
@@ -182,6 +183,8 @@ class GameState:
                     errors.append(f"カード {card.instance_id}: owner_id が不明です")
                 if not isinstance(card.tapped, bool):
                     errors.append(f"カード {card.instance_id}: tapped が bool ではありません")
+                if card.physical_orientation not in ("vertical", "horizontal", "inverted"):
+                    errors.append(f"カード {card.instance_id}: physical_orientation が不正です")
 
         if not isinstance(self.aura_attachments, tuple):
             errors.append("aura_attachments は tuple である必要があります")
