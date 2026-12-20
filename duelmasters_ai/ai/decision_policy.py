@@ -38,6 +38,11 @@ def select_legal_action(candidates: tuple[ActionCandidate, ...]) -> ActionSelect
             RuleDecision(DecisionStatus.UNKNOWN, "選択可能な行動候補がありません", SOURCE)
         )
 
+    if any(not isinstance(item, ActionCandidate) for item in candidates):
+        return ActionSelection(
+            RuleDecision(DecisionStatus.UNKNOWN, "行動候補の形式が不正です", SOURCE)
+        )
+
     ids = [item.candidate_id for item in candidates]
     if any(not isinstance(value, str) or not value.strip() for value in ids):
         return ActionSelection(
