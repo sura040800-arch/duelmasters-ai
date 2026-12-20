@@ -178,12 +178,21 @@ class GameState:
                     if not isinstance(link, CardLink):
                         errors.append(f"composition {composition.composition_id}: 不正な link 要素があります")
                         continue
-                    if link.source_instance_id not in member_ids or link.target_instance_id not in member_ids:
+                    endpoints_valid = (
+                        isinstance(link.source_instance_id, str)
+                        and isinstance(link.target_instance_id, str)
+                    )
+                    if not endpoints_valid:
+                        errors.append(f"composition {composition.composition_id}: link endpoint が不正です")
+                    elif link.source_instance_id not in member_ids or link.target_instance_id not in member_ids:
                         errors.append(f"composition {composition.composition_id}: link endpoint が構成カードに含まれていません")
-                    if link.source_instance_id == link.target_instance_id:
+                    elif link.source_instance_id == link.target_instance_id:
                         errors.append(f"composition {composition.composition_id}: link が同一カードを参照しています")
                     if not isinstance(link.relation, str) or not link.relation.strip():
                         errors.append(f"composition {composition.composition_id}: link relation が空または不正です")
+                    for position in (link.source_position, link.target_position):
+                        if position is not None and (not isinstance(position, str) or not position.strip()):
+                            errors.append(f"composition {composition.composition_id}: link position が不正です")
 
         if isinstance(self.revision, bool) or not isinstance(self.revision, int) or self.revision < 0:
             errors.append("revision は 0 以上である必要があります")
