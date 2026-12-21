@@ -93,16 +93,18 @@ class CardDefinition:
             errors.append("card_definition_id は空でない文字列である必要があります")
         if not isinstance(self.faces, tuple) or not self.faces:
             errors.append("faces は最低 1 面の tuple である必要があります")
-            face_ids = []
-        elif any(not isinstance(face, CardFaceDefinition) for face in self.faces):
-            errors.append("faces には CardFaceDefinition のみ指定できます")
-            face_ids = [face.face_id for face in self.faces if isinstance(face, CardFaceDefinition)]
+            face_ids: list[str] = []
         else:
-            face_ids = [face.face_id for face in self.faces]
+            face_ids = []
+            for face in self.faces:
+                if not isinstance(face, CardFaceDefinition):
+                    errors.append("faces には CardFaceDefinition のみ指定できます")
+                    continue
+                if isinstance(face.face_id, str):
+                    face_ids.append(face.face_id)
+                errors.extend(face.validate())
             if len(face_ids) != len(set(face_ids)):
                 errors.append("face_id が重複しています")
-            for face in self.faces:
-                errors.extend(face.validate())
         if not isinstance(self.is_twin_pact, bool):
             errors.append("is_twin_pact は bool である必要があります")
         elif self.is_twin_pact and isinstance(self.faces, tuple) and len(self.faces) != 2:
@@ -125,16 +127,48 @@ class CardCatalog:
     definitions: tuple[CardDefinition, ...]
 
     def validate_instances(self, instances) -> tuple[str, ...]:
-        """Check references only; this is not a game-rules legality check."""
+        """Check catalog references and input shape; this is not a legality check."""
+        from duelmasters_ai.game.state import CardInstance
+
         errors: list[str] = []
-        ids = [item.card_definition_id for item in self.definitions]
-        if len(ids) != len(set(ids)):
-            errors.append("card_definition_id が重複しています")
-        known = set(ids)
-        for definition in self.definitions:
+        if not isinstance(self.definitions, tuple):
+            errors.append("definitions は tuple である必要があります")
+            definitions: tuple = ()
+        else:
+            definitions = self.definitions
+
+        definition_ids: list[str] = []
+        for definition in definitions:
+            if not isinstance(definition, CardDefinition):
+                errors.append("definitions に CardDefinition 以外の要素があります")
+                continue
             errors.extend(definition.validate())
-        for instance in instances:
-            if instance.card_definition_id not in known:
+            if isinstance(definition.card_definition_id, str) and definition.card_definition_id.strip():
+                definition_ids.append(definition.card_definition_id)
+        if len(definition_ids) != len(set(definition_ids)):
+            errors.append("card_definition_id が重複しています")
+        known = set(definition_ids)
+
+        try:
+            iterator = iter(instances)
+        except TypeError:
+            errors.append("instances はカードインスタンスの iterable である必要があります")
+            return tuple(errors)
+
+        seen_instance_ids: set[str] = set()
+        for index, instance in enumerate(iterator):
+            if not isinstance(instance, CardInstance):
+                errors.append(f"instances[{index}] は CardInstance ではありません")
+                continue
+            if not isinstance(instance.instance_id, str) or not instance.instance_id.strip():
+                errors.append(f"instances[{index}]: instance_id が空または不正です")
+            elif instance.instance_id in seen_instance_ids:
+                errors.append(f"instance_id が重複しています: {instance.instance_id}")
+            else:
+                seen_instance_ids.add(instance.instance_id)
+            if not isinstance(instance.card_definition_id, str) or not instance.card_definition_id.strip():
+                errors.append(f"カード {instance.instance_id}: card_definition_id が空または不正です")
+            elif instance.card_definition_id not in known:
                 errors.append(
                     f"カード {instance.instance_id}: card_definition_id がカタログにありません"
                 )
