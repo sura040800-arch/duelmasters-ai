@@ -28,7 +28,7 @@ class BattleTriggerWindow:
     def collect_initial(self, triggers: tuple, *, detection_complete: bool):
         if self.initial_detection_complete or self.queue.pending or self.queue.resolving_effect_id is not None:
             return _unknown("初回の誘発能力収集を開始できる状態ではありません"), self
-        if not detection_complete:
+        if detection_complete is not True:
             return _unknown("バトル結果による誘発能力を完全に検出できていません"), self
         return self._append(triggers, mark_initial=True)
 
@@ -44,7 +44,9 @@ class BattleTriggerWindow:
                 return "誘発能力データの形式が不正です"
             if not isinstance(trigger.effect_id, str) or not trigger.effect_id.strip():
                 return "誘発能力IDが空または不正です"
-            if trigger.controller_id not in allowed_controllers:
+            if (not isinstance(trigger.controller_id, str)
+                    or not trigger.controller_id.strip()
+                    or trigger.controller_id not in allowed_controllers):
                 return "誘発能力のコントローラーを特定できません"
             # Battle-result and after-battle triggers are ordinary effects.
             # Shield-declaration classes do not belong in this 701.13 window.
@@ -100,7 +102,7 @@ class BattleTriggerWindow:
     ):
         if not self.initial_detection_complete:
             return _unknown("初回の誘発能力検出が完了していません"), self
-        if not new_trigger_detection_complete:
+        if new_trigger_detection_complete is not True:
             return _unknown("現在の効果によって新たに誘発した能力の検出が完了していません"), self
         if self.queue.resolving_effect_id != trigger_id:
             return _unknown("解決中の誘発能力IDと一致しません"), self
