@@ -7,11 +7,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from duelmasters_ai.game.card_definition import CardFaceDefinition
+    from duelmasters_ai.game.card_definition import AbilityDefinition, CardFaceDefinition
+from duelmasters_ai.game.card_definition import AbilityKind
 from duelmasters_ai.rules.status import DecisionStatus, RuleDecision
 
 SOURCE = "カード面に収録された印刷テキスト（原文保持。ルール判定ではない）"
@@ -29,6 +29,21 @@ class PrintedTextRecord:
     exact_text: str
     status: TextRecordStatus = TextRecordStatus.UNCLASSIFIED
 
+    def validate(self) -> tuple[str, ...]:
+        errors: list[str] = []
+        if not isinstance(self.record_id, str) or not self.record_id.strip():
+            errors.append("record_id は空でない文字列である必要があります")
+        if not isinstance(self.face_id, str) or not self.face_id.strip():
+            errors.append("face_id は空でない文字列である必要があります")
+        if (not isinstance(self.paragraph_index, int)
+                or isinstance(self.paragraph_index, bool) or self.paragraph_index < 0):
+            errors.append("paragraph_index は 0 以上の整数である必要があります")
+        if not isinstance(self.exact_text, str) or not self.exact_text.strip():
+            errors.append("exact_text は空でない文字列である必要があります")
+        if self.status is not TextRecordStatus.UNCLASSIFIED:
+            errors.append("未対応のテキストレコード状態です")
+        return tuple(errors)
+
 
 @dataclass(frozen=True)
 class PrintedTextIngestion:
@@ -38,6 +53,13 @@ class PrintedTextIngestion:
 
 def ingest_printed_text(face: CardFaceDefinition) -> PrintedTextIngestion:
     """Split only on physical line breaks; retain every nonblank line verbatim."""
+    from duelmasters_ai.game.card_definition import CardFaceDefinition as FaceType
+
+    if not isinstance(face, FaceType):
+        return PrintedTextIngestion(
+            RuleDecision(DecisionStatus.UNKNOWN, "入力が CardFaceDefinition ではありません", SOURCE),
+            (),
+        )
     errors = face.validate()
     if errors:
         return PrintedTextIngestion(
@@ -78,24 +100,31 @@ def ingest_printed_text(face: CardFaceDefinition) -> PrintedTextIngestion:
 def promote_verified_ability(
     record: PrintedTextRecord,
     *,
-    official_kind: str,
+    official_kind: AbilityKind,
     official_source_checked: bool,
     ability_id: str,
 ) -> tuple[RuleDecision, AbilityDefinition | None]:
     """Create a typed ability only after an explicit official-source check."""
-    from duelmasters_ai.game.card_definition import AbilityDefinition, AbilityKind
+    from duelmasters_ai.game.card_definition import AbilityDefinition, AbilityKind as Kind
 
-    if not official_source_checked:
+    if not isinstance(record, PrintedTextRecord):
+        return RuleDecision(DecisionStatus.UNKNOWN, "入力が PrintedTextRecord ではありません", SOURCE), None
+    record_errors = record.validate()
+    if record_errors:
+        return RuleDecision(
+            DecisionStatus.UNKNOWN, "印刷テキスト記録の検証失敗: " + " / ".join(record_errors), SOURCE
+        ), None
+    if not isinstance(official_source_checked, bool) or not official_source_checked:
         return (
             RuleDecision(DecisionStatus.UNKNOWN, "公式カード情報・裁定の確認が未完了です", SOURCE),
             None,
         )
-    if official_kind is AbilityKind.UNCLASSIFIED:
+    if not isinstance(official_kind, Kind) or official_kind is Kind.UNCLASSIFIED:
         return (
-            RuleDecision(DecisionStatus.UNKNOWN, "未分類のままでは能力種別を確定できません", SOURCE),
+            RuleDecision(DecisionStatus.UNKNOWN, "公式情報に基づく能力種別が確定していません", SOURCE),
             None,
         )
-    if not ability_id.strip():
+    if not isinstance(ability_id, str) or not ability_id.strip():
         return RuleDecision(DecisionStatus.UNKNOWN, "ability_id がありません", SOURCE), None
     ability = AbilityDefinition(
         ability_id=ability_id,
