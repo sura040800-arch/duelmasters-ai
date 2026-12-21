@@ -43,7 +43,7 @@ def begin_turn_start(
 ) -> TurnStartSessionResult:
     if session.flow.phase is not TurnStartPhase.UNTAP_SELECTION:
         return TurnStartSessionResult(
-            RuleDecision(DecisionStatus.UNKNOWN, "このターン開始セッションではアンタップ処理済みです", "総合ゲームルール Ver.1.54 501.1"),
+            RuleDecision(DecisionStatus.UNKNOWN, "このターン開始セッションではアンタップ処理済みです", "総合ゲームルール Ver.1.55 501.1"),
             session,
         )
     action = execute_turn_start_untap(
