@@ -60,7 +60,7 @@ class TurnCursor:
             return None, RuleDecision(
                 DecisionStatus.UNKNOWN,
                 "現在のステップを終了できることが確認されていません",
-                "総合ゲームルール Ver.1.54 500.2",
+                "総合ゲームルール Ver.1.55 500.2",
             )
 
         index = TURN_STEP_ORDER.index(self.step)
@@ -69,27 +69,27 @@ class TurnCursor:
                 if next_active_player_id not in (None, self.active_player_id):
                     return None, RuleDecision(DecisionStatus.UNKNOWN,
                         '追加ターンがある場合、次のターンのプレイヤーは現在のターン・プレイヤーです',
-                        '総合ゲームルール Ver.1.54 500.5')
+                        '総合ゲームルール Ver.1.55 500.5')
                 next_player = self.active_player_id
             else:
                 if not next_active_player_id or not next_active_player_id.strip():
                     return None, RuleDecision(DecisionStatus.UNKNOWN,
                         '通常のターン終了後に移る次のプレイヤーが特定されていません',
-                        '総合ゲームルール Ver.1.54 512.1')
+                        '総合ゲームルール Ver.1.55 512.1')
                 if next_active_player_id == self.active_player_id:
                     return None, RuleDecision(DecisionStatus.ILLEGAL,
                         '通常のターン終了後は相手プレイヤーへターンを渡す必要があります',
-                        '総合ゲームルール Ver.1.54 512.1')
+                        '総合ゲームルール Ver.1.55 512.1')
                 next_player = next_active_player_id
         else:
             if extra_turn_granted:
                 return None, RuleDecision(DecisionStatus.UNKNOWN,
                     '追加ターンの指定はターン終了ステップからのみ受け付けます',
-                    '総合ゲームルール Ver.1.54 500.5')
+                    '総合ゲームルール Ver.1.55 500.5')
             if next_active_player_id is not None:
                 return None, RuleDecision(DecisionStatus.UNKNOWN,
                     'ターン終了以外のステップでは次のプレイヤーを指定できません',
-                    '総合ゲームルール Ver.1.54 500.1')
+                    '総合ゲームルール Ver.1.55 500.1')
             next_player = self.active_player_id
         if index < len(TURN_STEP_ORDER) - 1:
             next_cursor = TurnCursor(
@@ -107,5 +107,5 @@ class TurnCursor:
         return next_cursor, RuleDecision(
             DecisionStatus.LEGAL,
             "ステップ順に従ったカーソル移動",
-            "総合ゲームルール Ver.1.54 500.1-500.2",
+            "総合ゲームルール Ver.1.55 500.1-500.2",
         )
