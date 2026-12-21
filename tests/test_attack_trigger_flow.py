@@ -19,7 +19,7 @@ class AttackTriggerFlowTests(unittest.TestCase):
 
     def test_turn_player_effects_precede_non_turn_declarations(self):
         flow = self.prepared(turn_effects=("t1",), non_turn_effects=("n1",))
-        flow, result = flow.declare_optional("turn", (), declarations_verified=True)
+        flow, result = flow.declare_optional("turn", ("t1",), declarations_verified=True)
         self.assertEqual(result.status, DecisionStatus.LEGAL)
         flow, _ = flow.start_effect("t1")
         flow, _ = flow.finish_effect("t1", resolution_confirmed=True)
@@ -31,7 +31,7 @@ class AttackTriggerFlowTests(unittest.TestCase):
         flow = self.prepared()
         flow, _ = flow.declare_optional("turn", (), declarations_verified=True)
         flow, _ = flow.advance(current_group_complete=True)
-        flow, result = flow.declare_optional("nonturn", (), declarations_verified=True)
+        flow, result = flow.declare_optional("nonturn", ("n1",), declarations_verified=True)
         self.assertEqual(result.status, DecisionStatus.LEGAL)
         self.assertEqual(flow.phase, AttackTriggerPhase.COMPLETE)
 
@@ -39,7 +39,7 @@ class AttackTriggerFlowTests(unittest.TestCase):
         flow = self.prepared(non_turn_effects=("n1", "n2"))
         flow, _ = flow.declare_optional("turn", (), declarations_verified=True)
         flow, _ = flow.advance(current_group_complete=True)
-        flow, _ = flow.declare_optional("nonturn", (), declarations_verified=True)
+        flow, _ = flow.declare_optional("nonturn", ("n1", "n2"), declarations_verified=True)
         flow, _ = flow.start_effect("n1")
         flow, _ = flow.finish_effect("n1", resolution_confirmed=True,
                                      new_turn_effect_ids=("t-new",))
