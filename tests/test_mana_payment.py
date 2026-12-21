@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import (AuraAttachment, CardComposition, CardInstance, CastleFortification, CrossgearAttachment, GameState, PlayerState, WeaponAttachment, ZoneState)
 from duelmasters_ai.rules import DecisionStatus
 from duelmasters_ai.rules.mana_payment import ManaSourceFacts, pay_mana_cost
 
@@ -45,6 +45,67 @@ class ManaPaymentTests(unittest.TestCase):
         self.assertEqual({c.instance_id for c in mana.cards if c.tapped},
                          {"light", "water", "fire"})
         self.assertEqual(original.zones[0].cards[0].tapped, False)
+
+    def test_payment_preserves_card_faces_and_all_game_state_relations(self):
+        mana_card = CardInstance(
+            "mana", "def-mana", "p1", False,
+            physical_orientation="horizontal", current_face_id="spell-face",
+        )
+        board_cards = (
+            CardInstance("host", "def-host", "p1"),
+            CardInstance("aura", "def-aura", "p1"),
+            CardInstance("gear", "def-gear", "p1"),
+            CardInstance("castle", "def-castle", "p1"),
+            CardInstance("shield", "def-shield", "p1"),
+            CardInstance("weapon", "def-weapon", "p1"),
+        )
+        composition = CardComposition(
+            "dimension-composition", "dimension", ("mana", "host"),
+            effective_face_id="combined-face",
+        )
+        aura = AuraAttachment("aura", "host", 0)
+        crossgear = CrossgearAttachment("gear", "host")
+        castle = CastleFortification("castle", "shield")
+        weapon = WeaponAttachment("weapon", "host")
+        state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState("mana-p1", (mana_card,), "p1"),
+                ZoneState("battle", board_cards, None),
+            ),
+            "p1",
+            compositions=(composition,),
+            aura_attachments=(aura,),
+            crossgear_attachments=(crossgear,),
+            castle_fortifications=(castle,),
+            weapon_attachments=(weapon,),
+        )
+        self.assertEqual(state.validate_structure(), ())
+
+        result = pay_mana_cost(
+            state,
+            player_id="p1",
+            mana_zone_id="mana-p1",
+            required_civilizations=("光",),
+            effective_cost=1,
+            sources=(ManaSourceFacts("mana", ("光",), False),),
+            selected_card_ids=("mana",),
+            assigned_civilizations=(("mana", "光"),),
+            payment_effects_checked=True,
+        )
+
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        updated_mana = result.game_state.zones[0].cards[0]
+        self.assertTrue(updated_mana.tapped)
+        self.assertEqual(updated_mana.physical_orientation, "horizontal")
+        self.assertEqual(updated_mana.current_face_id, "spell-face")
+        self.assertEqual(result.game_state.compositions, state.compositions)
+        self.assertEqual(result.game_state.aura_attachments, state.aura_attachments)
+        self.assertEqual(result.game_state.crossgear_attachments, state.crossgear_attachments)
+        self.assertEqual(result.game_state.castle_fortifications, state.castle_fortifications)
+        self.assertEqual(result.game_state.weapon_attachments, state.weapon_attachments)
+        self.assertEqual(result.game_state.zones[1], state.zones[1])
+        self.assertEqual(result.game_state.revision, state.revision + 1)
 
     def test_one_multicolor_card_cannot_pay_two_civilizations(self):
         specs = (("multi", False, ("光", "水")), ("fire", False, ("火",)))
