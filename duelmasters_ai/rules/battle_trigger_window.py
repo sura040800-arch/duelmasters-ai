@@ -42,7 +42,7 @@ class BattleTriggerWindow:
         for trigger in triggers:
             if not isinstance(trigger, PendingEffect):
                 return "誘発能力データの形式が不正です"
-            if not isinstance(trigger.trigger_id, str) or not trigger.trigger_id.strip():
+            if not isinstance(trigger.effect_id, str) or not trigger.effect_id.strip():
                 return "誘発能力IDが空または不正です"
             if trigger.controller_id not in allowed_controllers:
                 return "誘発能力のコントローラーを特定できません"
@@ -50,7 +50,7 @@ class BattleTriggerWindow:
             # Shield-declaration classes do not belong in this 701.13 window.
             if trigger.effect_class is not EffectClass.OTHER:
                 return "バトル誘発能力に不適切な効果分類が指定されています"
-            ids.append(trigger.trigger_id)
+            ids.append(trigger.effect_id)
         if len(ids) != len(set(ids)):
             return "同じ収集内で誘発能力IDが重複しています"
         if set(ids).intersection(self.seen_trigger_ids):
@@ -64,7 +64,7 @@ class BattleTriggerWindow:
         queue = self.queue
         for trigger in triggers:
             decision, queue = queue.add(
-                trigger.trigger_id, trigger.controller_id, trigger.effect_class,
+                trigger.effect_id, trigger.controller_id, trigger.effect_class,
             )
             if decision.status is not DecisionStatus.LEGAL:
                 return decision, self
