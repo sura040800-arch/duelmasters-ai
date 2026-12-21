@@ -81,6 +81,29 @@ class BattleFlowTests(unittest.TestCase):
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
         self.assertEqual(flow.phase, BattlePhase.COMPLETE)
 
+    def test_result_trigger_collection_cannot_reset_pending_count(self):
+        flow, decision = self.compared().submit_loser_destruction(
+            destruction_and_replacements_checked=True,
+            loser_destroyed_or_replacement_applied=True)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        flow, decision = flow.collect_result_triggers(detection_complete=True, count=2)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        next_flow, decision = flow.collect_result_triggers(detection_complete=True, count=0)
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(next_flow, flow)
+
+    def test_after_battle_trigger_collection_cannot_reset_pending_count(self):
+        flow = self.through_result_triggers(self.compared())
+        flow, decision = flow.end_battle(battle_end_effects_checked=True)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        flow, decision = flow.collect_after_battle_triggers(
+            detection_complete=True, count=2)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        next_flow, decision = flow.collect_after_battle_triggers(
+            detection_complete=True, count=0)
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(next_flow, flow)
+
     def test_battle_cannot_end_before_result_triggers_resolve(self):
         flow = self.compared()
         flow, _ = flow.submit_loser_destruction(
