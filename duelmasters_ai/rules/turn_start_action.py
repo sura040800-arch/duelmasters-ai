@@ -39,7 +39,7 @@ def execute_turn_start_untap(
     from dataclasses import replace
     from duelmasters_ai.game.turn import TurnStep
 
-    source = "総合ゲームルール Ver.1.54 105.1-105.6, 501.1-501.1a"
+    source = "総合ゲームルール Ver.1.55 105.1-105.6, 501.1-501.1a"
 
     def stop(status: DecisionStatus, reason: str) -> TurnStartUntapActionResult:
         return TurnStartUntapActionResult(RuleDecision(status, reason, source), game_state)
