@@ -1,7 +1,7 @@
 """Explicit pending-trigger handling; this is infrastructure, not a card-effect engine.
 
-Official rule references: Comprehensive Rules Ver.1.54, 500.4 and 501.2.
-A trigger becomes pending when its step begins. The turn player must declare
+Official rule references: Comprehensive Rules Ver.1.55, 500.4 and 501.2-501.2a.
+A trigger becomes pending only after its rule-specific eligibility is verified.\nFor turn-start abilities, candidates must pass the 501.2a zone-entry gate before\nbeing added to this queue. The turn player must declare
 which pending ability to resolve; this module never invents an ordering or
 resolves an effect by itself.
 """
@@ -45,26 +45,26 @@ class TriggerQueue:
     def declare(self, trigger_id: str, *, declaring_player_id: str) -> tuple["TriggerQueue", RuleDecision]:
         trigger = next((item for item in self.triggers if item.trigger_id == trigger_id), None)
         if trigger is None or trigger.status is not TriggerStatus.PENDING:
-            return self, RuleDecision(DecisionStatus.UNKNOWN, "宣言可能な待機中能力を確認できません", "総合ゲームルール Ver.1.54 501.2")
+            return self, RuleDecision(DecisionStatus.UNKNOWN, "宣言可能な待機中能力を確認できません", "総合ゲームルール Ver.1.55 501.2")
         if trigger.controller_id != declaring_player_id:
-            return self, RuleDecision(DecisionStatus.ILLEGAL, "能力のコントローラー以外による宣言", "総合ゲームルール Ver.1.54 501.2")
+            return self, RuleDecision(DecisionStatus.ILLEGAL, "能力のコントローラー以外による宣言", "総合ゲームルール Ver.1.55 501.2")
         updated = tuple(
             PendingTrigger(x.trigger_id, x.controller_id, x.source_card_id, x.rule_reference, TriggerStatus.DECLARED)
             if x.trigger_id == trigger_id else x
             for x in self.triggers
         )
-        return TriggerQueue(updated), RuleDecision(DecisionStatus.LEGAL, "待機中能力の解決宣言を記録", "総合ゲームルール Ver.1.54 501.2")
+        return TriggerQueue(updated), RuleDecision(DecisionStatus.LEGAL, "待機中能力の解決宣言を記録", "総合ゲームルール Ver.1.55 501.2")
 
     def mark_resolved(self, trigger_id: str) -> tuple["TriggerQueue", RuleDecision]:
         trigger = next((item for item in self.triggers if item.trigger_id == trigger_id), None)
         if trigger is None or trigger.status is not TriggerStatus.DECLARED:
-            return self, RuleDecision(DecisionStatus.UNKNOWN, "宣言済み能力であることを確認できません", "総合ゲームルール Ver.1.54 501.2")
+            return self, RuleDecision(DecisionStatus.UNKNOWN, "宣言済み能力であることを確認できません", "総合ゲームルール Ver.1.55 501.2")
         updated = tuple(
             PendingTrigger(x.trigger_id, x.controller_id, x.source_card_id, x.rule_reference, TriggerStatus.RESOLVED)
             if x.trigger_id == trigger_id else x
             for x in self.triggers
         )
-        return TriggerQueue(updated), RuleDecision(DecisionStatus.LEGAL, "効果解決完了を記録", "総合ゲームルール Ver.1.54 501.2")
+        return TriggerQueue(updated), RuleDecision(DecisionStatus.LEGAL, "効果解決完了を記録", "総合ゲームルール Ver.1.55 501.2")
 
     @property
     def has_pending_or_declared(self) -> bool:
