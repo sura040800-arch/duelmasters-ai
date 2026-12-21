@@ -30,6 +30,7 @@ def resolve_power_zero_creatures_batch(
     all_power_values_verified: bool,
     all_creature_types_verified: bool,
     all_destruction_replacements_checked: bool,
+    destruction_or_leave_prevention_by_card: dict[str, bool],
     any_destruction_replacement_present: bool = False,
 ) -> PowerZeroCreatureBatchResult:
     """Destroy all verified <=0-power creatures together, only without replacements."""
@@ -42,8 +43,10 @@ def resolve_power_zero_creatures_batch(
     if (not all_power_values_verified or not all_creature_types_verified
             or not all_destruction_replacements_checked):
         return stop(DecisionStatus.UNKNOWN, "現在パワー・クリーチャー種別・破壊置換効果の確認が完了していません")
-    if any_destruction_replacement_present:
-        return stop(DecisionStatus.UNKNOWN, "破壊置換効果があるため専用の置換処理が必要です")
+    if set(destruction_or_leave_prevention_by_card) != set(creature_instance_ids):
+        return stop(DecisionStatus.UNKNOWN, "700.3の破壊・バトルゾーン離脱禁止効果の確認が対象全てについて揃っていません")
+    if any(not isinstance(value, bool) for value in destruction_or_leave_prevention_by_card.values()):
+        return stop(DecisionStatus.UNKNOWN, "700.3の確認結果の形式が不正です")
     if set(creature_type_verified_ids) != set(creature_instance_ids):
         return stop(DecisionStatus.UNKNOWN, "対象全てのクリーチャー種別確認が揃っていません")
     if set(current_power_by_card) != set(creature_instance_ids):
@@ -62,7 +65,20 @@ def resolve_power_zero_creatures_batch(
     cards = {c.instance_id: c for c in battle.cards}
     if any(card_id not in cards for card_id in creature_instance_ids):
         return stop(DecisionStatus.UNKNOWN, "対象カードがバトルゾーンに存在しません")
-    selected = set(creature_instance_ids)
+    # 700.3: a creature that cannot be destroyed OR cannot leave the battle
+    # zone ignores the <=0-power SBA. Such cards are not part of this batch.
+    eligible_ids = tuple(
+        card_id for card_id in creature_instance_ids
+        if not destruction_or_leave_prevention_by_card[card_id]
+    )
+    if not eligible_ids:
+        return PowerZeroCreatureBatchResult(
+            RuleDecision(DecisionStatus.LEGAL,
+                         "対象は全て700.3によりパワー0以下の状況起因処理を無視するため、状態を変更しません",
+                         SOURCE), game_state)
+    if any_destruction_replacement_present:
+        return stop(DecisionStatus.UNKNOWN, "破壊置換効果があるため専用の置換処理が必要です")
+    selected = set(eligible_ids)
 
     # Composition/Aura cards need dedicated simultaneous reconstruction or
     # attachment movement. Do not silently split them with this simple action.
@@ -80,7 +96,7 @@ def resolve_power_zero_creatures_batch(
         return stop(DecisionStatus.UNKNOWN, "対象がウエポン装備関係のウエポンです")
 
     destinations = {}
-    for card_id in creature_instance_ids:
+    for card_id in eligible_ids:
         owner_id = cards[card_id].owner_id
         grave_id = graveyard_zone_ids_by_owner.get(owner_id)
         grave = zones.get(grave_id)
@@ -94,7 +110,7 @@ def resolve_power_zero_creatures_batch(
 
     # One 703.3 event: all qualifying creatures leave together.
     additions = {zone_id: [] for zone_id in zones}
-    for card_id in creature_instance_ids:
+    for card_id in eligible_ids:
         additions[destinations[card_id]].append(cards[card_id])
     updated_zones = []
     for zone in game_state.zones:
@@ -131,4 +147,4 @@ def resolve_power_zero_creatures_batch(
         RuleDecision(DecisionStatus.LEGAL,
                      "パワー0以下の対象クリーチャーを703.3に従い同時に破壊しました。誘発型能力と後続SBAは別途処理します",
                      SOURCE),
-        updated, tuple(creature_instance_ids))
+        updated, eligible_ids)
