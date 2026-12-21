@@ -33,6 +33,21 @@ class TurnStartAdvanceTests(unittest.TestCase):
         result = advance_after_turn_start(session, TurnCursor(1, "p1", TurnStep.MAIN))
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
 
+    def test_malformed_session_and_cursor_fail_closed(self):
+        for session, turn in ((None, self.turn), (TurnStartSession(self.state), None)):
+            result = advance_after_turn_start(session, turn)
+            self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(result.turn, turn)
+
+    def test_malformed_flow_state_fails_closed(self):
+        session = TurnStartSession(
+            self.state,
+            TurnStartFlow(TurnStartPhase.TURN_START_TRIGGER_RESOLUTION, (), 1, 1),
+        )
+        result = advance_after_turn_start(session, self.turn)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.turn, self.turn)
+
     def test_cursor_player_mismatch_fails_closed(self):
         state = GameState((PlayerState("p1"), PlayerState("p2")), (), "p2")
         session = TurnStartSession(state, TurnStartFlow(TurnStartPhase.COMPLETE))
