@@ -1,4 +1,4 @@
-"""Turn-start ordering coordinator (official rules 500.4, 501.1-501.2).
+"""Turn-start ordering coordinator (official rules 500.4, 501.1-501.2a).
 
 This coordinator tracks ordering gates only. It does not detect card abilities,
 apply effects, or decide card-specific legality. Unknown facts must stop flow.
@@ -9,7 +9,7 @@ from enum import Enum
 from duelmasters_ai.rules import DecisionStatus, RuleDecision
 from duelmasters_ai.rules.turn_start import TurnStartUntapResult
 
-_SOURCE = "総合ゲームルール Ver.1.55 500.4, 501.1-501.2"
+_SOURCE = "総合ゲームルール Ver.1.55 500.4, 501.1-501.2a"
 
 
 class TurnStartPhase(str, Enum):
@@ -104,7 +104,7 @@ class TurnStartFlow:
         phase = TurnStartPhase.SILENT_SKILL_RESOLUTION if remaining else TurnStartPhase.TURN_START_TRIGGER_COLLECTION
         return TurnStartFlow(phase, remaining), RuleDecision(DecisionStatus.LEGAL, "サイレントスキルの解決完了を記録", _SOURCE)
 
-    def collect_turn_start_triggers(self, *, count: int, detection_complete: bool) -> tuple["TurnStartFlow", RuleDecision]:
+    def collect_turn_start_triggers(\n        self, *, count: int, detection_complete: bool, eligibility_verified: bool\n    ) -> tuple["TurnStartFlow", RuleDecision]:
         if not self._valid_state():
             return self, self._unknown("ターン開始フローの内部状態が不正です")
         if self.phase is not TurnStartPhase.TURN_START_TRIGGER_COLLECTION:
