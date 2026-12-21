@@ -1,4 +1,4 @@
-"""Attack declaration sequencing from Comprehensive Game Rules Ver.1.54, 506.1-506.2.
+"""Attack declaration sequencing from Comprehensive Game Rules Ver.1.55, 506.1-506.2.
 
 All card-specific legality and attack restrictions are supplied as verified facts.
 This module records one attack at a time; it does not mutate game state.
@@ -8,7 +8,7 @@ from enum import Enum
 
 from .status import DecisionStatus, RuleDecision
 
-SOURCE = "総合ゲームルール Ver.1.54 506.1-506.2"
+SOURCE = "総合ゲームルール Ver.1.55 506.1-506.2"
 
 
 class AttackPhase(str, Enum):
