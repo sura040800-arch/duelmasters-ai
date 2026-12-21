@@ -48,5 +48,38 @@ class PrintedTextIngestionTests(unittest.TestCase):
         self.assertEqual(result.records, ())
 
 
+    def test_non_face_input_returns_unknown_without_raising(self):
+        result = ingest_printed_text(None)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.records, ())
+
+    def test_malformed_record_cannot_be_promoted(self):
+        record = ingest_printed_text(self.face).records[0]
+        malformed = type(record)(None, record.face_id, record.paragraph_index, record.exact_text)
+        decision, ability = promote_verified_ability(
+            malformed, official_kind=AbilityKind.STATIC,
+            official_source_checked=True, ability_id="a1",
+        )
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(ability)
+
+    def test_unverified_or_malformed_kind_and_id_fail_closed(self):
+        record = ingest_printed_text(self.face).records[0]
+        cases = (
+            ("static", True, "a1"),
+            (AbilityKind.STATIC, True, None),
+            (AbilityKind.UNCLASSIFIED, True, "a1"),
+            (AbilityKind.STATIC, "yes", "a1"),
+        )
+        for kind, checked, ability_id in cases:
+            with self.subTest(kind=kind, checked=checked, ability_id=ability_id):
+                decision, ability = promote_verified_ability(
+                    record, official_kind=kind,
+                    official_source_checked=checked, ability_id=ability_id,
+                )
+                self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+                self.assertIsNone(ability)
+
+
 if __name__ == "__main__":
     unittest.main()
