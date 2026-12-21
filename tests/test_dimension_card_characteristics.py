@@ -3,6 +3,7 @@ import unittest
 from duelmasters_ai.game.card_definition import CardFaceDefinition
 from duelmasters_ai.game.dimension_card_characteristics import (
     project_dimension_card_in_zone,
+    project_dimension_card_name,
     project_dimension_combined_face,
     project_dimension_spell_face,
 )
@@ -63,6 +64,31 @@ class DimensionCardCharacteristicTests(unittest.TestCase):
                     projected.civilizations,
                     frozenset({"闇", spell_civilization}),
                 )
+
+    def test_card_name_uses_spell_side_only_per_official_qa_49933(self):
+        self.assertEqual(
+            project_dimension_card_name(spell_face=self.spell, cell_face=self.cell),
+            "久遠の本質の燎火",
+        )
+        second_copy_spell = CardFaceDefinition(
+            "spell-copy", "久遠の本質の燎火",
+            ("ディメンジョン呪文",), ("火",), cost=4,
+        )
+        second_copy_cell = CardFaceDefinition(
+            "cell-copy", "different-cell-label",
+            ("ディメンジョン・セル",), ("闇",),
+        )
+        self.assertEqual(
+            project_dimension_card_name(
+                spell_face=second_copy_spell, cell_face=second_copy_cell,
+            ),
+            "久遠の本質の燎火",
+        )
+
+    def test_card_name_projection_rejects_unverified_face_roles(self):
+        self.assertIsNone(
+            project_dimension_card_name(spell_face=self.cell, cell_face=self.spell)
+        )
 
     def test_spell_execution_view_uses_spell_face_only(self):
         projected = project_dimension_spell_face(
