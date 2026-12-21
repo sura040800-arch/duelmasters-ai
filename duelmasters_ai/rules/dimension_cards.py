@@ -80,7 +80,8 @@ class DimensionAssemblyRecipe:
             not c.card_definition_id.strip()
             or not c.source_zone_id.strip()
             or not isinstance(c.accepted_card_definition_ids, tuple)
-            or any(not value.strip() for value in c.accepted_card_definition_ids)
+            or any(not isinstance(value, str) or not value.strip()
+                   for value in c.accepted_card_definition_ids)
             or len(c.accepted_ids) != 1 + len(c.accepted_card_definition_ids)
             for c in self.components
         ):
