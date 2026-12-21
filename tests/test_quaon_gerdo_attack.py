@@ -1,0 +1,96 @@
+import unittest
+
+from duelmasters_ai.game import CardInstance, CardComposition, GameState, PlayerState, ZoneState
+from duelmasters_ai.rules.quaon_gerdo_attack import plan_quaon_gerdo_attack_ability
+from duelmasters_ai.rules.status import DecisionStatus
+
+
+class QuaonGerdoAttackPreflightTests(unittest.TestCase):
+    def setUp(self):
+        self.state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState("battle", (CardInstance("element", "creature", "p2"),), None),
+                ZoneState("p2-hand", (CardInstance("hand", "spell", "p2"),), "p2"),
+                ZoneState("p2-mana", (CardInstance("mana", "card", "p2"),), "p2"),
+                ZoneState("p2-deck", (), "p2"),
+            ),
+            "p1",
+        )
+
+    def plan(self, **overrides):
+        args = dict(
+            opponent_id="p2",
+            battle_zone_id="battle",
+            hand_zone_id="p2-hand",
+            mana_zone_id="p2-mana",
+            deck_zone_id="p2-deck",
+            selected_element_instance_id="element",
+            selected_hand_instance_id="hand",
+            selected_mana_instance_id="mana",
+            bottom_deck_order=("mana", "element", "hand"),
+            attack_trigger_confirmed=True,
+            official_card_text_checked=True,
+            zone_identities_checked=True,
+        )
+        args.update(overrides)
+        return plan_quaon_gerdo_attack_ability(self.state, **args)
+
+    def test_verified_three_targets_and_any_permutation_make_preflight(self):
+        result = self.plan()
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.bottom_deck_order, ("mana", "element", "hand"))
+        self.assertEqual(self.state.revision, 0)
+        self.assertEqual(len(self.state.zones[0].cards), 1)
+
+    def test_wrong_zone_for_hand_card_is_rejected(self):
+        result = self.plan(selected_hand_instance_id="element")
+        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+
+    def test_duplicate_physical_card_cannot_fill_two_choices(self):
+        result = self.plan(selected_mana_instance_id="hand")
+        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+
+    def test_non_opponent_card_is_rejected(self):
+        result = self.plan(opponent_id="p1")
+        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+
+    def test_invalid_order_is_unknown(self):
+        result = self.plan(bottom_deck_order=("element", "element", "mana"))
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
+    def test_composition_component_selection_fails_closed(self):
+        state = GameState(
+            self.state.players,
+            self.state.zones,
+            self.state.active_player_id,
+            compositions=(
+                CardComposition(
+                    composition_id="multi",
+                    structure_kind="dimension_super_creature",
+                    component_instance_ids=("element", "another"),
+                    controller_id="p2",
+                ),
+            ),
+        )
+        args = dict(
+            opponent_id="p2",
+            battle_zone_id="battle",
+            hand_zone_id="p2-hand",
+            mana_zone_id="p2-mana",
+            deck_zone_id="p2-deck",
+            selected_element_instance_id="element",
+            selected_hand_instance_id="hand",
+            selected_mana_instance_id="mana",
+            bottom_deck_order=("element", "hand", "mana"),
+            attack_trigger_confirmed=True,
+            official_card_text_checked=True,
+            zone_identities_checked=True,
+        )
+        result = plan_quaon_gerdo_attack_ability(state, **args)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(state.revision, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
