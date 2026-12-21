@@ -46,7 +46,7 @@ class TurnSequenceTests(unittest.TestCase):
         self.assertEqual(next_cursor.step, TurnStep.MANA_CHARGE)
         self.assertEqual(next_cursor.turn_number, 1)
         self.assertEqual(result.status, DecisionStatus.LEGAL)
-        self.assertEqual(result.rule_reference, "総合ゲームルール Ver.1.54 500.1-500.2")
+        self.assertEqual(result.rule_reference, "総合ゲームルール Ver.1.55 500.1-500.2")
 
     def test_end_of_turn_wraps_to_next_turn_start(self):
         cursor = TurnCursor(4, "p2", TurnStep.TURN_END)
