@@ -77,6 +77,8 @@ class BattleFlow:
     def collect_result_triggers(self, *, detection_complete: bool, count: int):
         if self.phase is not BattlePhase.RESULT_TRIGGERS or self.result_trigger_count is None:
             return self, _unknown("バトル結果能力の収集段階ではありません")
+        if self.result_trigger_count != 0 or self.result_triggers_resolved != 0:
+            return self, _unknown("バトル結果能力の初回収集は既に完了しています")
         if not detection_complete or count < 0:
             return self, _unknown("バトル結果能力を完全に検出できていません")
         phase = BattlePhase.BATTLE_END if count == 0 else BattlePhase.RESULT_TRIGGERS
@@ -110,6 +112,8 @@ class BattleFlow:
     def collect_after_battle_triggers(self, *, detection_complete: bool, count: int):
         if self.phase is not BattlePhase.AFTER_BATTLE_TRIGGERS or self.after_trigger_count is None:
             return self, _unknown("バトル後能力の収集段階ではありません")
+        if self.after_trigger_count != 0 or self.after_triggers_resolved != 0:
+            return self, _unknown("バトル後能力の初回収集は既に完了しています")
         if not detection_complete or count < 0:
             return self, _unknown("バトル後能力を完全に検出できていません")
         phase = BattlePhase.COMPLETE if count == 0 else BattlePhase.AFTER_BATTLE_TRIGGERS
