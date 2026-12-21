@@ -18,7 +18,7 @@ class TurnStartFlowTests(unittest.TestCase):
         flow, result = TurnStartFlow().submit_untap_result(self.legal_untap(("silent-a",)))
         self.assertEqual(result.status, DecisionStatus.LEGAL)
         self.assertEqual(flow.phase, TurnStartPhase.SILENT_SKILL_RESOLUTION)
-        flow, result = flow.collect_turn_start_triggers(count=1, detection_complete=True)
+        flow, result = flow.collect_turn_start_triggers(count=1, detection_complete=True, eligibility_verified=True)
         self.assertEqual(result.status, DecisionStatus.UNKNOWN)
         self.assertEqual(flow.phase, TurnStartPhase.SILENT_SKILL_RESOLUTION)
         flow, result = flow.resolve_silent_skill("silent-a", effect_resolution_confirmed=True)
@@ -34,19 +34,27 @@ class TurnStartFlowTests(unittest.TestCase):
     def test_turn_start_triggers_are_collected_only_after_untap(self):
         flow, _ = TurnStartFlow().submit_untap_result(self.legal_untap())
         self.assertEqual(flow.phase, TurnStartPhase.TURN_START_TRIGGER_COLLECTION)
-        flow, result = flow.collect_turn_start_triggers(count=2, detection_complete=True)
+        flow, result = flow.collect_turn_start_triggers(count=2, detection_complete=True, eligibility_verified=True)
         self.assertEqual(result.status, DecisionStatus.LEGAL)
         self.assertEqual(flow.phase, TurnStartPhase.TURN_START_TRIGGER_RESOLUTION)
 
+    def test_unverified_501_2a_eligibility_stops_flow(self):
+        flow, _ = TurnStartFlow().submit_untap_result(self.legal_untap())
+        next_flow, result = flow.collect_turn_start_triggers(
+            count=0, detection_complete=True, eligibility_verified=False
+        )
+        self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(next_flow, flow)
+
     def test_incomplete_trigger_detection_stops_flow(self):
         flow, _ = TurnStartFlow().submit_untap_result(self.legal_untap())
-        next_flow, result = flow.collect_turn_start_triggers(count=0, detection_complete=False)
+        next_flow, result = flow.collect_turn_start_triggers(count=0, detection_complete=False, eligibility_verified=True)
         self.assertEqual(result.status, DecisionStatus.UNKNOWN)
         self.assertEqual(next_flow, flow)
 
     def test_all_turn_start_triggers_must_resolve(self):
         flow, _ = TurnStartFlow().submit_untap_result(self.legal_untap())
-        flow, _ = flow.collect_turn_start_triggers(count=2, detection_complete=True)
+        flow, _ = flow.collect_turn_start_triggers(count=2, detection_complete=True, eligibility_verified=True)
         flow, result = flow.resolve_turn_start_trigger(resolution_confirmed=True)
         self.assertEqual(result.status, DecisionStatus.LEGAL)
         self.assertEqual(flow.phase, TurnStartPhase.TURN_START_TRIGGER_RESOLUTION)
@@ -56,7 +64,7 @@ class TurnStartFlowTests(unittest.TestCase):
 
     def test_no_triggers_completes_after_collection(self):
         flow, _ = TurnStartFlow().submit_untap_result(self.legal_untap())
-        flow, result = flow.collect_turn_start_triggers(count=0, detection_complete=True)
+        flow, result = flow.collect_turn_start_triggers(count=0, detection_complete=True, eligibility_verified=True)
         self.assertEqual(result.status, DecisionStatus.LEGAL)
         self.assertEqual(flow.phase, TurnStartPhase.COMPLETE)
 
