@@ -8,7 +8,7 @@ from enum import Enum
 
 from .status import DecisionStatus, RuleDecision
 
-SOURCE = "総合ゲームルール Ver.1.54 701.13a-e"
+SOURCE = "総合ゲームルール Ver.1.55 701.13a-e"
 
 
 class BattlePhase(str, Enum):
