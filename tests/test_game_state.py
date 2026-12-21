@@ -50,6 +50,17 @@ class GameStateStructureTests(unittest.TestCase):
         state = GameState(self.players, (ZoneState("zone-a", (malformed,)),), "p1")
         self.assertTrue(any("tapped" in e for e in state.validate_structure()))
 
+    def test_non_string_orientation_is_rejected_without_comparing_arbitrary_objects(self):
+        class UnsafeEquality:
+            def __eq__(self, other):
+                raise RuntimeError("unexpected equality comparison")
+
+        malformed = CardInstance(
+            "instance-bad", "card-1", "p1", physical_orientation=UnsafeEquality()
+        )
+        state = GameState(self.players, (ZoneState("zone-a", (malformed,)),), "p1")
+        self.assertTrue(any("physical_orientation が不正" in e for e in state.validate_structure()))
+
 
     def test_composition_can_record_multiple_physical_cards_without_rules_interpretation(self):
         second = CardInstance("instance-2", "official-card-id-2", "p1")
