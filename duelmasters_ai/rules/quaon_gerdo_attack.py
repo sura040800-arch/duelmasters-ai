@@ -4,6 +4,8 @@ The official card text asks the opponent to choose one of their Elements,
 one card in hand, and one card in mana, then put those three chosen objects
 on the bottom of their deck in any order. This module validates only a
 selection of three ordinary physical cards. It does not move or reorder them.
+The caller must separately verify the selected card's official Element card type
+using official card data. A battle-zone location alone is not sufficient.
 Multi-card compositions remain UNKNOWN until their Element-selection and
 departure handling are officially resolved and implemented.
 """
@@ -13,7 +15,7 @@ from .status import DecisionStatus, RuleDecision
 
 SOURCE = (
     "公式カード情報《境界主クゥオーン・ゲルド》攻撃時能力 "
-    "/ 総合ゲームルール Ver.1.55"
+    "/ 総合ゲームルール Ver.1.55 316.1 / 公式Q&A 42987・45226"
 )
 
 
@@ -41,6 +43,7 @@ def plan_quaon_gerdo_attack_ability(
     attack_trigger_confirmed: bool,
     official_card_text_checked: bool,
     zone_identities_checked: bool,
+    selected_element_type_verified: bool,
 ) -> QuaonGerdoAttackPlan:
     """Preflight opponent-chosen targets and their chosen bottom-deck order.
 
@@ -55,6 +58,8 @@ def plan_quaon_gerdo_attack_ability(
         return stop(DecisionStatus.UNKNOWN, "攻撃時能力の誘発または公式カードテキストを確認できません")
     if not zone_identities_checked:
         return stop(DecisionStatus.UNKNOWN, "バトルゾーン・手札・マナゾーン・山札の種別が未確認です")
+    if not selected_element_type_verified:
+        return stop(DecisionStatus.UNKNOWN, "選択カードが公式定義上のエレメント種別であることを確認できません")
     if not isinstance(opponent_id, str) or not opponent_id.strip():
         return stop(DecisionStatus.UNKNOWN, "能力の対象となる相手プレイヤーを確認できません")
     ids = (
