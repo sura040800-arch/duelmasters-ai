@@ -36,6 +36,34 @@ class DimensionCardCharacteristicTests(unittest.TestCase):
             frozenset({"ディメンジョン・セル", "ディメンジョン呪文"}),
         )
 
+    def test_official_qa_49932_civilization_examples(self):
+        for spell_civilization in ("光", "水", "火", "自然"):
+            with self.subTest(spell_civilization=spell_civilization):
+                spell = CardFaceDefinition(
+                    "spell-" + spell_civilization,
+                    "公式Q&A例",
+                    ("ディメンジョン呪文",),
+                    (spell_civilization,),
+                    cost=5,
+                )
+                cell = CardFaceDefinition(
+                    "cell-" + spell_civilization,
+                    "表示用ラベル",
+                    ("ディメンジョン・セル",),
+                    ("闇",),
+                )
+                projected = project_dimension_card_in_zone(
+                    "physical-" + spell_civilization,
+                    "graveyard",
+                    spell_face=spell,
+                    cell_face=cell,
+                )
+                self.assertIsNotNone(projected)
+                self.assertEqual(
+                    projected.civilizations,
+                    frozenset({"闇", spell_civilization}),
+                )
+
     def test_spell_execution_view_uses_spell_face_only(self):
         projected = project_dimension_spell_face(
             "physical-1", "stack", spell_face=self.spell,
