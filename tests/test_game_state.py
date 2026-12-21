@@ -45,6 +45,18 @@ class GameStateStructureTests(unittest.TestCase):
         state = GameState((object(),), (), "p1")
         self.assertTrue(any("不正な要素" in e for e in state.validate_structure()))
 
+    def test_malformed_zone_identifier_cannot_crash_error_formatting(self):
+        class UnsafeString:
+            def __str__(self):
+                raise RuntimeError("unsafe string conversion")
+
+        zone = ZoneState(UnsafeString(), cards=[], owner_id="unknown-player")
+        state = GameState(self.players, (zone,), "p1")
+        errors = state.validate_structure()
+        self.assertTrue(any("zone_id が空または不正" in e for e in errors))
+        self.assertTrue(any("owner_id が不明" in e for e in errors))
+        self.assertTrue(any("cards は tuple" in e for e in errors))
+
     def test_non_boolean_tapped_flag_is_rejected(self):
         malformed = CardInstance("instance-bad", "card-1", "p1", tapped=1)
         state = GameState(self.players, (ZoneState("zone-a", (malformed,)),), "p1")
