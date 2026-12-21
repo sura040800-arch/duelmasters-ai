@@ -513,5 +513,89 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
 
 
+    def test_registration_rejects_non_boolean_confirmation_flags(self):
+        for field in (
+            "summon_completed", "combined_face_checked",
+            "controller_verified", "battle_zone_identity_checked",
+        ):
+            with self.subTest(field=field):
+                result = self.register(**{field: 1})
+                self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertEqual(result.game_state, self.state)
+
+    def test_registration_rejects_missing_or_wrong_game_state_without_exception(self):
+        result = register_quaon_gerdo_composition(
+            None,
+            player_id="p1", composition_id="quon-1", battle_zone_id="battle",
+            component_instance_ids=self.component_ids, summon_completed=True,
+            combined_face_checked=True, controller_verified=True,
+            battle_zone_identity_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.game_state)
+
+    def test_replacement_rejects_non_boolean_confirmation_flags(self):
+        registered = self.register()
+        base = dict(
+            player_id="p1", composition_id="quon-1", battle_zone_id="battle",
+            event_kind="leave_battle_zone", graveyard_zone_id="p1-graveyard",
+            deck_zone_id="p1-deck",
+            selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
+            leave_or_loss_event_confirmed=True,
+            printed_replacement_ability_checked=True,
+            battle_zone_identity_checked=True,
+            graveyard_zone_identity_checked=True,
+            deck_zone_identity_checked=True,
+        )
+        for field in (
+            "leave_or_loss_event_confirmed", "printed_replacement_ability_checked",
+            "battle_zone_identity_checked", "graveyard_zone_identity_checked",
+            "deck_zone_identity_checked",
+        ):
+            with self.subTest(field=field):
+                args = dict(base)
+                args[field] = 1
+                result = plan_quaon_gerdo_leave_replacement(registered.game_state, **args)
+                self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
+    def test_replacement_rejects_non_string_event_kind_without_exception(self):
+        registered = self.register()
+        args = dict(
+            player_id="p1", composition_id="quon-1", battle_zone_id="battle",
+            event_kind=None, graveyard_zone_id="p1-graveyard", deck_zone_id="p1-deck",
+            selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
+            leave_or_loss_event_confirmed=True,
+            printed_replacement_ability_checked=True,
+            battle_zone_identity_checked=True,
+            graveyard_zone_identity_checked=True,
+            deck_zone_identity_checked=True,
+        )
+        result = plan_quaon_gerdo_leave_replacement(registered.game_state, **args)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
+    def test_replacement_rejects_missing_or_wrong_game_state_without_exception(self):
+        args = dict(
+            player_id="p1", composition_id="quon-1", battle_zone_id="battle",
+            event_kind="leave_battle_zone", graveyard_zone_id="p1-graveyard",
+            deck_zone_id="p1-deck",
+            selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
+            leave_or_loss_event_confirmed=True,
+            printed_replacement_ability_checked=True,
+            battle_zone_identity_checked=True,
+            graveyard_zone_identity_checked=True,
+            deck_zone_identity_checked=True,
+        )
+        result = plan_quaon_gerdo_leave_replacement(None, **args)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
+    def test_assembly_preflight_rejects_missing_game_state_without_exception(self):
+        result = validate_quaon_gerdo_assembly(
+            None, player_id="p1", graveyard_zone_id="p1-graveyard",
+            selected_instance_ids=self.component_ids,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
+
+
 if __name__ == "__main__":
     unittest.main()
