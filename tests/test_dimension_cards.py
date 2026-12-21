@@ -404,6 +404,9 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
             selected_graveyard_instance_ids=("g0", "g1", "g2"),
             leave_or_loss_event_confirmed=True,
             printed_replacement_ability_checked=True,
+            battle_zone_identity_checked=True,
+            graveyard_zone_identity_checked=True,
+            deck_zone_identity_checked=True,
         )
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
 
@@ -439,6 +442,9 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
             selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
             leave_or_loss_event_confirmed=True,
             printed_replacement_ability_checked=True,
+            battle_zone_identity_checked=True,
+            graveyard_zone_identity_checked=True,
+            deck_zone_identity_checked=True,
         )
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
 
@@ -455,6 +461,9 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
             selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
             leave_or_loss_event_confirmed=False,
             printed_replacement_ability_checked=True,
+            battle_zone_identity_checked=True,
+            graveyard_zone_identity_checked=True,
+            deck_zone_identity_checked=True,
         )
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
 
