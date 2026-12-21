@@ -1,7 +1,11 @@
 import unittest
 
 from duelmasters_ai.rules.triggers import PendingTrigger, TriggerQueue, TriggerStatus
-from duelmasters_ai.rules.turn_start_triggers import declare_turn_start_trigger
+from duelmasters_ai.rules.turn_start_triggers import (
+    TurnStartTriggerCandidate,
+    collect_eligible_turn_start_triggers,
+    declare_turn_start_trigger,
+)
 from duelmasters_ai.rules.status import DecisionStatus
 
 
@@ -49,6 +53,43 @@ class TurnStartTriggerOrderTests(unittest.TestCase):
             q = TriggerQueue(updated)
         result = self.declare(q, "n1")
         self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+
+
+    def test_501_2a_excludes_source_that_entered_trigger_zone_during_this_step(self):
+        candidates = (
+            TurnStartTriggerCandidate(trigger("eligible", "active"), False),
+            TurnStartTriggerCandidate(trigger("entered-now", "active"), True),
+        )
+        result = collect_eligible_turn_start_triggers(candidates, detection_complete=True)
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(tuple(t.trigger_id for t in result.queue.triggers), ("eligible",))
+
+    def test_501_2a_returns_empty_queue_when_every_candidate_entered_during_step(self):
+        candidates = (TurnStartTriggerCandidate(trigger("late", "active"), True),)
+        result = collect_eligible_turn_start_triggers(candidates, detection_complete=True)
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.queue, TriggerQueue())
+
+    def test_501_2a_unknown_zone_entry_timing_fails_closed(self):
+        candidates = (TurnStartTriggerCandidate(trigger("unknown", "active"), None),)
+        result = collect_eligible_turn_start_triggers(candidates, detection_complete=True)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.queue, TriggerQueue())
+
+    def test_501_2a_incomplete_detection_fails_closed(self):
+        candidates = (TurnStartTriggerCandidate(trigger("a", "active"), False),)
+        result = collect_eligible_turn_start_triggers(candidates, detection_complete=False)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.queue, TriggerQueue())
+
+    def test_501_2a_duplicate_candidate_ids_fail_closed(self):
+        candidates = (
+            TurnStartTriggerCandidate(trigger("same", "active"), False),
+            TurnStartTriggerCandidate(trigger("same", "nonactive"), False),
+        )
+        result = collect_eligible_turn_start_triggers(candidates, detection_complete=True)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.queue, TriggerQueue())
 
     def test_invalid_player_identity_stops(self):
         result = declare_turn_start_trigger(

@@ -1,20 +1,77 @@
-"""Turn-start trigger ordering helpers (Comprehensive Rules Ver.1.54, 501.2).
+"""Turn-start trigger eligibility and ordering (Comprehensive Rules Ver.1.55, 501.2-501.2a).
 
-This policy is deliberately scoped to the turn-start step. Other trigger
-windows have their own ordering rules and must not use this helper.
+This policy is deliberately scoped to the turn-start step. It does not discover
+card abilities or zone changes; callers must supply complete, verified facts.
 """
 from dataclasses import dataclass
 
 from .status import DecisionStatus, RuleDecision
 from .triggers import PendingTrigger, TriggerQueue, TriggerStatus
 
-SOURCE = "総合ゲームルール Ver.1.54 501.2"
+SOURCE = "総合ゲームルール Ver.1.55 501.2-501.2a"
+
+
+@dataclass(frozen=True)
+class TurnStartTriggerCandidate:
+    """A possible turn-start trigger plus verified 501.2a timing evidence.
+
+    True means the source card entered a zone where this ability triggers
+    during the current turn-start step, so this ability does not trigger now.
+    None means the movement timing is unknown and must fail closed.
+    """
+    trigger: PendingTrigger
+    source_entered_trigger_zone_during_step: bool | None
 
 
 @dataclass(frozen=True)
 class TurnStartTriggerResult:
     queue: TriggerQueue
     decision: RuleDecision
+
+
+def collect_eligible_turn_start_triggers(
+    candidates: tuple[TurnStartTriggerCandidate, ...],
+    *,
+    detection_complete: bool,
+) -> TurnStartTriggerResult:
+    """Apply 501.2a before placing turn-start abilities in the pending queue."""
+    empty = TriggerQueue()
+    if not isinstance(detection_complete, bool) or not detection_complete:
+        return TurnStartTriggerResult(empty, RuleDecision(
+            DecisionStatus.UNKNOWN, "ターン開始時能力の検出が完了していません", SOURCE))
+    if not isinstance(candidates, tuple):
+        return TurnStartTriggerResult(empty, RuleDecision(
+            DecisionStatus.UNKNOWN, "ターン開始時能力候補の形式が不正です", SOURCE))
+
+    seen_ids: set[str] = set()
+    eligible: list[PendingTrigger] = []
+    for candidate in candidates:
+        if not isinstance(candidate, TurnStartTriggerCandidate):
+            return TurnStartTriggerResult(empty, RuleDecision(
+                DecisionStatus.UNKNOWN, "ターン開始時能力候補の型を確認できません", SOURCE))
+        trigger = candidate.trigger
+        if not isinstance(trigger, PendingTrigger) or trigger.status is not TriggerStatus.PENDING:
+            return TurnStartTriggerResult(empty, RuleDecision(
+                DecisionStatus.UNKNOWN, "待機候補の能力情報が不正です", SOURCE))
+        fields = (trigger.trigger_id, trigger.controller_id, trigger.source_card_id, trigger.rule_reference)
+        if any(not isinstance(value, str) or not value.strip() for value in fields):
+            return TurnStartTriggerResult(empty, RuleDecision(
+                DecisionStatus.UNKNOWN, "待機候補の識別情報が不正です", SOURCE))
+        entered = candidate.source_entered_trigger_zone_during_step
+        if not isinstance(entered, bool):
+            return TurnStartTriggerResult(empty, RuleDecision(
+                DecisionStatus.UNKNOWN, "能力が誘発するゾーンへの移動時点を確認できません", SOURCE))
+        if trigger.trigger_id in seen_ids:
+            return TurnStartTriggerResult(empty, RuleDecision(
+                DecisionStatus.UNKNOWN, "能力候補IDが重複しています", SOURCE))
+        seen_ids.add(trigger.trigger_id)
+        if not entered:
+            eligible.append(trigger)
+
+    return TurnStartTriggerResult(
+        TriggerQueue(tuple(eligible)),
+        RuleDecision(DecisionStatus.LEGAL, "501.2aに基づく誘発可否を確認しました", SOURCE),
+    )
 
 
 def declare_turn_start_trigger(
@@ -24,8 +81,14 @@ def declare_turn_start_trigger(
     turn_player_id: str,
     non_turn_player_id: str,
 ) -> TurnStartTriggerResult:
-    """Declare one trigger, enforcing turn-player-first ordering for 501.2."""
-    if not turn_player_id.strip() or not non_turn_player_id.strip() or turn_player_id == non_turn_player_id:
+    """Declare one eligible trigger, enforcing turn-player-first ordering."""
+    if (
+        not isinstance(turn_player_id, str)
+        or not isinstance(non_turn_player_id, str)
+        or not turn_player_id.strip()
+        or not non_turn_player_id.strip()
+        or turn_player_id == non_turn_player_id
+    ):
         return TurnStartTriggerResult(queue, RuleDecision(
             DecisionStatus.UNKNOWN, "両プレイヤーを正しく特定できません", SOURCE))
 

@@ -77,10 +77,10 @@ def resolve_session_silent_skill(
 
 
 def collect_session_turn_start_triggers(
-    session: TurnStartSession, *, count: int, detection_complete: bool
+    session: TurnStartSession, *, count: int, detection_complete: bool, eligibility_verified: bool
 ) -> TurnStartSessionResult:
     flow, decision = session.flow.collect_turn_start_triggers(
-        count=count, detection_complete=detection_complete
+        count=count, detection_complete=detection_complete, eligibility_verified=eligibility_verified
     )
     return TurnStartSessionResult(
         decision, TurnStartSession(session.game_state, flow) if decision.status is DecisionStatus.LEGAL else session
