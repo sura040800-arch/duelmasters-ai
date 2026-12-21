@@ -1,7 +1,11 @@
 import unittest
 
 from duelmasters_ai.rules.triggers import PendingTrigger, TriggerQueue, TriggerStatus
-from duelmasters_ai.rules.turn_start_triggers import (\n    TurnStartTriggerCandidate,\n    collect_eligible_turn_start_triggers,\n    declare_turn_start_trigger,\n)
+from duelmasters_ai.rules.turn_start_triggers import (
+    TurnStartTriggerCandidate,
+    collect_eligible_turn_start_triggers,
+    declare_turn_start_trigger,
+)
 from duelmasters_ai.rules.status import DecisionStatus
 
 
