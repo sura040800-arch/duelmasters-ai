@@ -1,6 +1,7 @@
 import unittest
 
 from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState
+from duelmasters_ai.game.card_definition import CardFaceDefinition
 from duelmasters_ai.rules.dimension_cards import (
     DimensionAssemblyRecipe, DimensionComponent, validate_dimension_assembly,
 )
