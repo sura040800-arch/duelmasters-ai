@@ -37,12 +37,85 @@ class QuaonGerdoOfficialRecipeTests(unittest.TestCase):
             tuple(component.card_definition_id for component in recipe.components),
             (
                 "dm26rp4-SEC001", "dm26rp4-SEC002",
-                "dm26rp4-SEC003", "dm26rp4-SPR005",
+                "dm26rp4-SEC003", "dm26rp4-SEC004",
             ),
         )
         self.assertEqual(recipe.effective_cost, 1)
         self.assertEqual(recipe.required_civilizations, ("闇",))
         self.assertTrue(recipe.official_recipe_verified)
+
+    def test_all_official_spr_alternate_art_ids_are_accepted(self):
+        recipe = quaon_gerdo_assembly_recipe(self.graveyard_id)
+        alternate_ids = ("dm26rp4-SPR002", "dm26rp4-SPR003",
+                         "dm26rp4-SPR004", "dm26rp4-SPR005")
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState(
+                    self.graveyard_id,
+                    tuple(
+                        CardInstance(instance_id, card_id, "p1")
+                        for instance_id, card_id in zip(self.card_ids, alternate_ids)
+                    ),
+                    "p1",
+                ),
+                self.state.zones[1],
+            ),
+            "p1",
+        )
+        result = validate_quaon_gerdo_assembly(
+            state, player_id="p1", graveyard_zone_id=self.graveyard_id,
+            selected_instance_ids=self.card_ids,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+
+    def test_mixed_official_printings_are_accepted(self):
+        mixed_ids = ("dm26rp4-SPR002", "dm26rp4-SEC002",
+                     "dm26rp4-SPR004", "dm26rp4-SEC004")
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState(
+                    self.graveyard_id,
+                    tuple(
+                        CardInstance(instance_id, card_id, "p1")
+                        for instance_id, card_id in zip(self.card_ids, mixed_ids)
+                    ),
+                    "p1",
+                ),
+                self.state.zones[1],
+            ),
+            "p1",
+        )
+        result = validate_quaon_gerdo_assembly(
+            state, player_id="p1", graveyard_zone_id=self.graveyard_id,
+            selected_instance_ids=self.card_ids,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+
+    def test_duplicate_spell_component_does_not_replace_missing_component(self):
+        duplicate_ids = ("dm26rp4-SEC001", "dm26rp4-SPR002",
+                         "dm26rp4-SEC003", "dm26rp4-SEC004")
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState(
+                    self.graveyard_id,
+                    tuple(
+                        CardInstance(instance_id, card_id, "p1")
+                        for instance_id, card_id in zip(self.card_ids, duplicate_ids)
+                    ),
+                    "p1",
+                ),
+                self.state.zones[1],
+            ),
+            "p1",
+        )
+        result = validate_quaon_gerdo_assembly(
+            state, player_id="p1", graveyard_zone_id=self.graveyard_id,
+            selected_instance_ids=self.card_ids,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
 
     def test_all_four_exact_cards_in_own_graveyard_make_preflight_plan(self):
         result = validate_quaon_gerdo_assembly(
