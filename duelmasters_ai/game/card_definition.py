@@ -151,14 +151,24 @@ class CardCatalog:
 
         try:
             iterator = iter(instances)
-        except TypeError:
-            errors.append("instances はカードインスタンスの iterable である必要があります")
+        except Exception:
+            errors.append("instances は正常に反復できる iterable である必要があります")
             return tuple(errors)
 
         seen_instance_ids: set[str] = set()
-        for index, instance in enumerate(iterator):
+        index = 0
+        while True:
+            try:
+                instance = next(iterator)
+            except StopIteration:
+                break
+            except Exception:
+                errors.append(f"instances[{index}] の読み取り中にエラーが発生しました")
+                break
+
             if not isinstance(instance, CardInstance):
                 errors.append(f"instances[{index}] は CardInstance ではありません")
+                index += 1
                 continue
             if not isinstance(instance.instance_id, str) or not instance.instance_id.strip():
                 errors.append(f"instances[{index}]: instance_id が空または不正です")
@@ -167,9 +177,10 @@ class CardCatalog:
             else:
                 seen_instance_ids.add(instance.instance_id)
             if not isinstance(instance.card_definition_id, str) or not instance.card_definition_id.strip():
-                errors.append(f"カード {instance.instance_id}: card_definition_id が空または不正です")
+                errors.append(f"instances[{index}]: card_definition_id が空または不正です")
             elif instance.card_definition_id not in known:
                 errors.append(
-                    f"カード {instance.instance_id}: card_definition_id がカタログにありません"
+                    f"instances[{index}]: card_definition_id がカタログにありません"
                 )
+            index += 1
         return tuple(errors)
