@@ -337,6 +337,8 @@ def plan_quaon_gerdo_leave_replacement(
     deck = zones.get(deck_zone_id)
     if battle is None or graveyard is None or deck is None:
         return stop(DecisionStatus.UNKNOWN, "バトルゾーン・墓地・山札を確認できません")
+    if len({battle_zone_id, graveyard_zone_id, deck_zone_id}) != 3:
+        return stop(DecisionStatus.UNKNOWN, "バトルゾーン・墓地・山札のゾーンIDが重複しています")
     if graveyard.owner_id != player_id or deck.owner_id != player_id:
         return stop(DecisionStatus.ILLEGAL, "自分の墓地と自分の山札を指定する必要があります")
     battle_ids = {card.instance_id for card in battle.cards}
