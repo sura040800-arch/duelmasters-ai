@@ -1,7 +1,9 @@
 """Explicit pending-trigger handling; this is infrastructure, not a card-effect engine.
 
 Official rule references: Comprehensive Rules Ver.1.55, 500.4 and 501.2-501.2a.
-A trigger becomes pending only after its rule-specific eligibility is verified.\nFor turn-start abilities, candidates must pass the 501.2a zone-entry gate before\nbeing added to this queue. The turn player must declare
+A trigger becomes pending only after its rule-specific eligibility is verified.
+For turn-start abilities, candidates must pass the 501.2a zone-entry gate before
+being added to this queue. The turn player must declare
 which pending ability to resolve; this module never invents an ordering or
 resolves an effect by itself.
 """
