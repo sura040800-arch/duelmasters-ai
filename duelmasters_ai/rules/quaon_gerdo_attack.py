@@ -135,3 +135,90 @@ def plan_quaon_gerdo_attack_ability(
         selected_mana_instance_id,
         bottom_deck_order,
     )
+
+
+@dataclass(frozen=True)
+class QuaonGerdoAttackResolution:
+    decision: RuleDecision
+    game_state: object
+
+
+def resolve_quaon_gerdo_attack_ability(
+    game_state,
+    *,
+    opponent_id: str,
+    battle_zone_id: str,
+    hand_zone_id: str,
+    mana_zone_id: str,
+    deck_zone_id: str,
+    selected_element_instance_id: str,
+    selected_hand_instance_id: str,
+    selected_mana_instance_id: str,
+    bottom_deck_order: tuple[str, ...],
+    attack_trigger_confirmed: bool,
+    official_card_text_checked: bool,
+    zone_identities_checked: bool,
+    selected_element_type_verified: bool,
+    effect_resolution_complete: bool,
+    destination_rule_checked: bool,
+    replacement_effects_checked: bool,
+    no_replacement_applies: bool,
+) -> QuaonGerdoAttackResolution:
+    """Resolve the supported three-ordinary-card case atomically.
+
+    All choices and the order are supplied by the affected opponent. This
+    wrapper does not discover triggers, evaluate replacements, or handle
+    compositions/attachments; those cases stop without changing the state.
+    """
+    from .card_resolution import move_three_cards_to_deck_bottom_simultaneously
+
+    def stop(status, reason):
+        return QuaonGerdoAttackResolution(RuleDecision(status, reason, SOURCE), game_state)
+
+    if not effect_resolution_complete:
+        return stop(DecisionStatus.ILLEGAL, "攻撃時能力の選択・順序決定が完了していません")
+
+    plan = plan_quaon_gerdo_attack_ability(
+        game_state,
+        opponent_id=opponent_id,
+        battle_zone_id=battle_zone_id,
+        hand_zone_id=hand_zone_id,
+        mana_zone_id=mana_zone_id,
+        deck_zone_id=deck_zone_id,
+        selected_element_instance_id=selected_element_instance_id,
+        selected_hand_instance_id=selected_hand_instance_id,
+        selected_mana_instance_id=selected_mana_instance_id,
+        bottom_deck_order=bottom_deck_order,
+        attack_trigger_confirmed=attack_trigger_confirmed,
+        official_card_text_checked=official_card_text_checked,
+        zone_identities_checked=zone_identities_checked,
+        selected_element_type_verified=selected_element_type_verified,
+    )
+    if plan.decision.status is not DecisionStatus.LEGAL:
+        return QuaonGerdoAttackResolution(plan.decision, game_state)
+
+    role_to_id = {
+        "element": selected_element_instance_id,
+        "hand": selected_hand_instance_id,
+        "mana": selected_mana_instance_id,
+    }
+    ordered_ids = tuple(role_to_id[role] for role in bottom_deck_order)
+    moved = move_three_cards_to_deck_bottom_simultaneously(
+        game_state,
+        player_id=opponent_id,
+        card_source_pairs=(
+            (selected_element_instance_id, battle_zone_id),
+            (selected_hand_instance_id, hand_zone_id),
+            (selected_mana_instance_id, mana_zone_id),
+        ),
+        deck_zone_id=deck_zone_id,
+        bottom_order_card_instance_ids=ordered_ids,
+        resolution_complete=True,
+        destination_rule_checked=destination_rule_checked,
+        movement_authorization_checked=True,
+        movement_authorized=True,
+        replacement_effects_checked=replacement_effects_checked,
+        no_replacement_applies=no_replacement_applies,
+        zone_identities_checked=zone_identities_checked,
+    )
+    return QuaonGerdoAttackResolution(moved.decision, moved.game_state)
