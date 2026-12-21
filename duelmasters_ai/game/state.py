@@ -176,23 +176,23 @@ class GameState:
                 if not isinstance(card.instance_id, str) or not card.instance_id.strip():
                     errors.append("card instance_id が空または不正です")
                 elif card.instance_id in seen_card_ids:
-                    errors.append(f"card instance_id が重複しています: {card.instance_id}")
+                    errors.append("card instance_id が重複しています")
                 else:
                     seen_card_ids.add(card.instance_id)
                 if not isinstance(card.card_definition_id, str) or not card.card_definition_id.strip():
-                    errors.append(f"カード {card.instance_id}: card_definition_id が空または不正です")
+                    errors.append("カード")
                 if not isinstance(card.owner_id, str) or card.owner_id not in player_id_set:
-                    errors.append(f"カード {card.instance_id}: owner_id が不明です")
+                    errors.append("カード")
                 if not isinstance(card.tapped, bool):
-                    errors.append(f"カード {card.instance_id}: tapped が bool ではありません")
+                    errors.append("カード")
                 if not isinstance(card.physical_orientation, str) or card.physical_orientation not in (
                     "vertical", "horizontal", "inverted"
                 ):
-                    errors.append(f"カード {card.instance_id}: physical_orientation が不正です")
+                    errors.append("カード")
                 if card.current_face_id is not None and (
                     not isinstance(card.current_face_id, str) or not card.current_face_id.strip()
                 ):
-                    errors.append(f"カード {card.instance_id}: current_face_id が不正です")
+                    errors.append("カード")
 
         if not isinstance(self.aura_attachments, tuple):
             errors.append("aura_attachments は tuple である必要があります")
@@ -208,15 +208,15 @@ class GameState:
                 if not isinstance(aura_id, str) or not aura_id.strip():
                     errors.append("aura_instance_id が空または不正です")
                 elif aura_id not in seen_card_ids:
-                    errors.append(f"存在しないオーラ物理カードです: {aura_id}")
+                    errors.append("存在しないオーラ物理カードです")
                 elif aura_id in attached_aura_ids:
-                    errors.append(f"同じオーラが複数回装着されています: {aura_id}")
+                    errors.append("同じオーラが複数回装着されています")
                 else:
                     attached_aura_ids.add(aura_id)
                 if not isinstance(host_id, str) or not host_id.strip():
                     errors.append("aura host_instance_id が空または不正です")
                 elif host_id not in seen_card_ids:
-                    errors.append(f"存在しないオーラ装着先です: {host_id}")
+                    errors.append("存在しないオーラ装着先です")
                 if isinstance(aura_id, str) and isinstance(host_id, str) and aura_id == host_id:
                     errors.append("オーラ自身を装着先にはできません")
                 if (isinstance(attachment.order_index, bool)
@@ -226,7 +226,7 @@ class GameState:
                 elif isinstance(host_id, str):
                     position = (host_id, attachment.order_index)
                     if position in attachment_positions:
-                        errors.append(f"同じ装着先でオーラの重なり順が重複しています: {host_id}")
+                        errors.append("同じ装着先でオーラの重なり順が重複しています")
                     attachment_positions.add(position)
 
         if not isinstance(self.castle_fortifications, tuple):
@@ -242,15 +242,15 @@ class GameState:
                 if not isinstance(castle_id, str) or not castle_id.strip():
                     errors.append("castle_instance_id が空または不正です")
                 elif castle_id not in seen_card_ids:
-                    errors.append(f"存在しない城の物理カードです: {castle_id}")
+                    errors.append("存在しない城の物理カードです")
                 elif castle_id in fortified_castle_ids:
-                    errors.append(f"同じ城が複数のシールドを要塞化しています: {castle_id}")
+                    errors.append("同じ城が複数のシールドを要塞化しています")
                 else:
                     fortified_castle_ids.add(castle_id)
                 if not isinstance(shield_id, str) or not shield_id.strip():
                     errors.append("fortified shield_instance_id が空または不正です")
                 elif shield_id not in seen_card_ids:
-                    errors.append(f"存在しない要塞化先シールドです: {shield_id}")
+                    errors.append("存在しない要塞化先シールドです")
                 if isinstance(castle_id, str) and isinstance(shield_id, str) and castle_id == shield_id:
                     errors.append("城自身を要塞化先にはできません")
 
@@ -267,15 +267,15 @@ class GameState:
                 if not isinstance(gear_id, str) or not gear_id.strip():
                     errors.append("crossgear_instance_id が空または不正です")
                 elif gear_id not in seen_card_ids:
-                    errors.append(f"存在しないクロスギア物理カードです: {gear_id}")
+                    errors.append("存在しないクロスギア物理カードです")
                 elif gear_id in attached_crossgear_ids:
-                    errors.append(f"同じクロスギアが複数のクリーチャーにクロスされています: {gear_id}")
+                    errors.append("同じクロスギアが複数のクリーチャーにクロスされています")
                 else:
                     attached_crossgear_ids.add(gear_id)
                 if not isinstance(host_id, str) or not host_id.strip():
                     errors.append("crossgear host_instance_id が空または不正です")
                 elif host_id not in seen_card_ids:
-                    errors.append(f"存在しないクロスギア装着先です: {host_id}")
+                    errors.append("存在しないクロスギア装着先です")
                 if isinstance(gear_id, str) and isinstance(host_id, str) and gear_id == host_id:
                     errors.append("クロスギア自身を装着先にはできません")
 
@@ -292,15 +292,15 @@ class GameState:
                 if not isinstance(weapon_id, str) or not weapon_id.strip():
                     errors.append("weapon_instance_id が空または不正です")
                 elif weapon_id not in seen_card_ids:
-                    errors.append(f"存在しないウエポン物理カードです: {weapon_id}")
+                    errors.append("存在しないウエポン物理カードです")
                 elif weapon_id in attached_weapon_ids:
-                    errors.append(f"同じウエポンが複数のクリーチャーに装備されています: {weapon_id}")
+                    errors.append("同じウエポンが複数のクリーチャーに装備されています")
                 else:
                     attached_weapon_ids.add(weapon_id)
                 if not isinstance(host_id, str) or not host_id.strip():
                     errors.append("weapon host_instance_id が空または不正です")
                 elif host_id not in seen_card_ids:
-                    errors.append(f"存在しないウエポン装備先です: {host_id}")
+                    errors.append("存在しないウエポン装備先です")
                 if isinstance(weapon_id, str) and isinstance(host_id, str) and weapon_id == host_id:
                     errors.append("ウエポン自身を装備先にはできません")
 
@@ -316,52 +316,52 @@ class GameState:
                 if not isinstance(composition.composition_id, str) or not composition.composition_id.strip():
                     errors.append("composition_id が空または不正です")
                 elif composition.composition_id in composition_ids:
-                    errors.append(f"composition_id が重複しています: {composition.composition_id}")
+                    errors.append("composition_id が重複しています")
                 else:
                     composition_ids.add(composition.composition_id)
                 if not isinstance(composition.structure_kind, str) or not composition.structure_kind.strip():
-                    errors.append(f"composition {composition.composition_id}: structure_kind が空または不正です")
+                    errors.append("composition")
                 if composition.controller_id is not None and (
                     not isinstance(composition.controller_id, str)
                     or composition.controller_id not in player_id_set
                 ):
-                    errors.append(f"composition {composition.composition_id}: controller_id が不明です")
+                    errors.append("composition")
                 if not isinstance(composition.component_instance_ids, tuple):
-                    errors.append(f"composition {composition.composition_id}: component_instance_ids は tuple である必要があります")
+                    errors.append("composition")
                     member_ids: set[str] = set()
                 else:
                     member_ids = set()
                     for instance_id in composition.component_instance_ids:
                         if not isinstance(instance_id, str) or not instance_id.strip():
-                            errors.append(f"composition {composition.composition_id}: component instance ID が空または不正です")
+                            errors.append("composition")
                         elif instance_id in member_ids:
-                            errors.append(f"composition {composition.composition_id}: component instance ID が重複しています: {instance_id}")
+                            errors.append("composition")
                         else:
                             member_ids.add(instance_id)
                         if isinstance(instance_id, str) and instance_id not in known_instance_ids:
-                            errors.append(f"composition {composition.composition_id}: 存在しない物理カードです: {instance_id}")
+                            errors.append("composition")
                 if not isinstance(composition.links, tuple):
-                    errors.append(f"composition {composition.composition_id}: links は tuple である必要があります")
+                    errors.append("composition")
                     continue
                 for link in composition.links:
                     if not isinstance(link, CardLink):
-                        errors.append(f"composition {composition.composition_id}: 不正な link 要素があります")
+                        errors.append("composition")
                         continue
                     endpoints_valid = (
                         isinstance(link.source_instance_id, str)
                         and isinstance(link.target_instance_id, str)
                     )
                     if not endpoints_valid:
-                        errors.append(f"composition {composition.composition_id}: link endpoint が不正です")
+                        errors.append("composition")
                     elif link.source_instance_id not in member_ids or link.target_instance_id not in member_ids:
-                        errors.append(f"composition {composition.composition_id}: link endpoint が構成カードに含まれていません")
+                        errors.append("composition")
                     elif link.source_instance_id == link.target_instance_id:
-                        errors.append(f"composition {composition.composition_id}: link が同一カードを参照しています")
+                        errors.append("composition")
                     if not isinstance(link.relation, str) or not link.relation.strip():
-                        errors.append(f"composition {composition.composition_id}: link relation が空または不正です")
+                        errors.append("composition")
                     for position in (link.source_position, link.target_position):
                         if position is not None and (not isinstance(position, str) or not position.strip()):
-                            errors.append(f"composition {composition.composition_id}: link position が不正です")
+                            errors.append("composition")
 
         if isinstance(self.revision, bool) or not isinstance(self.revision, int) or self.revision < 0:
             errors.append("revision は 0 以上である必要があります")
