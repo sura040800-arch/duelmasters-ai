@@ -201,5 +201,88 @@ class CardResolutionTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
 
 
+    def test_three_cards_move_atomically_to_deck_bottom_in_owner_order(self):
+        from duelmasters_ai.rules.card_resolution import move_three_cards_to_deck_bottom_simultaneously
+
+        state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState("battle", (CardInstance("element", "creature", "p2"),), None),
+                ZoneState("hand", (CardInstance("hand", "spell", "p2"),), "p2"),
+                ZoneState("mana", (CardInstance("mana", "card", "p2"),), "p2"),
+                ZoneState("deck", (CardInstance("top", "card", "p2"),), "p2"),
+            ),
+            "p1",
+        )
+        result = move_three_cards_to_deck_bottom_simultaneously(
+            state, player_id="p2",
+            card_source_pairs=(("element", "battle"), ("hand", "hand"), ("mana", "mana")),
+            deck_zone_id="deck",
+            bottom_order_card_instance_ids=("mana", "element", "hand"),
+            resolution_complete=True, destination_rule_checked=True,
+            movement_authorization_checked=True, movement_authorized=True,
+            replacement_effects_checked=True, no_replacement_applies=True,
+            zone_identities_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(tuple(c.instance_id for c in result.game_state.zones[3].cards),
+                         ("top", "mana", "element", "hand"))
+        self.assertEqual(result.game_state.revision, 1)
+        self.assertEqual(state.zones[0].cards[0].instance_id, "element")
+
+    def test_three_card_move_fails_closed_when_replacement_status_unknown(self):
+        from duelmasters_ai.rules.card_resolution import move_three_cards_to_deck_bottom_simultaneously
+
+        state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState("battle", (CardInstance("element", "creature", "p2"),), None),
+                ZoneState("hand", (CardInstance("hand", "spell", "p2"),), "p2"),
+                ZoneState("mana", (CardInstance("mana", "card", "p2"),), "p2"),
+                ZoneState("deck", (), "p2"),
+            ), "p1",
+        )
+        result = move_three_cards_to_deck_bottom_simultaneously(
+            state, player_id="p2",
+            card_source_pairs=(("element", "battle"), ("hand", "hand"), ("mana", "mana")),
+            deck_zone_id="deck",
+            bottom_order_card_instance_ids=("element", "hand", "mana"),
+            resolution_complete=True, destination_rule_checked=True,
+            movement_authorization_checked=True, movement_authorized=True,
+            replacement_effects_checked=False, no_replacement_applies=False,
+            zone_identities_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
+    def test_three_card_move_fails_closed_for_attached_element(self):
+        from duelmasters_ai.game import CrossgearAttachment
+        from duelmasters_ai.rules.card_resolution import move_three_cards_to_deck_bottom_simultaneously
+
+        state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState("battle", (CardInstance("element", "creature", "p2"),
+                                      CardInstance("gear", "crossgear", "p2")), None),
+                ZoneState("hand", (CardInstance("hand", "spell", "p2"),), "p2"),
+                ZoneState("mana", (CardInstance("mana", "card", "p2"),), "p2"),
+                ZoneState("deck", (), "p2"),
+            ), "p1",
+            crossgear_attachments=(CrossgearAttachment("gear", "element"),),
+        )
+        result = move_three_cards_to_deck_bottom_simultaneously(
+            state, player_id="p2",
+            card_source_pairs=(("element", "battle"), ("hand", "hand"), ("mana", "mana")),
+            deck_zone_id="deck",
+            bottom_order_card_instance_ids=("element", "hand", "mana"),
+            resolution_complete=True, destination_rule_checked=True,
+            movement_authorization_checked=True, movement_authorized=True,
+            replacement_effects_checked=True, no_replacement_applies=True,
+            zone_identities_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
+
 if __name__ == "__main__":
     unittest.main()
