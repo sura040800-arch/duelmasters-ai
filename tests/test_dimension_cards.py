@@ -313,6 +313,18 @@ class DimensionAssemblyValidationTests(unittest.TestCase):
         self.assertIsNone(result.combined_card_definition_id)
 
 
+    def test_malformed_preflight_confirmation_flags_fail_closed(self):
+        for field, value in (
+            ("zone_requirements_checked", 1),
+            ("combined_definition_checked", "yes"),
+        ):
+            with self.subTest(field=field):
+                result = self.validate(**{field: value})
+                self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertIsNone(result.combined_card_definition_id)
+
+
+
 
 class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
     def setUp(self):
