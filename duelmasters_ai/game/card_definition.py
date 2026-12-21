@@ -105,7 +105,7 @@ class CardDefinition:
                 errors.extend(face.validate())
         if not isinstance(self.is_twin_pact, bool):
             errors.append("is_twin_pact は bool である必要があります")
-        elif self.is_twin_pact and len(self.faces) != 2:
+        elif self.is_twin_pact and isinstance(self.faces, tuple) and len(self.faces) != 2:
             errors.append("ツインパクトは1枚のカード定義に2面を保持します")
         if not isinstance(self.abilities, tuple):
             errors.append("abilities は tuple である必要があります")
@@ -115,7 +115,7 @@ class CardDefinition:
                     errors.append("abilities には AbilityDefinition のみ指定できます")
                     continue
                 errors.extend(ability.validate())
-                if ability.source_face_id not in set(face_ids):
+                if isinstance(ability.source_face_id, str) and ability.source_face_id not in set(face_ids):
                     errors.append(f"能力 {ability.ability_id}: source_face_id が存在しません")
         return tuple(errors)
 
