@@ -59,6 +59,11 @@ class OfficialRuleCatalogTests(unittest.TestCase):
                 self.assertIsNotNone(reference)
                 self.assertEqual(reference.coverage, Coverage.NOT_IMPLEMENTED)
 
+    def test_malformed_section_lookup_fails_closed(self):
+        for section in (None, "", "   ", 101, [], {}):
+            with self.subTest(section=section):
+                self.assertIsNone(get_rule_reference(section))
+
     def test_all_catalog_entries_have_section_and_topic(self):
         self.assertGreater(len(CORE_RULE_REFERENCES), 0)
         for item in CORE_RULE_REFERENCES:
