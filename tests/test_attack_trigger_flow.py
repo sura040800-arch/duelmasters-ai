@@ -33,6 +33,11 @@ class AttackTriggerFlowTests(unittest.TestCase):
         flow, _ = flow.advance(current_group_complete=True)
         flow, result = flow.declare_optional("nonturn", ("n1",), declarations_verified=True)
         self.assertEqual(result.status, DecisionStatus.LEGAL)
+        self.assertEqual(flow.phase, AttackTriggerPhase.NON_TURN_PLAYER_EFFECTS)
+        flow, _ = flow.start_effect("n1")
+        flow, _ = flow.finish_effect("n1", resolution_confirmed=True)
+        flow, result = flow.advance(current_group_complete=True)
+        self.assertEqual(result.status, DecisionStatus.LEGAL)
         self.assertEqual(flow.phase, AttackTriggerPhase.COMPLETE)
 
     def test_turn_effect_interrupts_non_turn_effect_after_current_resolution(self):
