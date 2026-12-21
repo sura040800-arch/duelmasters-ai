@@ -6,8 +6,6 @@ A record may be marked `verified` only after its official detail page or full of
 
 ## 2026-12-18 batch
 
-Records 49912-49923 and 49931 currently have verified source records.
-
-Records 49924-49930 remain `listed_unverified`, their answer fields are blank, and they must never be used to decide game legality. Records 49927-49929 were originally created from an inferred numeric sequence and remain especially provisional; their IDs must be confirmed from actual official links before any use.
+Records 49912-49931 now have individually verified source records. In particular, records 49924-49930 were previously left `listed_unverified`; on 2026-12-22 their official detail pages were opened directly and each answer was checked against the official page. Their verification status now reflects source review only, not implementation in the game engine.
 
 Do not infer answers from question wording, neighboring Q&A, card text, or numeric IDs. If an official answer cannot be read and checked, preserve UNKNOWN. Engine support remains separate from source verification.
