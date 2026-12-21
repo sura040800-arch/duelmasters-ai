@@ -59,3 +59,24 @@ duelmasters_ai/game/dimension_card_characteristics.py は、上記のうちカ�
 ## 823.1b セル単独実行のガード
 
 rules/dimension_cards.py の evaluate_dimension_cell_standalone_execution は、入力がディメンジョン・セル面であることを確認できた場合に ILLEGAL を返す。面の種類や構造が確認できない場合は UNKNOWN とする。これは単独実行禁止の判定だけであり、合体召喚の合法性やコスト支払いを許可するものではない。
+
+## 《境界主クゥオーン・ゲルド》の公式4枚合体レシピ（2026-12-21確認）
+
+公式Q&A 49932および公式カード情報から、次の4種が自分の墓地に揃った場合の合体条件を登録した。
+
+1. dm26rp4-SEC001：《久遠の本質の光芒》
+2. dm26rp4-SEC002：《久遠の本質の湧水》
+3. dm26rp4-SEC003：《久遠の本質の燎火》
+4. dm26rp4-SPR005：《久遠の本質の霊脈》
+
+合体後は《境界主クゥオーン・ゲルド》。公式記載の支払いは闇文明を含む1コスト。実装した quaon_gerdo_assembly_recipe と validate_quaon_gerdo_assembly は、4つの公式カードレコードID、同一の自分の墓地、カード所有者を照合し、事前検証プランだけを返す。
+
+注意：これは合体召喚そのものではない。1マナ支払い、構成カードの物理的な合体表現、バトルゾーンへの移動、召喚時誘発、置換効果、合体後のカード能力処理はまだ接続していない。別イラスト・再録版などのカードID正規化も未対応のため、公式IDと一致しないカードは自動的に同一視しない。
+
+公式根拠：
+- Q&A 49932: https://dm.takaratomy.co.jp/rule/qa/49932/
+- 光芒: https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SEC001
+- 湧水: https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SEC002
+- 燎火: https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SEC003
+- 霊脈: https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SPR005
+- 公式ルール変更点: https://dm.takaratomy.co.jp/rule/rulechange/316690/
