@@ -209,7 +209,7 @@ class CardResolutionTests(unittest.TestCase):
             (
                 ZoneState("battle", (CardInstance("element", "creature", "p2"),), None),
                 ZoneState("hand", (CardInstance("hand", "spell", "p2"),), "p2"),
-                ZoneState("mana", (CardInstance("mana", "card", "p2"),), "p2"),
+                ZoneState("mana", (CardInstance("mana", "card", "p2", tapped=True, physical_orientation="inverted"),), "p2"),
                 ZoneState("deck", (CardInstance("top", "card", "p2"),), "p2"),
             ),
             "p1",
@@ -228,6 +228,10 @@ class CardResolutionTests(unittest.TestCase):
         self.assertEqual(tuple(c.instance_id for c in result.game_state.zones[3].cards),
                          ("top", "mana", "element", "hand"))
         self.assertEqual(result.game_state.revision, 1)
+        self.assertFalse(result.game_state.zones[2].cards)
+        moved_mana = next(c for c in result.game_state.zones[3].cards if c.instance_id == "mana")
+        self.assertFalse(moved_mana.tapped)
+        self.assertEqual(moved_mana.physical_orientation, "vertical")
         self.assertEqual(state.zones[0].cards[0].instance_id, "element")
 
     def test_three_card_move_fails_closed_when_replacement_status_unknown(self):
@@ -269,6 +273,32 @@ class CardResolutionTests(unittest.TestCase):
                 ZoneState("deck", (), "p2"),
             ), "p1",
             crossgear_attachments=(CrossgearAttachment("gear", "element"),),
+        )
+        result = move_three_cards_to_deck_bottom_simultaneously(
+            state, player_id="p2",
+            card_source_pairs=(("element", "battle"), ("hand", "hand"), ("mana", "mana")),
+            deck_zone_id="deck",
+            bottom_order_card_instance_ids=("element", "hand", "mana"),
+            resolution_complete=True, destination_rule_checked=True,
+            movement_authorization_checked=True, movement_authorized=True,
+            replacement_effects_checked=True, no_replacement_applies=True,
+            zone_identities_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
+
+    def test_three_card_move_fails_closed_for_unverified_face_state(self):
+        from duelmasters_ai.rules.card_resolution import move_three_cards_to_deck_bottom_simultaneously
+
+        state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState("battle", (CardInstance("element", "creature", "p2"),), None),
+                ZoneState("hand", (CardInstance("hand", "spell", "p2"),), "p2"),
+                ZoneState("mana", (CardInstance("mana", "card", "p2", current_face_id="alt"),), "p2"),
+                ZoneState("deck", (), "p2"),
+            ), "p1",
         )
         result = move_three_cards_to_deck_bottom_simultaneously(
             state, player_id="p2",
