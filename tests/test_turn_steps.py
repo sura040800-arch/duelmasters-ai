@@ -27,6 +27,11 @@ class DrawStepTests(unittest.TestCase):
         result = evaluate_draw_step(DrawStepFacts(False, False, True, False))
         self.assertEqual(result.status, DecisionStatus.UNKNOWN)
 
+    def test_malformed_draw_facts_fail_closed(self):
+        for facts in (None, DrawStepFacts(1, False, True, True)):
+            with self.subTest(facts=facts):
+                self.assertEqual(evaluate_draw_step(facts).status, DecisionStatus.UNKNOWN)
+
 
 class ManaChargeTests(unittest.TestCase):
     def test_mana_charge_is_optional(self):
@@ -58,6 +63,25 @@ class ManaChargeTests(unittest.TestCase):
             ManaChargeFacts(True, 1, 0, False), choose_to_charge=True
         )
         self.assertEqual(result.status, DecisionStatus.ILLEGAL)
+
+    def test_malformed_mana_charge_facts_fail_closed(self):
+        malformed = (
+            ManaChargeFacts(True, True, 0, True),
+            ManaChargeFacts(True, 1, False, True),
+            ManaChargeFacts(True, 1, 0, 1),
+        )
+        for facts in malformed:
+            with self.subTest(facts=facts):
+                self.assertEqual(
+                    evaluate_mana_charge(facts, choose_to_charge=True).status,
+                    DecisionStatus.UNKNOWN,
+                )
+        self.assertEqual(
+            evaluate_mana_charge(
+                ManaChargeFacts(True, 1, 0, True), choose_to_charge=1
+            ).status,
+            DecisionStatus.UNKNOWN,
+        )
 
 
 if __name__ == "__main__":
