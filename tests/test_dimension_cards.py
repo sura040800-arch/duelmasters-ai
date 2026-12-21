@@ -5,6 +5,7 @@ from duelmasters_ai.game.card_definition import CardFaceDefinition
 from duelmasters_ai.rules.dimension_cards import (
     DimensionAssemblyRecipe, DimensionComponent, validate_dimension_assembly,
     quaon_gerdo_assembly_recipe, validate_quaon_gerdo_assembly,
+    register_quaon_gerdo_composition, plan_quaon_gerdo_leave_replacement,
 )
 from duelmasters_ai.rules.status import DecisionStatus
 from duelmasters_ai.rules.dimension_cards import evaluate_dimension_cell_standalone_execution
@@ -282,6 +283,129 @@ class DimensionAssemblyValidationTests(unittest.TestCase):
             self.validate(selected_instance_ids=("a", "missing")).decision.status,
             DecisionStatus.ILLEGAL,
         )
+
+
+
+class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
+    def setUp(self):
+        self.component_ids = ("q1", "q2", "q3", "q4")
+        self.definitions = (
+            "dm26rp4-SEC001", "dm26rp4-SEC002",
+            "dm26rp4-SEC003", "dm26rp4-SEC004",
+        )
+        self.state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState(
+                    "battle",
+                    tuple(
+                        CardInstance(iid, definition, "p1")
+                        for iid, definition in zip(self.component_ids, self.definitions)
+                    ),
+                    None,
+                ),
+                ZoneState(
+                    "p1-graveyard",
+                    tuple(CardInstance("g" + str(i), "grave-" + str(i), "p1")
+                          for i in range(4)),
+                    "p1",
+                ),
+                ZoneState("p1-deck", (), "p1"),
+                ZoneState("p2-graveyard", (), "p2"),
+            ),
+            "p1",
+        )
+
+    def register(self, **overrides):
+        args = dict(
+            player_id="p1",
+            composition_id="quon-1",
+            battle_zone_id="battle",
+            component_instance_ids=self.component_ids,
+            summon_completed=True,
+            combined_face_checked=True,
+        )
+        args.update(overrides)
+        return register_quaon_gerdo_composition(self.state, **args)
+
+    def test_registers_four_physical_cards_as_one_composition_after_summon(self):
+        result = self.register()
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(len(result.game_state.compositions), 1)
+        composition = result.game_state.compositions[0]
+        self.assertEqual(composition.structure_kind, "dimension-super-creature")
+        self.assertEqual(composition.component_instance_ids, self.component_ids)
+        self.assertEqual(composition.effective_face_id, "combined")
+        self.assertEqual(result.game_state.revision, 1)
+        self.assertEqual(self.state.compositions, ())
+
+    def test_composition_registration_requires_completed_summon(self):
+        result = self.register(summon_completed=False)
+        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.game_state, self.state)
+
+    def test_composition_registration_requires_verified_combined_face(self):
+        result = self.register(combined_face_checked=False)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
+    def test_wrong_component_or_zone_cannot_be_registered(self):
+        result = self.register(component_instance_ids=("q1", "q2", "q3", "missing"))
+        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.game_state, self.state)
+
+    def test_leave_replacement_is_only_preflighted_not_applied(self):
+        registered = self.register()
+        result = plan_quaon_gerdo_leave_replacement(
+            registered.game_state,
+            player_id="p1",
+            composition_id="quon-1",
+            battle_zone_id="battle",
+            event_kind="leave_battle_zone",
+            graveyard_zone_id="p1-graveyard",
+            deck_zone_id="p1-deck",
+            selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
+            leave_or_loss_event_confirmed=True,
+            printed_replacement_ability_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.graveyard_card_instance_ids, ("g0", "g1", "g2", "g3"))
+        self.assertEqual(result.deck_zone_id, "p1-deck")
+        self.assertEqual(registered.game_state.revision, 1)
+        self.assertEqual(len(registered.game_state.zones[1].cards), 4)
+        self.assertEqual(registered.game_state.zones[2].cards, ())
+
+    def test_leave_replacement_requires_four_distinct_cards_in_own_graveyard(self):
+        registered = self.register()
+        result = plan_quaon_gerdo_leave_replacement(
+            registered.game_state,
+            player_id="p1",
+            composition_id="quon-1",
+            battle_zone_id="battle",
+            event_kind="player_loses_game",
+            graveyard_zone_id="p1-graveyard",
+            deck_zone_id="p1-deck",
+            selected_graveyard_instance_ids=("g0", "g1", "g2"),
+            leave_or_loss_event_confirmed=True,
+            printed_replacement_ability_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+
+    def test_unverified_leave_event_fails_closed(self):
+        registered = self.register()
+        result = plan_quaon_gerdo_leave_replacement(
+            registered.game_state,
+            player_id="p1",
+            composition_id="quon-1",
+            battle_zone_id="battle",
+            event_kind="leave_battle_zone",
+            graveyard_zone_id="p1-graveyard",
+            deck_zone_id="p1-deck",
+            selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
+            leave_or_loss_event_confirmed=False,
+            printed_replacement_ability_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
 
 
 if __name__ == "__main__":
