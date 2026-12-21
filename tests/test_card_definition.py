@@ -54,6 +54,43 @@ class CardDefinitionTests(unittest.TestCase):
         face = CardFaceDefinition("front", "カード", ("呪文",), cost=-1)
         self.assertTrue(face.validate())
 
+    def test_malformed_face_fields_return_validation_errors_without_raising(self):
+        cases = (
+            CardFaceDefinition(None, "カード", ("クリーチャー",)),
+            CardFaceDefinition("front", None, ("クリーチャー",)),
+            CardFaceDefinition("front", "カード", ["クリーチャー"]),
+            CardFaceDefinition("front", "カード", ("クリーチャー",), cost="5"),
+            CardFaceDefinition("front", "カード", ("クリーチャー",), power=True),
+            CardFaceDefinition("front", "カード", ("クリーチャー",), printed_text=None),
+        )
+        for face in cases:
+            with self.subTest(face=face):
+                self.assertTrue(face.validate())
+
+    def test_malformed_ability_fields_return_validation_errors_without_raising(self):
+        cases = (
+            AbilityDefinition(None, "front", AbilityKind.STATIC, "能力"),
+            AbilityDefinition("a1", [], AbilityKind.STATIC, "能力"),
+            AbilityDefinition("a1", "front", "static", "能力"),
+            AbilityDefinition("a1", "front", AbilityKind.STATIC, None),
+            AbilityDefinition("a1", "front", AbilityKind.STATIC, "能力", True),
+        )
+        for ability in cases:
+            with self.subTest(ability=ability):
+                self.assertTrue(ability.validate())
+
+    def test_malformed_card_definition_containers_return_errors_without_raising(self):
+        cases = (
+            CardDefinition("c1", None),
+            CardDefinition("c1", [CardFaceDefinition("f", "カード", ("クリーチャー",))]),
+            CardDefinition("c1", (object(),)),
+            CardDefinition("c1", (), is_twin_pact=True),
+            CardDefinition("c1", (CardFaceDefinition("f", "カード", ("クリーチャー",)),), abilities=[object()]),
+        )
+        for definition in cases:
+            with self.subTest(definition=definition):
+                self.assertTrue(definition.validate())
+
 
 if __name__ == "__main__":
     unittest.main()
