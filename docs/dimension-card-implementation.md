@@ -69,7 +69,7 @@ rules/dimension_cards.py の evaluate_dimension_cell_standalone_execution は、
 3. dm26rp4-SEC003：《久遠の本質の燎火》
 4. dm26rp4-SEC004《久遠の本質の霊脈》、または dm26rp4-SPR005（公式別イラスト版）
 
-合体後は《境界主クゥオーン・ゲルド》。公式記載の支払いは闇文明を含む1コスト。実装した quaon_gerdo_assembly_recipe と validate_quaon_gerdo_assembly は、各構成カードについて通常版と公式別イラスト版のIDを照合し、同一の自分の墓地・カード所有者を確認したうえで事前検証プランだけを返す。
+合体後は《境界主クゥオーン・ゲルド》。公式記載の支払いは闇文明を含む1コスト。実装した quaon_gerdo_assembly_recipe と validate_quaon_gerdo_assembly は、各構成カードについて通常版と公式別イラスト版のIDを照合し、自分の墓地ゾーンに4種があることを確認したうえで事前検証プランだけを返す。カードの元の所有者を追加条件にはしていない。
 
 公式IDの対応：
 - 光芒：dm26rp4-SEC001 / dm26rp4-SPR002
