@@ -1,6 +1,6 @@
 # Attack-trigger ordering
 
-Based on Comprehensive Game Rules Ver.1.54, 506.3a-e.
+Based on Comprehensive Game Rules Ver.1.55, 506.3a-e.
 
 1. Verify the attacker's characteristics at the exact moment it is designated as an attacker (506.3a). Later characteristic changes do not retroactively create these triggers.
 2. Turn player declares all optional triggered abilities requiring a use declaration (506.3b).
