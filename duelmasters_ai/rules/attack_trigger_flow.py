@@ -78,6 +78,8 @@ class AttackTriggerFlow:
         return flow, _legal("任意使用の宣言段階を完了しました")
 
     def start_effect(self, effect_id: str):
+        if not isinstance(effect_id, str) or not effect_id.strip():
+            return self, _unknown("効果IDが空または不正です")
         if self.resolving_id is not None:
             return self, _unknown("現在の効果の解決中です")
         if self.phase is AttackTriggerPhase.TURN_PLAYER_EFFECTS:
@@ -104,8 +106,10 @@ class AttackTriggerFlow:
             return self, _unknown("解決中の効果IDと一致しません")
         if not resolution_confirmed:
             return self, _unknown("効果の解決完了を確認できていません")
-        if len(set(new_turn_effect_ids)) != len(new_turn_effect_ids) or any(
-                not x.strip() for x in new_turn_effect_ids):
+        if (not isinstance(new_turn_effect_ids, tuple)
+                or any(not isinstance(x, str) or not x.strip()
+                       for x in new_turn_effect_ids)
+                or len(set(new_turn_effect_ids)) != len(new_turn_effect_ids)):
             return self, _unknown("新たなターンプレイヤー効果IDが不正です")
         resolved_turn, resolved_non_turn = self.resolved_turn, self.resolved_non_turn
         interrupts = self.turn_interrupts
