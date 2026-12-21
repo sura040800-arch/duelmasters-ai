@@ -251,7 +251,7 @@ def register_quaon_gerdo_composition(
 
     composition = CardComposition(
         composition_id=composition_id,
-        structure_kind="dimension-super-creature",
+        structure_kind="dimension_super_creature",
         component_instance_ids=tuple(component_instance_ids),
         effective_face_id=QUAON_GERDO_COMBINED_FACE,
         controller_id=player_id,
@@ -324,7 +324,7 @@ def plan_quaon_gerdo_leave_replacement(
         (item for item in game_state.compositions if item.composition_id == composition_id),
         None,
     )
-    if composition is None or composition.structure_kind != "dimension-super-creature":
+    if composition is None or composition.structure_kind != "dimension_super_creature":
         return stop(DecisionStatus.UNKNOWN, "対象のディメンジョン合体構成を確認できません")
     if composition.controller_id != player_id:
         return stop(DecisionStatus.UNKNOWN, "置換能力を使うプレイヤーとクリーチャーのコントローラーが一致しません")
