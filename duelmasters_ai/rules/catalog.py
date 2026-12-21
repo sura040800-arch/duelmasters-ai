@@ -61,7 +61,7 @@ CORE_RULE_REFERENCES: tuple[RuleReference, ...] = (
     RuleReference("205-208", "テキストボックス・パワー・マナシンボル・その他情報群", Coverage.NOT_IMPLEMENTED,
                   "カード特性の参照・計算・特性変更と例外裁定の全体実装は未完了。"),
     RuleReference("700-703", "その他のルール・キーワード処理・ターン起因処理・状況起因処理", Coverage.NOT_IMPLEMENTED,
-                  "キーワード処理、ターン起因処理、状況起因処理の全体実装は未完了。"),
+                  "キーワード処理、ターン起因処理、状況起因処理の全体実装は未完了。703.3の再チェックオーケストレーターと、置換効果がないこと等を事前確認した単一カードのパワー0以下クリーチャーの同時破壊（703.4c）は部分実装。全条件の自動検出、破壊置換、複数カード構成、他の703.4項目は未実装。"),
     RuleReference("800", "特別なカードの総則", Coverage.NOT_IMPLEMENTED,
                   "特別なカードに共通する特性・構成・状態変化の総則は未実装。"),
     RuleReference("204", "カードタイプ", Coverage.NOT_IMPLEMENTED,
