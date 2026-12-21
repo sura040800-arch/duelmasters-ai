@@ -153,7 +153,7 @@ CORE_RULE_REFERENCES: tuple[RuleReference, ...] = (
     RuleReference("822", "G城", Coverage.NOT_IMPLEMENTED,
                   "G城の配置・構成・関連する状態処理は未実装。"),
     RuleReference("823.1-823.2a", "ディメンジョン・カード", Coverage.NOT_IMPLEMENTED,
-                  "Ver.1.55の新設規定。呪文面とセル面の特性分離、指定ゾーンのセル合体、合体後特性の適用は仕様確認済みだが、複数物理カードの実行処理は未実装。関連行動はUNKNOWNとして扱う。"),
+                  "Ver.1.55 823.1-823.2aと公式Q&A 49932を確認。ゾーン上のカードタイプ・文明の両面投影、呪文面のみ、合体面のみの特性投影を部分実装。セル単独実行禁止の行動判定、コスト・名前・種族、指定ゾーンの自動検出、支払い、複数物理カードの合体・移動・置換・誘発処理は未実装。CoverageはNOT_IMPLEMENTEDを維持し、未対応の関連行動はUNKNOWNで停止する。"),
 )
 
 
