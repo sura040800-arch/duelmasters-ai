@@ -204,6 +204,7 @@ def register_quaon_gerdo_composition(
     summon_completed: bool,
     combined_face_checked: bool,
     controller_verified: bool,
+    battle_zone_identity_checked: bool,
 ) -> DimensionCompositionResult:
     """Register the four physical cards as one observed Dimension Super Creature.
 
@@ -219,6 +220,8 @@ def register_quaon_gerdo_composition(
         return stop(DecisionStatus.UNKNOWN, "合体後の公式カード面を確認できていません")
     if not controller_verified:
         return stop(DecisionStatus.UNKNOWN, "合体クリーチャーのコントローラーを確認できていません")
+    if not battle_zone_identity_checked:
+        return stop(DecisionStatus.UNKNOWN, "指定ゾーンがバトルゾーンであることを確認できていません")
     if (not isinstance(player_id, str) or not player_id.strip()
             or not isinstance(composition_id, str) or not composition_id.strip()
             or not isinstance(battle_zone_id, str) or not battle_zone_id.strip()):
@@ -294,6 +297,9 @@ def plan_quaon_gerdo_leave_replacement(
     selected_graveyard_instance_ids: tuple[str, ...],
     leave_or_loss_event_confirmed: bool,
     printed_replacement_ability_checked: bool,
+    battle_zone_identity_checked: bool,
+    graveyard_zone_identity_checked: bool,
+    deck_zone_identity_checked: bool,
 ) -> QuaonGerdoLeaveReplacementPlan:
     """Preflight the printed optional four-card shuffle-bottom replacement.
 
@@ -311,6 +317,12 @@ def plan_quaon_gerdo_leave_replacement(
         return stop(DecisionStatus.UNKNOWN, "離脱または敗北イベントが確認されていません")
     if not printed_replacement_ability_checked:
         return stop(DecisionStatus.UNKNOWN, "カード個別の置換能力が確認されていません")
+    if not (
+        battle_zone_identity_checked
+        and graveyard_zone_identity_checked
+        and deck_zone_identity_checked
+    ):
+        return stop(DecisionStatus.UNKNOWN, "バトルゾーン・墓地・山札の各ゾーン種別が確認されていません")
     if event_kind not in ("leave_battle_zone", "player_loses_game"):
         return stop(DecisionStatus.UNKNOWN, "置換能力が適用されるイベント種別を確認できません")
     if not all(isinstance(value, str) and value.strip() for value in (
