@@ -29,16 +29,27 @@ class CardFaceDefinition:
 
     def validate(self) -> tuple[str, ...]:
         errors: list[str] = []
-        if not self.face_id.strip():
-            errors.append("face_id は空にできません")
-        if not self.name.strip():
-            errors.append("カード面の name は空にできません")
-        if not self.card_types or any(not value.strip() for value in self.card_types):
-            errors.append("card_types は空にできず、空文字を含められません")
-        if len(self.card_types) != len(set(self.card_types)):
+        if not isinstance(self.face_id, str) or not self.face_id.strip():
+            errors.append("face_id は空でない文字列である必要があります")
+        if not isinstance(self.name, str) or not self.name.strip():
+            errors.append("カード面の name は空でない文字列である必要があります")
+        if not isinstance(self.card_types, tuple) or not self.card_types or any(
+            not isinstance(value, str) or not value.strip() for value in self.card_types
+        ):
+            errors.append("card_types は空でない文字列の tuple である必要があります")
+        elif len(self.card_types) != len(set(self.card_types)):
             errors.append("card_types が重複しています")
-        if self.cost is not None and self.cost < 0:
-            errors.append("cost は 0 以上である必要があります")
+        for field_name, values in (("civilizations", self.civilizations), ("tribes", self.tribes)):
+            if not isinstance(values, tuple) or any(
+                not isinstance(value, str) or not value.strip() for value in values
+            ):
+                errors.append(f"{field_name} は空でない文字列の tuple である必要があります")
+        if self.cost is not None and (not isinstance(self.cost, int) or isinstance(self.cost, bool) or self.cost < 0):
+            errors.append("cost は 0 以上の整数である必要があります")
+        if self.power is not None and (not isinstance(self.power, int) or isinstance(self.power, bool)):
+            errors.append("power は整数である必要があります")
+        if not isinstance(self.printed_text, str):
+            errors.append("printed_text は文字列である必要があります")
         return tuple(errors)
 
 
@@ -52,14 +63,19 @@ class AbilityDefinition:
 
     def validate(self) -> tuple[str, ...]:
         errors: list[str] = []
-        if not self.ability_id.strip():
-            errors.append("ability_id は空にできません")
-        if not self.source_face_id.strip():
-            errors.append("source_face_id は空にできません")
-        if not self.printed_text.strip():
-            errors.append("printed_text は空にできません")
-        if self.paragraph_index is not None and self.paragraph_index < 0:
-            errors.append("paragraph_index は 0 以上である必要があります")
+        if not isinstance(self.ability_id, str) or not self.ability_id.strip():
+            errors.append("ability_id は空でない文字列である必要があります")
+        if not isinstance(self.source_face_id, str) or not self.source_face_id.strip():
+            errors.append("source_face_id は空でない文字列である必要があります")
+        if not isinstance(self.kind, AbilityKind):
+            errors.append("kind は AbilityKind である必要があります")
+        if not isinstance(self.printed_text, str) or not self.printed_text.strip():
+            errors.append("printed_text は空でない文字列である必要があります")
+        if self.paragraph_index is not None and (
+            not isinstance(self.paragraph_index, int) or isinstance(self.paragraph_index, bool)
+            or self.paragraph_index < 0
+        ):
+            errors.append("paragraph_index は 0 以上の整数である必要があります")
         return tuple(errors)
 
 
@@ -73,21 +89,34 @@ class CardDefinition:
 
     def validate(self) -> tuple[str, ...]:
         errors: list[str] = []
-        if not self.card_definition_id.strip():
-            errors.append("card_definition_id は空にできません")
-        if not self.faces:
-            errors.append("faces は最低 1 面必要です")
-        face_ids = [face.face_id for face in self.faces]
-        if len(face_ids) != len(set(face_ids)):
-            errors.append("face_id が重複しています")
-        for face in self.faces:
-            errors.extend(face.validate())
-        if self.is_twin_pact and len(self.faces) != 2:
+        if not isinstance(self.card_definition_id, str) or not self.card_definition_id.strip():
+            errors.append("card_definition_id は空でない文字列である必要があります")
+        if not isinstance(self.faces, tuple) or not self.faces:
+            errors.append("faces は最低 1 面の tuple である必要があります")
+            face_ids = []
+        elif any(not isinstance(face, CardFaceDefinition) for face in self.faces):
+            errors.append("faces には CardFaceDefinition のみ指定できます")
+            face_ids = [face.face_id for face in self.faces if isinstance(face, CardFaceDefinition)]
+        else:
+            face_ids = [face.face_id for face in self.faces]
+            if len(face_ids) != len(set(face_ids)):
+                errors.append("face_id が重複しています")
+            for face in self.faces:
+                errors.extend(face.validate())
+        if not isinstance(self.is_twin_pact, bool):
+            errors.append("is_twin_pact は bool である必要があります")
+        elif self.is_twin_pact and len(self.faces) != 2:
             errors.append("ツインパクトは1枚のカード定義に2面を保持します")
-        for ability in self.abilities:
-            errors.extend(ability.validate())
-            if ability.source_face_id not in set(face_ids):
-                errors.append(f"能力 {ability.ability_id}: source_face_id が存在しません")
+        if not isinstance(self.abilities, tuple):
+            errors.append("abilities は tuple である必要があります")
+        else:
+            for ability in self.abilities:
+                if not isinstance(ability, AbilityDefinition):
+                    errors.append("abilities には AbilityDefinition のみ指定できます")
+                    continue
+                errors.extend(ability.validate())
+                if ability.source_face_id not in set(face_ids):
+                    errors.append(f"能力 {ability.ability_id}: source_face_id が存在しません")
         return tuple(errors)
 
 
