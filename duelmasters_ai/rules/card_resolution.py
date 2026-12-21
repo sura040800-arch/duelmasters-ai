@@ -158,6 +158,7 @@ def move_three_cards_to_deck_bottom_simultaneously(
     attachments; it does not evaluate replacement effects itself.
     """
     from dataclasses import replace
+    from duelmasters_ai.game.state import GameState
 
     source = "総合ゲームルール Ver.1.55: 400.7 / 401.4"
 
