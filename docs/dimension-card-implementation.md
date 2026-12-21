@@ -55,3 +55,7 @@ duelmasters_ai/game/dimension_card_characteristics.py は、上記のうちカ�
 - 公式カード情報（《境界主クゥオーン・ゲルド / 久遠の本質の燎火》）: https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SEC003
 
 なお、個別の合体レシピ・指定ゾーン・コスト・文明の検証と、合体後の物理カード構成・実際の召喚処理は別工程であり、未接続のままである。ルール823全体のCoverageはNOT_IMPLEMENTEDを維持する。
+
+## 823.1b セル単独実行のガード
+
+rules/dimension_cards.py の evaluate_dimension_cell_standalone_execution は、入力がディメンジョン・セル面であることを確認できた場合に ILLEGAL を返す。面の種類や構造が確認できない場合は UNKNOWN とする。これは単独実行禁止の判定だけであり、合体召喚の合法性やコスト支払いを許可するものではない。
