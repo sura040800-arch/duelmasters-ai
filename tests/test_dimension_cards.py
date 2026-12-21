@@ -182,6 +182,42 @@ class QuaonGerdoOfficialRecipeTests(unittest.TestCase):
 
 
 class DimensionAssemblyValidationTests(unittest.TestCase):
+    def test_malformed_selected_ids_fail_closed_without_exception(self):
+        for selected in (([],), (None,), ("",), ("a", "a")):
+            with self.subTest(selected=selected):
+                result = validate_dimension_assembly(
+                    self.state,
+                    recipe=self.recipe,
+                    selected_instance_ids=selected,
+                    zone_requirements_checked=True,
+                    combined_definition_checked=True,
+                )
+                self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertIsNone(result.combined_card_definition_id)
+                self.assertEqual(self.state.revision, 0)
+
+    def test_malformed_recipe_components_fail_closed(self):
+        malformed = DimensionAssemblyRecipe(
+            recipe_id="bad",
+            components=(object(),),
+            combined_card_definition_id="combined",
+            combined_face_id="face",
+            effective_cost=1,
+            required_civilizations=("闇",),
+            official_recipe_verified=True,
+            source_reference="test fixture only",
+        )
+        result = validate_dimension_assembly(
+            self.state,
+            recipe=malformed,
+            selected_instance_ids=("a",),
+            zone_requirements_checked=True,
+            combined_definition_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.combined_card_definition_id)
+        self.assertEqual(self.state.revision, 0)
+
     def setUp(self):
         self.state = GameState(
             (PlayerState("p1"),),
