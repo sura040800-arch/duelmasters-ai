@@ -45,6 +45,25 @@ class GameStateStructureTests(unittest.TestCase):
         state = GameState((object(),), (), "p1")
         self.assertTrue(any("不正な要素" in e for e in state.validate_structure()))
 
+    def test_hostile_card_and_composition_identifiers_cannot_crash_validation(self):
+        class UnsafeString:
+            def __str__(self):
+                raise RuntimeError("unsafe string conversion")
+
+        card = CardInstance(UnsafeString(), "card-def", "p1")
+        composition = CardComposition(
+            UnsafeString(), "kind", ("missing-card",),
+            (CardLink("missing-card", "also-missing", "relation"),),
+        )
+        state = GameState(
+            self.players, (ZoneState("battle", (card,), "p1"),), "p1",
+            compositions=(composition,),
+        )
+        errors = state.validate_structure()
+        self.assertTrue(any("card instance_id" in e for e in errors))
+        self.assertTrue(any("composition_id" in e for e in errors))
+        self.assertTrue(any("component instance ID" in e for e in errors))
+
     def test_malformed_zone_identifier_cannot_crash_error_formatting(self):
         class UnsafeString:
             def __str__(self):
