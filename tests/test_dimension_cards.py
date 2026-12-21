@@ -324,6 +324,7 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
             component_instance_ids=self.component_ids,
             summon_completed=True,
             combined_face_checked=True,
+            controller_verified=True,
         )
         args.update(overrides)
         return register_quaon_gerdo_composition(self.state, **args)
@@ -346,6 +347,11 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
 
     def test_composition_registration_requires_verified_combined_face(self):
         result = self.register(combined_face_checked=False)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
+    def test_composition_registration_requires_verified_controller(self):
+        result = self.register(controller_verified=False)
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, self.state)
 
