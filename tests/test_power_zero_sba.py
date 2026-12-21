@@ -87,7 +87,6 @@ class PowerZeroSBATests(unittest.TestCase):
             all_creature_types_verified=True,
             all_destruction_replacements_checked=True,
             destruction_or_leave_prevention_by_card={"c1": False, "c2": False},
-            destruction_or_leave_prevention_by_card={"c1": False, "c2": False},
         )
         self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
         zones = {z.zone_id: z for z in result.game_state.zones}
