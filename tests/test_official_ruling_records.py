@@ -34,13 +34,18 @@ class OfficialRulingRecordTests(unittest.TestCase):
                 self.assertTrue(record["limitations"])
 
 
-    def test_unverified_memoatta_related_pages_cannot_decide_rulings(self):
-        for number in list(range(49924, 49931)):
+    def test_memoatta_related_pages_49924_to_49930_are_individually_verified(self):
+        for number in range(49924, 49931):
             with self.subTest(qa=number):
                 record = json.loads((DATA / f"qa_{number}.json").read_text(encoding="utf-8"))
-                self.assertEqual(record["status"], "listed_unverified")
-                self.assertEqual(record["answer"], "")
-                self.assertIn("個別詳細ページ", record["verification_note"])
+                self.assertEqual(record["status"], "verified")
+                self.assertTrue(record["answer"])
+                self.assertEqual(
+                    record["source_url"],
+                    f"https://dm.takaratomy.co.jp/rule/qa/{number}/",
+                )
+                self.assertEqual(record["retrieved_date"], "2026-12-22")
+                self.assertIn("公式の個別Q&Aページを直接開き", record["verification_note"])
 
 
 
