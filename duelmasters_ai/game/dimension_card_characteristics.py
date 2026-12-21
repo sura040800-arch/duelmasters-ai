@@ -7,7 +7,7 @@ from .card_definition import CardFaceDefinition
 from .static_continuous_effects import ElementCharacteristics
 
 SOURCE_RULES = "総合ゲームルール Ver.1.55 823.1a-823.2a"
-SOURCE_QA = "公式Q&A 49932: https://dm.takaratomy.co.jp/rule/qa/49932/"
+SOURCE_QA = "公式Q&A 49932・49933: https://dm.takaratomy.co.jp/rule/qa/49932/ ; https://dm.takaratomy.co.jp/rule/qa/49933/"
 
 DIMENSION_SPELL = "ディメンジョン呪文"
 DIMENSION_CELL = "ディメンジョン・セル"
