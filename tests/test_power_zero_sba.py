@@ -32,6 +32,7 @@ class PowerZeroSBATests(unittest.TestCase):
             all_power_values_verified=True,
             all_creature_types_verified=True,
             all_destruction_replacements_checked=True,
+            destruction_or_leave_prevention_by_card={"c1": False},
         )
         args.update(overrides)
         return resolve_power_zero_creatures_batch(self.state, **args)
@@ -91,6 +92,44 @@ class PowerZeroSBATests(unittest.TestCase):
         self.assertEqual(zones["battle"].cards, ())
         self.assertEqual(zones["gy1"].cards, (self.creature,))
         self.assertEqual(zones["gy2"].cards, (second,))
+
+
+    def test_700_3_protected_creature_stays_in_battle_zone(self):
+        result = self.run_batch(destruction_or_leave_prevention_by_card={"c1": True})
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.game_state, self.state)
+        self.assertEqual(result.destroyed_instance_ids, ())
+
+    def test_700_3_mixed_batch_moves_only_unprotected_creatures(self):
+        second = CardInstance("c2", "creature-def-2", "p2")
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState("battle", (self.creature, second), None),
+                ZoneState("gy1", (), "p1"),
+                ZoneState("gy2", (), "p2"),
+            ),
+            "p1",
+        )
+        result = resolve_power_zero_creatures_batch(
+            state, creature_instance_ids=("c1", "c2"), battle_zone_id="battle",
+            graveyard_zone_ids_by_owner={"p1": "gy1", "p2": "gy2"},
+            current_power_by_card={"c1": 0, "c2": 0},
+            creature_type_verified_ids=("c1", "c2"),
+            all_power_values_verified=True, all_creature_types_verified=True,
+            all_destruction_replacements_checked=True,
+            destruction_or_leave_prevention_by_card={"c1": True, "c2": False},
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        zones = {z.zone_id: z for z in result.game_state.zones}
+        self.assertEqual(tuple(c.instance_id for c in zones["battle"].cards), ("c1",))
+        self.assertEqual(tuple(c.instance_id for c in zones["gy2"].cards), ("c2",))
+        self.assertEqual(result.destroyed_instance_ids, ("c2",))
+
+    def test_missing_700_3_verification_fails_closed(self):
+        result = self.run_batch(destruction_or_leave_prevention_by_card={})
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
 
     def test_missing_creature_type_id_fails_closed(self):
         result = self.run_batch(creature_type_verified_ids=())
