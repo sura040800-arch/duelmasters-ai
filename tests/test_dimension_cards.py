@@ -285,6 +285,33 @@ class DimensionAssemblyValidationTests(unittest.TestCase):
             DecisionStatus.ILLEGAL,
         )
 
+    def test_malformed_selected_ids_fail_closed_without_exception(self):
+        for selected in ("a,b", ("a", None), (" ", "b")):
+            with self.subTest(selected=selected):
+                result = self.validate(selected_instance_ids=selected)
+                self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertIsNone(result.combined_card_definition_id)
+
+    def test_malformed_recipe_fields_fail_closed_without_exception(self):
+        malformed = DimensionAssemblyRecipe(
+            recipe_id=None,
+            components=(DimensionComponent("cell-a", "cell-zone"),),
+            combined_card_definition_id="combined-1",
+            combined_face_id="combined-face",
+            effective_cost=5,
+            required_civilizations=("光",),
+            official_recipe_verified=True,
+            source_reference="official",
+        )
+        result = self.validate(recipe=malformed)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.combined_card_definition_id)
+
+    def test_non_recipe_input_fails_closed_without_exception(self):
+        result = self.validate(recipe=None)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.combined_card_definition_id)
+
 
 
 class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):

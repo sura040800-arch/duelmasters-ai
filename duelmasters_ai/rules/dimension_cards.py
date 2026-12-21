@@ -73,32 +73,41 @@ class DimensionAssemblyRecipe:
 
     def validate(self) -> tuple[str, ...]:
         errors: list[str] = []
-        if not self.recipe_id.strip():
-            errors.append("recipe_id が空です")
-        if not self.components:
-            errors.append("合体構成カードが指定されていません")
-        if any(
-            not c.card_definition_id.strip()
-            or not c.source_zone_id.strip()
-            or not isinstance(c.accepted_card_definition_ids, tuple)
+        if not isinstance(self.recipe_id, str) or not self.recipe_id.strip():
+            errors.append("recipe_id が空または不正です")
+        if not isinstance(self.components, tuple) or not self.components:
+            errors.append("合体構成カードが指定されていないか、不正な形式です")
+        elif any(
+            not isinstance(component, DimensionComponent)
+            or not isinstance(component.card_definition_id, str)
+            or not component.card_definition_id.strip()
+            or not isinstance(component.source_zone_id, str)
+            or not component.source_zone_id.strip()
+            or not isinstance(component.accepted_card_definition_ids, tuple)
             or any(not isinstance(value, str) or not value.strip()
-                   for value in c.accepted_card_definition_ids)
-            or len(c.accepted_ids) != 1 + len(c.accepted_card_definition_ids)
-            for c in self.components
+                   for value in component.accepted_card_definition_ids)
+            or len(component.accepted_ids) != 1 + len(component.accepted_card_definition_ids)
+            for component in self.components
         ):
             errors.append("構成カード定義・公式再録IDまたは指定ゾーンが不明です")
-        if not self.combined_card_definition_id.strip() or not self.combined_face_id.strip():
+        if (not isinstance(self.combined_card_definition_id, str)
+                or not self.combined_card_definition_id.strip()
+                or not isinstance(self.combined_face_id, str)
+                or not self.combined_face_id.strip()):
             errors.append("合体後カード定義または面が不明です")
         if (isinstance(self.effective_cost, bool) or not isinstance(self.effective_cost, int)
                 or self.effective_cost < 0):
             errors.append("合体後コストが不正です")
         valid_civilizations = {"光", "水", "闇", "火", "自然"}
         if (not isinstance(self.required_civilizations, tuple)
-                or any(c not in valid_civilizations for c in self.required_civilizations)):
+                or any(not isinstance(c, str) or c not in valid_civilizations
+                       for c in self.required_civilizations)):
             errors.append("必要文明が不明または不正です")
         elif len(self.required_civilizations) != len(set(self.required_civilizations)):
             errors.append("必要文明が重複しています")
-        if not self.official_recipe_verified or not self.source_reference:
+        if (self.official_recipe_verified is not True
+                or not isinstance(self.source_reference, str)
+                or not self.source_reference.strip()):
             errors.append("カード個別の公式合体情報が検証されていません")
         return tuple(errors)
 
@@ -394,12 +403,19 @@ def validate_dimension_assembly(
 
     if not zone_requirements_checked or not combined_definition_checked:
         return stop(DecisionStatus.UNKNOWN, "指定ゾーンまたは合体後カード定義の確認が未完了です")
-    if recipe.validate():
+    if not isinstance(recipe, DimensionAssemblyRecipe) or recipe.validate():
         return stop(DecisionStatus.UNKNOWN, "公式合体レシピが不完全または未検証です")
+    if not callable(getattr(game_state, "validate_structure", None)):
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態を検証できません")
     if game_state.validate_structure():
         return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しました")
-    if not selected_instance_ids or len(selected_instance_ids) != len(set(selected_instance_ids)):
-        return stop(DecisionStatus.UNKNOWN, "選択した物理カードIDが空または重複しています")
+    if (not isinstance(selected_instance_ids, tuple)
+            or not selected_instance_ids
+            or any(not isinstance(value, str) or not value.strip()
+                   for value in selected_instance_ids)):
+        return stop(DecisionStatus.UNKNOWN, "選択した物理カードIDが空または不正です")
+    if len(selected_instance_ids) != len(set(selected_instance_ids)):
+        return stop(DecisionStatus.UNKNOWN, "選択した物理カードIDが重複しています")
     if len(selected_instance_ids) != len(recipe.components):
         return stop(DecisionStatus.ILLEGAL, "選択した構成カード枚数が公式レシピと一致しません")
 
