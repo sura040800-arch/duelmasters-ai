@@ -164,6 +164,13 @@ def move_three_cards_to_deck_bottom_simultaneously(
     def stop(status, reason):
         return SimultaneousBottomDeckResult(RuleDecision(status, reason, source), game_state)
 
+    flags = (
+        resolution_complete, destination_rule_checked,
+        movement_authorization_checked, movement_authorized,
+        replacement_effects_checked, no_replacement_applies, zone_identities_checked,
+    )
+    if any(type(flag) is not bool for flag in flags):
+        return stop(DecisionStatus.UNKNOWN, "解決・移動先・移動権限・置換効果・ゾーン確認値が不正です")
     if not resolution_complete:
         return stop(DecisionStatus.ILLEGAL, "能力解決が完了していません")
     if not destination_rule_checked or not zone_identities_checked:
@@ -197,7 +204,7 @@ def move_three_cards_to_deck_bottom_simultaneously(
             or len(set(bottom_order_card_instance_ids)) != 3
             or set(bottom_order_card_instance_ids) != set(card_ids)):
         return stop(DecisionStatus.UNKNOWN, "山札下への順序が指定した3枚と一致しません")
-    if not callable(getattr(game_state, "validate_structure", None)):
+    if not isinstance(game_state, GameState):
         return stop(DecisionStatus.UNKNOWN, "ゲーム状態を検証できません")
     if game_state.validate_structure():
         return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しています")
