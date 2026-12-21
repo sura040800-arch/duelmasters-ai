@@ -180,19 +180,19 @@ class GameState:
                 else:
                     seen_card_ids.add(card.instance_id)
                 if not isinstance(card.card_definition_id, str) or not card.card_definition_id.strip():
-                    errors.append("カード")
+                    errors.append("card_definition_id が空または不正です")
                 if not isinstance(card.owner_id, str) or card.owner_id not in player_id_set:
-                    errors.append("カード")
+                    errors.append("カード owner_id が不明です")
                 if not isinstance(card.tapped, bool):
-                    errors.append("カード")
+                    errors.append("tapped は bool である必要があります")
                 if not isinstance(card.physical_orientation, str) or card.physical_orientation not in (
                     "vertical", "horizontal", "inverted"
                 ):
-                    errors.append("カード")
+                    errors.append("physical_orientation が不正です")
                 if card.current_face_id is not None and (
                     not isinstance(card.current_face_id, str) or not card.current_face_id.strip()
                 ):
-                    errors.append("カード")
+                    errors.append("current_face_id が空または不正です")
 
         if not isinstance(self.aura_attachments, tuple):
             errors.append("aura_attachments は tuple である必要があります")
@@ -320,48 +320,48 @@ class GameState:
                 else:
                     composition_ids.add(composition.composition_id)
                 if not isinstance(composition.structure_kind, str) or not composition.structure_kind.strip():
-                    errors.append("composition")
+                    errors.append("composition structure_kind が空または不正です")
                 if composition.controller_id is not None and (
                     not isinstance(composition.controller_id, str)
                     or composition.controller_id not in player_id_set
                 ):
-                    errors.append("composition")
+                    errors.append("composition controller_id が不明です")
                 if not isinstance(composition.component_instance_ids, tuple):
-                    errors.append("composition")
+                    errors.append("component_instance_ids は tuple である必要があります")
                     member_ids: set[str] = set()
                 else:
                     member_ids = set()
                     for instance_id in composition.component_instance_ids:
                         if not isinstance(instance_id, str) or not instance_id.strip():
-                            errors.append("composition")
+                            errors.append("component instance ID が空または不正です")
                         elif instance_id in member_ids:
-                            errors.append("composition")
+                            errors.append("component instance ID が重複しています")
                         else:
                             member_ids.add(instance_id)
                         if isinstance(instance_id, str) and instance_id not in known_instance_ids:
-                            errors.append("composition")
+                            errors.append("存在しない物理カードが composition に含まれています")
                 if not isinstance(composition.links, tuple):
-                    errors.append("composition")
+                    errors.append("composition links は tuple である必要があります")
                     continue
                 for link in composition.links:
                     if not isinstance(link, CardLink):
-                        errors.append("composition")
+                        errors.append("composition link に不正な要素があります")
                         continue
                     endpoints_valid = (
                         isinstance(link.source_instance_id, str)
                         and isinstance(link.target_instance_id, str)
                     )
                     if not endpoints_valid:
-                        errors.append("composition")
+                        errors.append("link endpoint が不正です")
                     elif link.source_instance_id not in member_ids or link.target_instance_id not in member_ids:
-                        errors.append("composition")
+                        errors.append("link endpoint が構成カードに含まれていません")
                     elif link.source_instance_id == link.target_instance_id:
-                        errors.append("composition")
+                        errors.append("link endpoint が同一カードを指しています")
                     if not isinstance(link.relation, str) or not link.relation.strip():
-                        errors.append("composition")
+                        errors.append("link relation が空または不正です")
                     for position in (link.source_position, link.target_position):
                         if position is not None and (not isinstance(position, str) or not position.strip()):
-                            errors.append("composition")
+                            errors.append("link position が空または不正です")
 
         if isinstance(self.revision, bool) or not isinstance(self.revision, int) or self.revision < 0:
             errors.append("revision は 0 以上である必要があります")
