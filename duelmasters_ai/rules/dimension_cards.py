@@ -426,6 +426,9 @@ def validate_dimension_assembly(
     def stop(status: DecisionStatus, reason: str) -> DimensionAssemblyPlan:
         return DimensionAssemblyPlan(RuleDecision(status, reason, SOURCE))
 
+    if (type(zone_requirements_checked) is not bool
+            or type(combined_definition_checked) is not bool):
+        return stop(DecisionStatus.UNKNOWN, "指定ゾーンまたは合体後カード定義の確認フラグが不正です")
     if not zone_requirements_checked or not combined_definition_checked:
         return stop(DecisionStatus.UNKNOWN, "指定ゾーンまたは合体後カード定義の確認が未完了です")
     if not isinstance(recipe, DimensionAssemblyRecipe) or recipe.validate():
