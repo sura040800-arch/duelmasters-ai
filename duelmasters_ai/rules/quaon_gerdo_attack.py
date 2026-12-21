@@ -68,8 +68,11 @@ def plan_quaon_gerdo_attack_ability(
         return stop(DecisionStatus.ILLEGAL, "エレメント・手札・マナから異なる3枚を選ぶ必要があります")
     if (not isinstance(bottom_deck_order, tuple)
             or len(bottom_deck_order) != 3
+            or any(not isinstance(value, str) for value in bottom_deck_order)
             or set(bottom_deck_order) != {"element", "hand", "mana"}):
         return stop(DecisionStatus.UNKNOWN, "3つのカードを置く順序が正しく指定されていません")
+    if not callable(getattr(game_state, "validate_structure", None)):
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態を検証できません")
     if game_state.validate_structure():
         return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しました")
 
