@@ -1,4 +1,4 @@
-"""Simultaneous effect ordering for Comprehensive Game Rules Ver.1.54, 101.4.
+"""Simultaneous effect ordering for Comprehensive Game Rules Ver.1.55, 101.4.
 
 This is a queue policy only. It does not discover, interpret, or execute effects.
 """
@@ -7,7 +7,7 @@ from enum import Enum
 
 from .status import DecisionStatus, RuleDecision
 
-SOURCE = "総合ゲームルール Ver.1.54 101.4-101.4g"
+SOURCE = "総合ゲームルール Ver.1.55 101.4-101.4g"
 
 
 class EffectClass(str, Enum):
