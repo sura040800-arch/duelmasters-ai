@@ -72,7 +72,7 @@ class BattleTriggerWindow:
                 return decision, self
         updated = BattleTriggerWindow(
             queue,
-            self.seen_trigger_ids + tuple(x.trigger_id for x in triggers),
+            self.seen_trigger_ids + tuple(x.effect_id for x in triggers),
             self.initial_detection_complete or mark_initial,
         )
         return RuleDecision(DecisionStatus.LEGAL, "バトル誘発能力を待機列に登録しました", SOURCE), updated
