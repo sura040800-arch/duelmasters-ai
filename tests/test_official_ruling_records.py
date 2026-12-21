@@ -68,5 +68,21 @@ class OfficialRulingRecordTests(unittest.TestCase):
                 self.assertIn("公式Q&Aの登録はゲームエンジンへの実装完了を意味しない", record["verification_note"])
 
 
+    def test_quaon_gerdo_replacement_card_text_has_official_traceability(self):
+        record = json.loads((DATA / "card_quaon_gerdo.json").read_text(encoding="utf-8"))
+        self.assertEqual(record["status"], "verified")
+        self.assertEqual(record["source_type"], "official_card_text")
+        self.assertEqual(
+            record["source_url"],
+            "https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SEC001",
+        )
+        self.assertIn("dm26rp4-SPR002", record["card_definition_ids"])
+        self.assertIn("ゲームに負ける時", record["relevant_text"])
+        self.assertIn("４枚", record["relevant_text"])
+        self.assertIn("109.2b", record["limitations"][1])
+        self.assertIn("未実装", " ".join(record["limitations"]))
+
+
+
 if __name__ == "__main__":
     unittest.main()
