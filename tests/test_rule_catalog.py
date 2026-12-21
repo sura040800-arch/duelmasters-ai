@@ -6,6 +6,8 @@ from duelmasters_ai.rules.catalog import (
     OFFICIAL_RULES_VERSION,
     Coverage,
     get_rule_reference,
+    RuleReference,
+    validate_rule_catalog,
 )
 
 
@@ -58,6 +60,30 @@ class OfficialRuleCatalogTests(unittest.TestCase):
                 reference = get_rule_reference(section)
                 self.assertIsNotNone(reference)
                 self.assertEqual(reference.coverage, Coverage.NOT_IMPLEMENTED)
+
+    def test_official_catalog_metadata_is_structurally_valid(self):
+        self.assertEqual(validate_rule_catalog(), ())
+
+    def test_catalog_validator_rejects_malformed_container(self):
+        self.assertTrue(validate_rule_catalog([]))
+
+    def test_catalog_validator_rejects_bad_entries_and_duplicate_sections(self):
+        entries = (
+            RuleReference("101.1", "priority", Coverage.REFERENCE_RECORDED, "official reference"),
+            RuleReference("101.1", "duplicate", Coverage.REFERENCE_RECORDED, "duplicate section"),
+            object(),
+        )
+        errors = validate_rule_catalog(entries)
+        self.assertTrue(any("section が重複" in error for error in errors))
+        self.assertTrue(any("不正です" in error for error in errors))
+
+    def test_catalog_validator_rejects_invalid_metadata_fields(self):
+        malformed = RuleReference(" ", "", "implemented", None)
+        errors = validate_rule_catalog((malformed,))
+        self.assertTrue(any("section が不正" in error for error in errors))
+        self.assertTrue(any("topic が不正" in error for error in errors))
+        self.assertTrue(any("coverage が不正" in error for error in errors))
+        self.assertTrue(any("note が不正" in error for error in errors))
 
     def test_malformed_section_lookup_fails_closed(self):
         for section in (None, "", "   ", 101, [], {}):
