@@ -337,6 +337,7 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
         self.assertEqual(composition.structure_kind, "dimension_super_creature")
         self.assertEqual(composition.component_instance_ids, self.component_ids)
         self.assertEqual(composition.effective_face_id, "combined")
+        self.assertEqual(composition.controller_id, "p1")
         self.assertEqual(result.game_state.revision, 1)
         self.assertEqual(self.state.compositions, ())
 
@@ -396,6 +397,22 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
             printed_replacement_ability_checked=True,
         )
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+
+    def test_leave_replacement_rejects_non_controller(self):
+        registered = self.register()
+        result = plan_quaon_gerdo_leave_replacement(
+            registered.game_state,
+            player_id="p2",
+            composition_id="quon-1",
+            battle_zone_id="battle",
+            event_kind="leave_battle_zone",
+            graveyard_zone_id="p2-graveyard",
+            deck_zone_id="p1-deck",
+            selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
+            leave_or_loss_event_confirmed=True,
+            printed_replacement_ability_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
 
     def test_unverified_leave_event_fails_closed(self):
         registered = self.register()
