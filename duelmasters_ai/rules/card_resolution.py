@@ -97,15 +97,13 @@ def move_resolved_card(
         new_destination if z.zone_id == destination_zone_id else z
         for z in game_state.zones
     )
-    updated = GameState(
-        game_state.players, new_zones, game_state.active_player_id,
-        game_state.revision + 1,
-        compositions=game_state.compositions,
-        aura_attachments=game_state.aura_attachments,
-        # Rule 303.5: a Crossgear remains in the battle zone when its host
-        # leaves; rule 303.3d: its phase is independent of the host.
-        # Moving either card ends only the attachment relationship.
-        castle_fortifications=game_state.castle_fortifications,
+    # Preserve all unrelated state fields (including Weapon attachments,
+    # card faces, and future state extensions) while ending only the Crossgear
+    # relation affected by this movement.
+    updated = replace(
+        game_state,
+        zones=new_zones,
+        revision=game_state.revision + 1,
         crossgear_attachments=tuple(
             attachment for attachment in game_state.crossgear_attachments
             if card_instance_id not in (
