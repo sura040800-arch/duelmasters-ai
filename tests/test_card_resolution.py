@@ -355,5 +355,61 @@ class CardResolutionTests(unittest.TestCase):
 
 
 
+    def test_batch_move_rejects_non_boolean_confirmation_values(self):
+        from duelmasters_ai.rules.card_resolution import move_three_cards_to_deck_bottom_simultaneously
+
+        state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState("battle", (CardInstance("element", "creature", "p2"),), None),
+                ZoneState("hand", (CardInstance("hand", "spell", "p2"),), "p2"),
+                ZoneState("mana", (CardInstance("mana", "card", "p2"),), "p2"),
+                ZoneState("deck", (), "p2"),
+            ), "p1",
+        )
+        defaults = dict(
+            player_id="p2",
+            card_source_pairs=(("element", "battle"), ("hand", "hand"), ("mana", "mana")),
+            deck_zone_id="deck",
+            bottom_order_card_instance_ids=("element", "hand", "mana"),
+            resolution_complete=True, destination_rule_checked=True,
+            movement_authorization_checked=True, movement_authorized=True,
+            replacement_effects_checked=True, no_replacement_applies=True,
+            zone_identities_checked=True,
+        )
+        for field in (
+            "resolution_complete", "destination_rule_checked",
+            "movement_authorization_checked", "movement_authorized",
+            "replacement_effects_checked", "no_replacement_applies",
+            "zone_identities_checked",
+        ):
+            with self.subTest(field=field):
+                args = dict(defaults)
+                args[field] = 1
+                result = move_three_cards_to_deck_bottom_simultaneously(state, **args)
+                self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertEqual(result.game_state, state)
+
+    def test_batch_move_rejects_missing_or_wrong_game_state(self):
+        from duelmasters_ai.rules.card_resolution import move_three_cards_to_deck_bottom_simultaneously
+
+        args = dict(
+            player_id="p2",
+            card_source_pairs=(("element", "battle"), ("hand", "hand"), ("mana", "mana")),
+            deck_zone_id="deck",
+            bottom_order_card_instance_ids=("element", "hand", "mana"),
+            resolution_complete=True, destination_rule_checked=True,
+            movement_authorization_checked=True, movement_authorized=True,
+            replacement_effects_checked=True, no_replacement_applies=True,
+            zone_identities_checked=True,
+        )
+        for invalid_state in (None, object()):
+            with self.subTest(state=type(invalid_state).__name__):
+                result = move_three_cards_to_deck_bottom_simultaneously(invalid_state, **args)
+                self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(result.game_state, invalid_state)
+
+
+
 if __name__ == "__main__":
     unittest.main()
