@@ -357,6 +357,11 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, self.state)
 
+    def test_composition_registration_requires_verified_battle_zone(self):
+        result = self.register(battle_zone_identity_checked=False)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
     def test_wrong_component_or_zone_cannot_be_registered(self):
         result = self.register(component_instance_ids=("q1", "q2", "q3", "missing"))
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
@@ -401,6 +406,25 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
             printed_replacement_ability_checked=True,
         )
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+
+    def test_leave_replacement_requires_verified_zone_identities(self):
+        registered = self.register()
+        result = plan_quaon_gerdo_leave_replacement(
+            registered.game_state,
+            player_id="p1",
+            composition_id="quon-1",
+            battle_zone_id="battle",
+            event_kind="leave_battle_zone",
+            graveyard_zone_id="p1-graveyard",
+            deck_zone_id="p1-deck",
+            selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
+            leave_or_loss_event_confirmed=True,
+            printed_replacement_ability_checked=True,
+            battle_zone_identity_checked=True,
+            graveyard_zone_identity_checked=True,
+            deck_zone_identity_checked=False,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
 
     def test_leave_replacement_rejects_non_controller(self):
         registered = self.register()
