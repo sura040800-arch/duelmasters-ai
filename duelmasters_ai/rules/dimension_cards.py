@@ -4,7 +4,6 @@ This module validates only a fully verified, card-specific assembly recipe and
 the observed source-zone locations. It does not pay costs, move cards, execute
 the resulting card, or infer missing card text/rulings.
 """
-from collections import Counter
 from dataclasses import dataclass
 
 from .status import DecisionStatus, RuleDecision
@@ -45,9 +44,14 @@ def evaluate_dimension_cell_standalone_execution(
 
 @dataclass(frozen=True)
 class DimensionComponent:
-    """One physical card definition required by an official recipe."""
+    """One required physical card, with explicitly verified official print IDs."""
     card_definition_id: str
     source_zone_id: str
+    accepted_card_definition_ids: tuple[str, ...] = ()
+
+    @property
+    def accepted_ids(self) -> frozenset[str]:
+        return frozenset((self.card_definition_id, *self.accepted_card_definition_ids))
 
 
 @dataclass(frozen=True)
@@ -72,9 +76,15 @@ class DimensionAssemblyRecipe:
             errors.append("recipe_id が空です")
         if not self.components:
             errors.append("合体構成カードが指定されていません")
-        if any(not c.card_definition_id.strip() or not c.source_zone_id.strip()
-               for c in self.components):
-            errors.append("構成カード定義または指定ゾーンが不明です")
+        if any(
+            not c.card_definition_id.strip()
+            or not c.source_zone_id.strip()
+            or not isinstance(c.accepted_card_definition_ids, tuple)
+            or any(not value.strip() for value in c.accepted_card_definition_ids)
+            or len(c.accepted_ids) != 1 + len(c.accepted_card_definition_ids)
+            for c in self.components
+        ):
+            errors.append("構成カード定義・公式再録IDまたは指定ゾーンが不明です")
         if not self.combined_card_definition_id.strip() or not self.combined_face_id.strip():
             errors.append("合体後カード定義または面が不明です")
         if (isinstance(self.effective_cost, bool) or not isinstance(self.effective_cost, int)
@@ -91,32 +101,32 @@ class DimensionAssemblyRecipe:
         return tuple(errors)
 
 
-QUAON_GERDO_COMPONENT_DEFINITIONS = (
-    "dm26rp4-SEC001",  # 久遠の本質の光芒
-    "dm26rp4-SEC002",  # 久遠の本質の湧水
-    "dm26rp4-SEC003",  # 久遠の本質の燎火
-    "dm26rp4-SPR005",  # 久遠の本質の霊脈
+QUAON_GERDO_COMPONENT_PRINTINGS = (
+    ("dm26rp4-SEC001", "久遠の本質の光芒", ("dm26rp4-SPR002",)),
+    ("dm26rp4-SEC002", "久遠の本質の湧水", ("dm26rp4-SPR003",)),
+    ("dm26rp4-SEC003", "久遠の本質の燎火", ("dm26rp4-SPR004",)),
+    ("dm26rp4-SEC004", "久遠の本質の霊脈", ("dm26rp4-SPR005",)),
 )
+QUAON_GERDO_COMPONENT_DEFINITIONS = tuple(item[0] for item in QUAON_GERDO_COMPONENT_PRINTINGS)
 QUAON_GERDO_COMBINED_DEFINITION = "dm26rp4-quaon-gerdo-combined"
 QUAON_GERDO_COMBINED_FACE = "combined"
 QUAON_GERDO_SOURCE = (
-    "公式Q&A 49932; 総合ルールVer.1.55 823.2; "
-    "公式カード情報 DM26RP4 ㊙1-3/㊙24, SPR5/SPR5"
+    "総合ゲームルールVer.1.55 823.2; 公式Q&A 49932・49933; "
+    "公式カード情報 DM26RP4 SEC001-SEC004 / SPR002-SPR005"
 )
-
 
 def quaon_gerdo_assembly_recipe(graveyard_zone_id: str) -> DimensionAssemblyRecipe:
     """Return the specifically verified four-card Graveyard recipe for Quaon Gerdo.
 
-    The component IDs are official card-record IDs. Alternate printings or
-    normalized catalog aliases must be mapped by a separately verified catalog
-    layer; they are not guessed here.
+    Each required named card accepts only its two explicitly verified official
+    card-record IDs (base SEC printing and SPR alternate-art printing).
+    Unlisted IDs are not guessed or normalized.
     """
     return DimensionAssemblyRecipe(
         recipe_id="dm26rp4-quaon-gerdo-graveyard-assembly",
         components=tuple(
-            DimensionComponent(card_id, graveyard_zone_id)
-            for card_id in QUAON_GERDO_COMPONENT_DEFINITIONS
+            DimensionComponent(card_id, graveyard_zone_id, alternate_ids)
+            for card_id, _name, alternate_ids in QUAON_GERDO_COMPONENT_PRINTINGS
         ),
         combined_card_definition_id=QUAON_GERDO_COMBINED_DEFINITION,
         combined_face_id=QUAON_GERDO_COMBINED_FACE,
@@ -211,13 +221,37 @@ def validate_dimension_assembly(
     if any(instance_id not in cards for instance_id in selected_instance_ids):
         return stop(DecisionStatus.ILLEGAL, "選択したカードがゲーム状態に存在しません")
 
-    expected = Counter((c.card_definition_id, c.source_zone_id) for c in recipe.components)
-    actual = Counter(
-        (cards[instance_id].card_definition_id, locations[instance_id])
-        for instance_id in selected_instance_ids
-    )
-    if actual != expected:
+    # Match each selected physical card to exactly one verified component slot.
+    # This supports official alternate-art IDs without treating arbitrary IDs as aliases.
+    candidate_slots = []
+    for instance_id in selected_instance_ids:
+        card = cards[instance_id]
+        candidate_slots.append(tuple(
+            index for index, component in enumerate(recipe.components)
+            if card.card_definition_id in component.accepted_ids
+            and locations[instance_id] == component.source_zone_id
+        ))
+    if any(not candidates for candidates in candidate_slots):
         return stop(DecisionStatus.ILLEGAL, "構成カードまたは指定ゾーンが公式合体レシピと一致しません")
+
+    order = sorted(range(len(selected_instance_ids)), key=lambda index: len(candidate_slots[index]))
+    assigned_slots: set[int] = set()
+
+    def assign(index: int) -> bool:
+        if index == len(order):
+            return True
+        card_index = order[index]
+        for slot in candidate_slots[card_index]:
+            if slot in assigned_slots:
+                continue
+            assigned_slots.add(slot)
+            if assign(index + 1):
+                return True
+            assigned_slots.remove(slot)
+        return False
+
+    if not assign(0):
+        return stop(DecisionStatus.ILLEGAL, "同じ構成カード種類の重複または必要カード不足です")
 
     return DimensionAssemblyPlan(
         RuleDecision(DecisionStatus.LEGAL, "公式確認済みレシピと構成カード・ゾーンが一致しました。これは合体実行許可ではなく事前検証結果です", SOURCE),
