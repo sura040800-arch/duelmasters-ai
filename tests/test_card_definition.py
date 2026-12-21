@@ -92,5 +92,39 @@ class CardDefinitionTests(unittest.TestCase):
                 self.assertTrue(definition.validate())
 
 
+    def test_malformed_nested_face_id_does_not_raise(self):
+        definition = CardDefinition(
+            "c1", (CardFaceDefinition([], "カード", ("クリーチャー",)),)
+        )
+        self.assertTrue(definition.validate())
+
+    def test_catalog_rejects_malformed_definition_container(self):
+        catalog = CardCatalog(None)
+        self.assertTrue(catalog.validate_instances(()))
+
+    def test_catalog_rejects_non_card_definitions_and_instances(self):
+        catalog = CardCatalog((object(),))
+        errors = catalog.validate_instances((object(),))
+        self.assertTrue(any("CardDefinition" in error for error in errors))
+        self.assertTrue(any("CardInstance" in error for error in errors))
+
+    def test_catalog_rejects_non_iterable_instances(self):
+        definition = CardDefinition(
+            "c-1", (CardFaceDefinition("front", "カード", ("クリーチャー",)),)
+        )
+        self.assertTrue(CardCatalog((definition,)).validate_instances(None))
+
+    def test_catalog_rejects_duplicate_instance_ids(self):
+        definition = CardDefinition(
+            "c-1", (CardFaceDefinition("front", "カード", ("クリーチャー",)),)
+        )
+        instances = (
+            CardInstance("same", "c-1", "p1"),
+            CardInstance("same", "c-1", "p1"),
+        )
+        self.assertTrue(any("instance_id が重複" in error
+                            for error in CardCatalog((definition,)).validate_instances(instances)))
+
+
 if __name__ == "__main__":
     unittest.main()
