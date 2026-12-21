@@ -109,5 +109,49 @@ class IntegratedTurnAdvanceTests(unittest.TestCase):
         self.assertEqual(result.cursor, self.cursor)
 
 
+    def test_malformed_cursor_is_rejected_without_exception_or_mutation(self):
+        result = advance_integrated_turn(
+            self.state, None, no_pending_effects=True,
+            turn_player_has_no_more_actions=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+        self.assertIsNone(result.cursor)
+
+    def test_non_boolean_step_confirmation_is_rejected(self):
+        result = advance_integrated_turn(
+            self.state, self.cursor, no_pending_effects=1,
+            turn_player_has_no_more_actions=True, next_active_player_id="p2",
+            pending_cards_cleared=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+        self.assertEqual(result.cursor, self.cursor)
+
+    def test_malformed_next_player_is_rejected_without_exception(self):
+        result = advance_integrated_turn(
+            self.state, self.cursor, no_pending_effects=True,
+            turn_player_has_no_more_actions=True, next_active_player_id=2,
+            pending_cards_cleared=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+        self.assertEqual(result.cursor, self.cursor)
+
+    def test_invalid_revision_is_rejected_without_state_change(self):
+        state = GameState(
+            self.state.players, self.state.zones, self.state.active_player_id,
+            revision=True,
+        )
+        result = advance_integrated_turn(
+            state, self.cursor, no_pending_effects=True,
+            turn_player_has_no_more_actions=True, next_active_player_id="p2",
+            pending_cards_cleared=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+        self.assertEqual(result.cursor, self.cursor)
+
+
 if __name__ == "__main__":
     unittest.main()
