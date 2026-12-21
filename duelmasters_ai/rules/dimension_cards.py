@@ -220,6 +220,12 @@ def register_quaon_gerdo_composition(
             or not isinstance(composition_id, str) or not composition_id.strip()
             or not isinstance(battle_zone_id, str) or not battle_zone_id.strip()):
         return stop(DecisionStatus.UNKNOWN, "プレイヤー・構成ID・バトルゾーンを特定できません")
+    if (not isinstance(component_instance_ids, tuple)
+            or len(component_instance_ids) != 4
+            or any(not isinstance(value, str) or not value.strip()
+                   for value in component_instance_ids)
+            or len(set(component_instance_ids)) != 4):
+        return stop(DecisionStatus.ILLEGAL, "合体構成には異なる物理カード4枚が必要です")
     if game_state.validate_structure():
         return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しました")
     if any(player.player_id == player_id for player in game_state.players) is False:
@@ -333,6 +339,8 @@ def plan_quaon_gerdo_leave_replacement(
 
     if (not isinstance(selected_graveyard_instance_ids, tuple)
             or len(selected_graveyard_instance_ids) != 4
+            or any(not isinstance(value, str) or not value.strip()
+                   for value in selected_graveyard_instance_ids)
             or len(set(selected_graveyard_instance_ids)) != 4):
         return stop(DecisionStatus.ILLEGAL, "置換能力には墓地の異なるカード4枚を選ぶ必要があります")
     graveyard_ids = {card.instance_id for card in graveyard.cards}
