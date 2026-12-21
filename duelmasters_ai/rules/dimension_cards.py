@@ -177,9 +177,6 @@ def validate_quaon_gerdo_assembly(
         return stop(DecisionStatus.UNKNOWN, "指定された墓地ゾーンが存在しません")
     if graveyard.owner_id != player_id:
         return stop(DecisionStatus.ILLEGAL, "合体素材は自分の墓地にある必要があります")
-    if any(card.owner_id != player_id for card in graveyard.cards):
-        return stop(DecisionStatus.UNKNOWN, "墓地内カードの所有者情報が一致しません")
-
     recipe = quaon_gerdo_assembly_recipe(graveyard_zone_id)
     return validate_dimension_assembly(
         game_state,
