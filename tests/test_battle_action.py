@@ -35,6 +35,7 @@ class BattleActionTests(unittest.TestCase):
         result = commit_battle_losers(
             state, flow, attacker_zone_id="battle-p1", defender_zone_id="battle-p2",
             loser_destination_by_card={"b": "grave-p2"},
+            destruction_or_leave_prevention_by_card={"b": False},
             destruction_and_replacements_checked=True,
             destination_authorization_checked=True,
         )
@@ -51,6 +52,7 @@ class BattleActionTests(unittest.TestCase):
             state, self.make_flow(4000, 4000),
             attacker_zone_id="battle-p1", defender_zone_id="battle-p2",
             loser_destination_by_card={"a": "grave-p1", "b": "grave-p2"},
+            destruction_or_leave_prevention_by_card={"a": False, "b": False},
             destruction_and_replacements_checked=True,
             destination_authorization_checked=True,
         )
@@ -71,6 +73,7 @@ class BattleActionTests(unittest.TestCase):
         result = commit_battle_losers(
             state, self.make_flow(), attacker_zone_id="battle-p1",
             defender_zone_id="battle-p2", loser_destination_by_card={"b": "grave-p2"},
+            destruction_or_leave_prevention_by_card={"b": False},
             destruction_and_replacements_checked=True,
             destination_authorization_checked=True,
         )
@@ -88,6 +91,7 @@ class BattleActionTests(unittest.TestCase):
         result = commit_battle_losers(
             state, self.make_flow(), attacker_zone_id="battle-p1",
             defender_zone_id="battle-p2", loser_destination_by_card={"b": "grave-p2"},
+            destruction_or_leave_prevention_by_card={"b": False},
             destruction_and_replacements_checked=True,
             destination_authorization_checked=True,
         )
@@ -105,6 +109,7 @@ class BattleActionTests(unittest.TestCase):
         result = commit_battle_losers(
             state, self.make_flow(), attacker_zone_id="battle-p1",
             defender_zone_id="battle-p2", loser_destination_by_card={"b": "grave-p2"},
+            destruction_or_leave_prevention_by_card={"b": False},
             destruction_and_replacements_checked=True,
             destination_authorization_checked=True,
         )
@@ -121,11 +126,52 @@ class BattleActionTests(unittest.TestCase):
         result = commit_battle_losers(
             state, self.make_flow(), attacker_zone_id="battle-p1",
             defender_zone_id="battle-p2", loser_destination_by_card={"b": "grave-p2"},
+            destruction_or_leave_prevention_by_card={"b": False},
             destruction_and_replacements_checked=True,
             destination_authorization_checked=True,
         )
         self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
         self.assertEqual(result.game_state.compositions, state.compositions)
+
+
+    def test_700_3_protected_battle_loser_stays_in_battle_zone(self):
+        state = self.make_state()
+        result = commit_battle_losers(
+            state, self.make_flow(), attacker_zone_id="battle-p1",
+            defender_zone_id="battle-p2", loser_destination_by_card={},
+            destruction_or_leave_prevention_by_card={"b": True},
+            destruction_and_replacements_checked=True,
+            destination_authorization_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.game_state, state)
+
+    def test_700_3_equal_power_only_unprotected_loser_is_destroyed(self):
+        state = self.make_state()
+        result = commit_battle_losers(
+            state, self.make_flow(4000, 4000),
+            attacker_zone_id="battle-p1", defender_zone_id="battle-p2",
+            loser_destination_by_card={"b": "grave-p2"},
+            destruction_or_leave_prevention_by_card={"a": True, "b": False},
+            destruction_and_replacements_checked=True,
+            destination_authorization_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(tuple(c.instance_id for c in result.game_state.zones[0].cards), ("a",))
+        self.assertEqual(result.game_state.zones[1].cards, ())
+        self.assertEqual(result.game_state.zones[3].cards[0].instance_id, "b")
+
+    def test_missing_700_3_check_fails_closed(self):
+        state = self.make_state()
+        result = commit_battle_losers(
+            state, self.make_flow(), attacker_zone_id="battle-p1",
+            defender_zone_id="battle-p2", loser_destination_by_card={"b": "grave-p2"},
+            destruction_or_leave_prevention_by_card={},
+            destruction_and_replacements_checked=True,
+            destination_authorization_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
 
     def test_unverified_replacement_does_not_move_cards(self):
         state = self.make_state()
@@ -133,6 +179,7 @@ class BattleActionTests(unittest.TestCase):
             state, self.make_flow(),
             attacker_zone_id="battle-p1", defender_zone_id="battle-p2",
             loser_destination_by_card={"b": "grave-p2"},
+            destruction_or_leave_prevention_by_card={"b": False},
             destruction_and_replacements_checked=False,
             destination_authorization_checked=True,
         )
@@ -145,6 +192,7 @@ class BattleActionTests(unittest.TestCase):
             state, self.make_flow(4000, 4000),
             attacker_zone_id="battle-p1", defender_zone_id="battle-p2",
             loser_destination_by_card={"b": "grave-p2"},
+            destruction_or_leave_prevention_by_card={"b": False},
             destruction_and_replacements_checked=True,
             destination_authorization_checked=True,
         )
