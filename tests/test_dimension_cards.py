@@ -8,6 +8,7 @@ from duelmasters_ai.rules.dimension_cards import (
     register_quaon_gerdo_composition, plan_quaon_gerdo_leave_replacement,
 )
 from duelmasters_ai.rules.status import DecisionStatus
+from duelmasters_ai.rules.card_resolution import move_resolved_card
 from duelmasters_ai.rules.dimension_cards import evaluate_dimension_cell_standalone_execution
 
 
@@ -366,6 +367,23 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
         result = self.register(component_instance_ids=("q1", "q2", "q3", "missing"))
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
         self.assertEqual(result.game_state, self.state)
+
+    def test_single_component_move_after_composition_registration_fails_closed(self):
+        registered = self.register()
+        result = move_resolved_card(
+            registered.game_state,
+            player_id="p1",
+            card_instance_id="q1",
+            source_zone_id="battle",
+            destination_zone_id="p1-graveyard",
+            resolution_complete=True,
+            destination_rule_checked=True,
+            movement_authorization_checked=True,
+            movement_authorized=True,
+            destination_tapped=False,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, registered.game_state)
 
     def test_leave_replacement_is_only_preflighted_not_applied(self):
         registered = self.register()
