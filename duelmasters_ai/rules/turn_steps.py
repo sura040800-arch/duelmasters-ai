@@ -64,7 +64,7 @@ def evaluate_draw_step(facts: DrawStepFacts) -> RuleDecision:
 
 
 def evaluate_mana_charge(facts: ManaChargeFacts, *, choose_to_charge: bool) -> RuleDecision:
-    source = source
+    source = "総合ゲームルール Ver.1.55 503.1-503.2"
     if (
         not isinstance(facts, ManaChargeFacts)
         or not isinstance(choose_to_charge, bool)
