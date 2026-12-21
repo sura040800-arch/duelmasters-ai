@@ -24,6 +24,7 @@ def commit_battle_losers(
     attacker_zone_id: str,
     defender_zone_id: str,
     loser_destination_by_card: dict[str, str],
+    destruction_or_leave_prevention_by_card: dict[str, bool],
     destruction_and_replacements_checked: bool,
     destination_authorization_checked: bool,
 ) -> BattleCommitResult:
@@ -44,8 +45,16 @@ def commit_battle_losers(
 
     expected_losers = ({flow.attacker_id, flow.defender_id}
                        if flow.both_lost else {flow.loser_id})
-    if None in expected_losers or set(loser_destination_by_card) != expected_losers:
-        return stop(DecisionStatus.UNKNOWN, "敗者全員の移動先が過不足なく指定されていません")
+    if None in expected_losers:
+        return stop(DecisionStatus.UNKNOWN, "バトル敗者を特定できません")
+    if set(destruction_or_leave_prevention_by_card) != expected_losers:
+        return stop(DecisionStatus.UNKNOWN, "700.3の破壊・バトルゾーン離脱禁止効果の確認が敗者全員について揃っていません")
+    if any(not isinstance(value, bool) for value in destruction_or_leave_prevention_by_card.values()):
+        return stop(DecisionStatus.UNKNOWN, "700.3の確認結果の形式が不正です")
+    actual_losers = {card_id for card_id in expected_losers
+                     if not destruction_or_leave_prevention_by_card[card_id]}
+    if set(loser_destination_by_card) != actual_losers:
+        return stop(DecisionStatus.UNKNOWN, "700.3適用後の破壊対象だけに移動先を指定してください")
 
     zones = {z.zone_id: z for z in game_state.zones}
     attacker_zone = zones.get(attacker_zone_id)
@@ -71,7 +80,12 @@ def commit_battle_losers(
             return stop(DecisionStatus.UNKNOWN, "敗者カードの所有者と移動先ゾーンが一致しません")
         destinations[card_id] = destination
 
-    loser_ids = set(expected_losers)
+    loser_ids = set(actual_losers)
+    if not loser_ids:
+        return BattleCommitResult(
+            RuleDecision(DecisionStatus.LEGAL,
+                         "バトル敗者は全員700.3により破壊・バトルゾーン離脱を免れるため、カードを移動しません",
+                         SOURCE), game_state)
     # A simple battle mover cannot split a multi-card permanent or move an
     # Aura away from its host. Those cases require dedicated simultaneous
     # reconstruction/movement rules and must remain unresolved here.
