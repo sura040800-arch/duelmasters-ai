@@ -4,10 +4,11 @@ This module validates only a fully verified, card-specific assembly recipe and
 the observed source-zone locations. It does not pay costs, move cards, execute
 the resulting card, or infer missing card text/rulings.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .status import DecisionStatus, RuleDecision
 from ..game.card_definition import CardFaceDefinition
+from ..game.state import CardComposition
 
 SOURCE = "総合ゲームルール Ver.1.55 823.1-823.2a"
 
@@ -184,6 +185,170 @@ def validate_quaon_gerdo_assembly(
         selected_instance_ids=selected_instance_ids,
         zone_requirements_checked=True,
         combined_definition_checked=True,
+    )
+
+
+@dataclass(frozen=True)
+class DimensionCompositionResult:
+    decision: RuleDecision
+    game_state: object
+
+
+def register_quaon_gerdo_composition(
+    game_state,
+    *,
+    player_id: str,
+    composition_id: str,
+    battle_zone_id: str,
+    component_instance_ids: tuple[str, ...],
+    summon_completed: bool,
+    combined_face_checked: bool,
+) -> DimensionCompositionResult:
+    """Register the four physical cards as one observed Dimension Super Creature.
+
+    This is a post-summon state-registration step only. It does not summon,
+    move cards, pay mana, or independently verify the caller's completion facts.
+    """
+    def stop(status: DecisionStatus, reason: str) -> DimensionCompositionResult:
+        return DimensionCompositionResult(RuleDecision(status, reason, SOURCE), game_state)
+
+    if not summon_completed:
+        return stop(DecisionStatus.ILLEGAL, "合体召喚の完了が確認されていません")
+    if not combined_face_checked:
+        return stop(DecisionStatus.UNKNOWN, "合体後の公式カード面を確認できていません")
+    if (not isinstance(player_id, str) or not player_id.strip()
+            or not isinstance(composition_id, str) or not composition_id.strip()
+            or not isinstance(battle_zone_id, str) or not battle_zone_id.strip()):
+        return stop(DecisionStatus.UNKNOWN, "プレイヤー・構成ID・バトルゾーンを特定できません")
+    if game_state.validate_structure():
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しました")
+    if any(player.player_id == player_id for player in game_state.players) is False:
+        return stop(DecisionStatus.UNKNOWN, "プレイヤーがゲーム状態に存在しません")
+    if any(item.composition_id == composition_id for item in game_state.compositions):
+        return stop(DecisionStatus.UNKNOWN, "構成IDが既に登録されています")
+    if any(set(component_instance_ids) & set(item.component_instance_ids)
+           for item in game_state.compositions):
+        return stop(DecisionStatus.UNKNOWN, "構成カードが別の複数カード構成に含まれています")
+
+    plan = validate_dimension_assembly(
+        game_state,
+        recipe=quaon_gerdo_assembly_recipe(battle_zone_id),
+        selected_instance_ids=component_instance_ids,
+        zone_requirements_checked=True,
+        combined_definition_checked=True,
+    )
+    if plan.decision.status is not DecisionStatus.LEGAL:
+        return DimensionCompositionResult(plan.decision, game_state)
+
+    composition = CardComposition(
+        composition_id=composition_id,
+        structure_kind="dimension-super-creature",
+        component_instance_ids=tuple(component_instance_ids),
+        effective_face_id=QUAON_GERDO_COMBINED_FACE,
+    )
+    updated = replace(
+        game_state,
+        compositions=game_state.compositions + (composition,),
+        revision=game_state.revision + 1,
+    )
+    if updated.validate_structure():
+        return stop(DecisionStatus.UNKNOWN, "構成登録後のゲーム状態が不整合です")
+    return DimensionCompositionResult(
+        RuleDecision(
+            DecisionStatus.LEGAL,
+            "召喚完了済みの4枚を1体のディメンジョン・スーパー・クリーチャー構成として登録しました。これは召喚処理そのものではありません",
+            SOURCE,
+        ),
+        updated,
+    )
+
+
+@dataclass(frozen=True)
+class QuaonGerdoLeaveReplacementPlan:
+    decision: RuleDecision
+    composition_id: str | None = None
+    event_kind: str | None = None
+    graveyard_card_instance_ids: tuple[str, ...] = ()
+    deck_zone_id: str | None = None
+
+
+def plan_quaon_gerdo_leave_replacement(
+    game_state,
+    *,
+    player_id: str,
+    composition_id: str,
+    battle_zone_id: str,
+    event_kind: str,
+    graveyard_zone_id: str,
+    deck_zone_id: str,
+    selected_graveyard_instance_ids: tuple[str, ...],
+    leave_or_loss_event_confirmed: bool,
+    printed_replacement_ability_checked: bool,
+) -> QuaonGerdoLeaveReplacementPlan:
+    """Preflight the printed optional four-card shuffle-bottom replacement.
+
+    The card text allows its controller to put four cards from their Graveyard
+    on the bottom of their deck, shuffled, instead of the creature leaving or
+    that player losing. This function only validates the choice and locations;
+    it does not apply the replacement, shuffle, move cards, or prevent the event.
+    """
+    source = SOURCE + " / 公式カード記載《境界主クゥオーン・ゲルド》離脱・敗北置換能力"
+
+    def stop(status: DecisionStatus, reason: str) -> QuaonGerdoLeaveReplacementPlan:
+        return QuaonGerdoLeaveReplacementPlan(RuleDecision(status, reason, source))
+
+    if not leave_or_loss_event_confirmed:
+        return stop(DecisionStatus.UNKNOWN, "離脱または敗北イベントが確認されていません")
+    if not printed_replacement_ability_checked:
+        return stop(DecisionStatus.UNKNOWN, "カード個別の置換能力が確認されていません")
+    if event_kind not in ("leave_battle_zone", "player_loses_game"):
+        return stop(DecisionStatus.UNKNOWN, "置換能力が適用されるイベント種別を確認できません")
+    if not all(isinstance(value, str) and value.strip() for value in (
+        player_id, composition_id, battle_zone_id, graveyard_zone_id, deck_zone_id,
+    )):
+        return stop(DecisionStatus.UNKNOWN, "プレイヤー・構成・ゾーンを特定できません")
+    if game_state.validate_structure():
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しました")
+
+    composition = next(
+        (item for item in game_state.compositions if item.composition_id == composition_id),
+        None,
+    )
+    if composition is None or composition.structure_kind != "dimension-super-creature":
+        return stop(DecisionStatus.UNKNOWN, "対象のディメンジョン合体構成を確認できません")
+    if len(composition.component_instance_ids) != 4:
+        return stop(DecisionStatus.UNKNOWN, "合体構成が公式の4枚構成と一致しません")
+
+    zones = {zone.zone_id: zone for zone in game_state.zones}
+    battle = zones.get(battle_zone_id)
+    graveyard = zones.get(graveyard_zone_id)
+    deck = zones.get(deck_zone_id)
+    if battle is None or graveyard is None or deck is None:
+        return stop(DecisionStatus.UNKNOWN, "バトルゾーン・墓地・山札を確認できません")
+    if graveyard.owner_id != player_id or deck.owner_id != player_id:
+        return stop(DecisionStatus.ILLEGAL, "自分の墓地と自分の山札を指定する必要があります")
+    battle_ids = {card.instance_id for card in battle.cards}
+    if not set(composition.component_instance_ids).issubset(battle_ids):
+        return stop(DecisionStatus.UNKNOWN, "合体クリーチャーの全構成カードがバトルゾーンにありません")
+
+    if (not isinstance(selected_graveyard_instance_ids, tuple)
+            or len(selected_graveyard_instance_ids) != 4
+            or len(set(selected_graveyard_instance_ids)) != 4):
+        return stop(DecisionStatus.ILLEGAL, "置換能力には墓地の異なるカード4枚を選ぶ必要があります")
+    graveyard_ids = {card.instance_id for card in graveyard.cards}
+    if not set(selected_graveyard_instance_ids).issubset(graveyard_ids):
+        return stop(DecisionStatus.ILLEGAL, "選択した4枚すべてが自分の墓地にありません")
+
+    return QuaonGerdoLeaveReplacementPlan(
+        RuleDecision(
+            DecisionStatus.LEGAL,
+            "公式記載の4枚墓地シャッフル・山札下送り置換を選ぶための事前検証が完了しました。置換の実行自体は未実装です",
+            source,
+        ),
+        composition_id,
+        event_kind,
+        tuple(selected_graveyard_instance_ids),
+        deck_zone_id,
     )
 
 
