@@ -158,5 +158,7 @@ CORE_RULE_REFERENCES: tuple[RuleReference, ...] = (
 
 
 def get_rule_reference(section: str) -> RuleReference | None:
-    """Find an exact section reference; absence never implies a rule is irrelevant."""
+    """Find an exact section reference; malformed input and absence return None."""
+    if not isinstance(section, str) or not section.strip():
+        return None
     return next((item for item in CORE_RULE_REFERENCES if item.section == section), None)
