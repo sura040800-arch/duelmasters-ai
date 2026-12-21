@@ -32,6 +32,7 @@ class QuaonGerdoAttackPreflightTests(unittest.TestCase):
             attack_trigger_confirmed=True,
             official_card_text_checked=True,
             zone_identities_checked=True,
+            selected_element_type_verified=True,
         )
         args.update(overrides)
         return plan_quaon_gerdo_attack_ability(self.state, **args)
@@ -42,6 +43,11 @@ class QuaonGerdoAttackPreflightTests(unittest.TestCase):
         self.assertEqual(result.bottom_deck_order, ("mana", "element", "hand"))
         self.assertEqual(self.state.revision, 0)
         self.assertEqual(len(self.state.zones[0].cards), 1)
+
+    def test_unverified_element_card_type_fails_closed(self):
+        result = self.plan(selected_element_type_verified=False)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(self.state.revision, 0)
 
     def test_wrong_zone_for_hand_card_is_rejected(self):
         result = self.plan(selected_hand_instance_id="element")
@@ -82,6 +88,7 @@ class QuaonGerdoAttackPreflightTests(unittest.TestCase):
             attack_trigger_confirmed=True,
             official_card_text_checked=True,
             zone_identities_checked=True,
+            selected_element_type_verified=True,
         )
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
 
@@ -112,6 +119,7 @@ class QuaonGerdoAttackPreflightTests(unittest.TestCase):
             attack_trigger_confirmed=True,
             official_card_text_checked=True,
             zone_identities_checked=True,
+            selected_element_type_verified=True,
         )
         result = plan_quaon_gerdo_attack_ability(state, **args)
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
