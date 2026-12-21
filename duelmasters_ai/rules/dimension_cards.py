@@ -8,12 +8,22 @@ from dataclasses import dataclass, replace
 
 from .status import DecisionStatus, RuleDecision
 from ..game.card_definition import CardFaceDefinition
-from ..game.state import CardComposition
+from ..game.state import CardComposition, GameState
 
 SOURCE = "総合ゲームルール Ver.1.55 823.1-823.2a"
 
 
 DIMENSION_CELL = "ディメンジョン・セル"
+
+
+def _has_valid_game_state(game_state) -> bool:
+    """Accept only a structurally valid engine state; malformed inputs fail closed."""
+    if not isinstance(game_state, GameState):
+        return False
+    try:
+        return not game_state.validate_structure()
+    except (AttributeError, TypeError, ValueError):
+        return False
 
 
 def evaluate_dimension_cell_standalone_execution(
@@ -178,8 +188,8 @@ def validate_quaon_gerdo_assembly(
         return stop(DecisionStatus.UNKNOWN, "実行プレイヤーを確認できません")
     if not isinstance(graveyard_zone_id, str) or not graveyard_zone_id.strip():
         return stop(DecisionStatus.UNKNOWN, "墓地ゾーンを確認できません")
-    if game_state.validate_structure():
-        return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しました")
+    if not _has_valid_game_state(game_state):
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態が不正または構造検査に失敗しました")
 
     zones = {zone.zone_id: zone for zone in game_state.zones}
     graveyard = zones.get(graveyard_zone_id)
@@ -223,6 +233,12 @@ def register_quaon_gerdo_composition(
     def stop(status: DecisionStatus, reason: str) -> DimensionCompositionResult:
         return DimensionCompositionResult(RuleDecision(status, reason, SOURCE), game_state)
 
+    confirmation_flags = (
+        summon_completed, combined_face_checked, controller_verified,
+        battle_zone_identity_checked,
+    )
+    if any(type(flag) is not bool for flag in confirmation_flags):
+        return stop(DecisionStatus.UNKNOWN, "召喚完了・カード面・コントローラー・ゾーン確認フラグが不正です")
     if not summon_completed:
         return stop(DecisionStatus.ILLEGAL, "合体召喚の完了が確認されていません")
     if not combined_face_checked:
@@ -241,8 +257,8 @@ def register_quaon_gerdo_composition(
                    for value in component_instance_ids)
             or len(set(component_instance_ids)) != 4):
         return stop(DecisionStatus.ILLEGAL, "合体構成には異なる物理カード4枚が必要です")
-    if game_state.validate_structure():
-        return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しました")
+    if not _has_valid_game_state(game_state):
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態が不正または構造検査に失敗しました")
     if any(player.player_id == player_id for player in game_state.players) is False:
         return stop(DecisionStatus.UNKNOWN, "プレイヤーがゲーム状態に存在しません")
     if any(item.composition_id == composition_id for item in game_state.compositions):
@@ -322,6 +338,15 @@ def plan_quaon_gerdo_leave_replacement(
     def stop(status: DecisionStatus, reason: str) -> QuaonGerdoLeaveReplacementPlan:
         return QuaonGerdoLeaveReplacementPlan(RuleDecision(status, reason, source))
 
+    confirmation_flags = (
+        leave_or_loss_event_confirmed, printed_replacement_ability_checked,
+        battle_zone_identity_checked, graveyard_zone_identity_checked,
+        deck_zone_identity_checked,
+    )
+    if any(type(flag) is not bool for flag in confirmation_flags):
+        return stop(DecisionStatus.UNKNOWN, "イベント・能力・各ゾーンの確認フラグが不正です")
+    if not isinstance(event_kind, str):
+        return stop(DecisionStatus.UNKNOWN, "置換能力が適用されるイベント種別を確認できません")
     if not leave_or_loss_event_confirmed:
         return stop(DecisionStatus.UNKNOWN, "離脱または敗北イベントが確認されていません")
     if not printed_replacement_ability_checked:
@@ -338,8 +363,8 @@ def plan_quaon_gerdo_leave_replacement(
         player_id, composition_id, battle_zone_id, graveyard_zone_id, deck_zone_id,
     )):
         return stop(DecisionStatus.UNKNOWN, "プレイヤー・構成・ゾーンを特定できません")
-    if game_state.validate_structure():
-        return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しました")
+    if not _has_valid_game_state(game_state):
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態が不正または構造検査に失敗しました")
 
     composition = next(
         (item for item in game_state.compositions if item.composition_id == composition_id),
@@ -405,10 +430,8 @@ def validate_dimension_assembly(
         return stop(DecisionStatus.UNKNOWN, "指定ゾーンまたは合体後カード定義の確認が未完了です")
     if not isinstance(recipe, DimensionAssemblyRecipe) or recipe.validate():
         return stop(DecisionStatus.UNKNOWN, "公式合体レシピが不完全または未検証です")
-    if not callable(getattr(game_state, "validate_structure", None)):
-        return stop(DecisionStatus.UNKNOWN, "ゲーム状態を検証できません")
-    if game_state.validate_structure():
-        return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しました")
+    if not _has_valid_game_state(game_state):
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態が不正または構造検査に失敗しました")
     if (not isinstance(selected_instance_ids, tuple)
             or not selected_instance_ids
             or any(not isinstance(value, str) or not value.strip()
