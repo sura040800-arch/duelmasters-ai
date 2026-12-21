@@ -34,7 +34,7 @@ def advance_integrated_turn(
 ) -> TurnAdvanceResult:
     """Advance turn and state together, or leave both unchanged."""
     from duelmasters_ai.game.state import GameState
-    source = "総合ゲームルール Ver.1.54 500.1-500.2, 500.5, 512.1"
+    source = "総合ゲームルール Ver.1.55 500.1-500.2, 500.5, 512.1"
 
     def stop(status, reason):
         return TurnAdvanceResult(RuleDecision(status, reason, source), game_state, cursor)
