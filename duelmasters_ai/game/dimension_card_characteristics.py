@@ -1,6 +1,6 @@
-"""Dimension Card characteristic views grounded in Ver.1.55 823 and official Q&A 49932.
+"""Dimension Card characteristic views grounded in Ver.1.55 823 and official Q&A 49932-49933.
 
-These projections expose only card types and civilizations. They do not
+These projections expose card types, civilizations, and the officially defined standalone card name. They do not
 authorize execution, infer costs/names/tribes, pay mana, or assemble cards.
 """
 from .card_definition import CardFaceDefinition
@@ -81,6 +81,21 @@ def project_dimension_card_in_zone(
         card_types=tuple(dict.fromkeys(spell_face.card_types + cell_face.card_types)),
         civilizations=tuple(dict.fromkeys(spell_face.civilizations + cell_face.civilizations)),
     )
+
+
+def project_dimension_card_name(
+    *,
+    spell_face: CardFaceDefinition,
+    cell_face: CardFaceDefinition,
+) -> str | None:
+    """Q&A 49933: a standalone Dimension Card is named by its Spell side only."""
+    if not _valid_face(spell_face) or not _valid_face(cell_face):
+        return None
+    if DIMENSION_SPELL not in spell_face.card_types or DIMENSION_CELL not in cell_face.card_types:
+        return None
+    if spell_face.face_id == cell_face.face_id:
+        return None
+    return spell_face.name
 
 
 def project_dimension_spell_face(
