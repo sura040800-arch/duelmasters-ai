@@ -339,7 +339,7 @@ class GameState:
                         else:
                             member_ids.add(instance_id)
                         if isinstance(instance_id, str) and instance_id not in known_instance_ids:
-                            errors.append("存在しない物理カードが composition に含まれています")
+                            errors.append("component instance ID が不明です（存在しない物理カード）")
                 if not isinstance(composition.links, tuple):
                     errors.append("composition links は tuple である必要があります")
                     continue
