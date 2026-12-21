@@ -7,7 +7,7 @@ payment instructions must be resolved before calling this function.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -128,16 +128,19 @@ def pay_mana_cost(
     if len(selected) != expected_count:
         return stop(DecisionStatus.ILLEGAL, "必要な文明と数値コストを満たす最小枚数を超えてタップしています")
 
+    # Preserve every observed card field and every unrelated GameState relation.
     new_mana_cards = tuple(
-        type(card)(card.instance_id, card.card_definition_id, card.owner_id,
-                   tapped=(card.instance_id in selected))
+        replace(card, tapped=(card.instance_id in selected))
         for card in mana.cards
     )
-    new_mana = ZoneState(mana.zone_id, new_mana_cards, mana.owner_id)
+    new_mana = replace(mana, cards=new_mana_cards)
     new_zones = tuple(new_mana if z.zone_id == mana_zone_id else z
                       for z in game_state.zones)
-    updated = GameState(game_state.players, new_zones,
-                        game_state.active_player_id, game_state.revision + 1)
+    updated = replace(
+        game_state,
+        zones=new_zones,
+        revision=game_state.revision + 1,
+    )
     if updated.validate_structure():
         return stop(DecisionStatus.UNKNOWN, "支払い後のゲーム状態が不整合です")
     return ManaPaymentResult(
