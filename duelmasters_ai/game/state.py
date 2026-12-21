@@ -84,6 +84,7 @@ class CardComposition:
     component_instance_ids: tuple[str, ...]
     links: tuple[CardLink, ...] = ()
     effective_face_id: str | None = None
+    controller_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -318,6 +319,11 @@ class GameState:
                     composition_ids.add(composition.composition_id)
                 if not isinstance(composition.structure_kind, str) or not composition.structure_kind.strip():
                     errors.append(f"composition {composition.composition_id}: structure_kind が空または不正です")
+                if composition.controller_id is not None and (
+                    not isinstance(composition.controller_id, str)
+                    or composition.controller_id not in player_id_set
+                ):
+                    errors.append(f"composition {composition.composition_id}: controller_id が不明です")
                 if not isinstance(composition.component_instance_ids, tuple):
                     errors.append(f"composition {composition.composition_id}: component_instance_ids は tuple である必要があります")
                     member_ids: set[str] = set()
