@@ -1,4 +1,4 @@
-"""Attack-declaration trigger ordering from Comprehensive Game Rules Ver.1.54, 506.3a-e.
+"""Attack-declaration trigger ordering from Comprehensive Game Rules Ver.1.55, 506.3a-e.
 
 Caller supplies triggers detected from the declaration-time snapshot and current
 non-turn-player eligibility. This module orders declarations/resolutions only.
@@ -8,7 +8,7 @@ from enum import Enum
 
 from .status import DecisionStatus, RuleDecision
 
-SOURCE = "総合ゲームルール Ver.1.54 506.3a-e"
+SOURCE = "総合ゲームルール Ver.1.55 506.3a-e"
 
 
 class AttackTriggerPhase(str, Enum):
