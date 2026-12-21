@@ -5,6 +5,7 @@ authorize execution, infer costs/names/tribes, pay mana, or assemble cards.
 """
 from .card_definition import CardFaceDefinition
 from .static_continuous_effects import ElementCharacteristics
+from ..rules.status import DecisionStatus, RuleDecision
 
 SOURCE_RULES = "総合ゲームルール Ver.1.55 823.1a-823.2a"
 SOURCE_QA = "公式Q&A 49932: https://dm.takaratomy.co.jp/rule/qa/49932/"
@@ -96,6 +97,24 @@ def project_dimension_spell_face(
         instance_id, zone_id,
         card_types=spell_face.card_types,
         civilizations=spell_face.civilizations,
+    )
+
+
+def evaluate_dimension_cell_standalone_execution(
+    *,
+    cell_face: CardFaceDefinition,
+) -> RuleDecision:
+    """823.1b: a verified Dimension Cell cannot be executed by itself."""
+    if not _valid_face(cell_face) or DIMENSION_CELL not in cell_face.card_types:
+        return RuleDecision(
+            DecisionStatus.UNKNOWN,
+            "ディメンジョン・セル面であることを確認できません",
+            SOURCE_RULES,
+        )
+    return RuleDecision(
+        DecisionStatus.ILLEGAL,
+        "総合ルール823.1bにより、ディメンジョン・セル単独では実行できません",
+        SOURCE_RULES,
     )
 
 
