@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     from duelmasters_ai.game.turn import TurnCursor
 
 from .status import DecisionStatus, RuleDecision
-from .turn_start_flow import TurnStartPhase
+from .turn_start_flow import TurnStartFlow, TurnStartPhase
 from .turn_start_session import TurnStartSession
 
 
@@ -44,9 +44,7 @@ def advance_after_turn_start(
         return stop(DecisionStatus.UNKNOWN, "ターンカーソルの内部情報が不正です")
     if not isinstance(session.game_state, GameState) or session.game_state.validate_structure():
         return stop(DecisionStatus.UNKNOWN, "ターン開始セッションのゲーム状態が不正です")
-    if not isinstance(session.flow, type(__import__(
-        "duelmasters_ai.rules.turn_start_flow", fromlist=["TurnStartFlow"]
-    ).TurnStartFlow())) or not session.flow._valid_state():
+    if not isinstance(session.flow, TurnStartFlow) or not session.flow._valid_state():
         return stop(DecisionStatus.UNKNOWN, "ターン開始フローの内部状態が不正です")
     if turn.step is not TurnStep.TURN_START:
         return stop(DecisionStatus.ILLEGAL, "ターン開始ステップではありません")
