@@ -41,7 +41,7 @@ class TurnStartSessionTests(unittest.TestCase):
         self.assertFalse(result.session.game_state.zones[0].cards[1].tapped)
         self.assertTrue(result.session.game_state.zones[0].cards[0].tapped)
         blocked = collect_session_turn_start_triggers(
-            result.session, count=0, detection_complete=True)
+            result.session, count=0, detection_complete=True, eligibility_verified=True)
         self.assertEqual(blocked.decision.status, DecisionStatus.UNKNOWN)
 
     def test_silent_skill_requires_confirmed_resolution(self):
@@ -60,7 +60,7 @@ class TurnStartSessionTests(unittest.TestCase):
         session = resolve_session_silent_skill(
             session, "silent", effect_resolution_confirmed=True).session
         session = collect_session_turn_start_triggers(
-            session, count=2, detection_complete=True).session
+            session, count=2, detection_complete=True, eligibility_verified=True).session
         first = resolve_session_turn_start_trigger(session, resolution_confirmed=True)
         self.assertEqual(first.session.flow.phase, TurnStartPhase.TURN_START_TRIGGER_RESOLUTION)
         second = resolve_session_turn_start_trigger(first.session, resolution_confirmed=True)
