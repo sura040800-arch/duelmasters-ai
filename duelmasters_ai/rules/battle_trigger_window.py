@@ -6,7 +6,7 @@ must be explicitly verified by the caller.
 """
 from dataclasses import dataclass
 
-from .effect_ordering import EffectClass, EffectQueue
+from .effect_ordering import EffectClass, EffectQueue, PendingEffect
 from .status import DecisionStatus, RuleDecision
 
 SOURCE = "総合ゲームルール Ver.1.55 101.4a; 701.13b; 701.13d"
@@ -26,8 +26,8 @@ class BattleTriggerWindow:
             raise ValueError("ターンプレイヤーと非ターンプレイヤーを正しく指定してください")
 
     def collect_initial(self, triggers: tuple, *, detection_complete: bool):
-        if self.initial_detection_complete:
-            return _unknown("初回の誘発能力収集は既に完了しています"), self
+        if self.initial_detection_complete or self.queue.pending or self.queue.resolving_effect_id is not None:
+            return _unknown("初回の誘発能力収集を開始できる状態ではありません"), self
         if not detection_complete:
             return _unknown("バトル結果による誘発能力を完全に検出できていません"), self
         return self._append(triggers, mark_initial=True)
@@ -40,7 +40,7 @@ class BattleTriggerWindow:
             self.queue.turn_player_id, self.queue.non_turn_player_id,
         }
         for trigger in triggers:
-            if not hasattr(trigger, "trigger_id") or not hasattr(trigger, "controller_id") or not hasattr(trigger, "effect_class"):
+            if not isinstance(trigger, PendingEffect):
                 return "誘発能力データの形式が不正です"
             if not isinstance(trigger.trigger_id, str) or not trigger.trigger_id.strip():
                 return "誘発能力IDが空または不正です"
