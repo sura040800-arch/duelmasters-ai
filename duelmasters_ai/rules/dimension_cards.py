@@ -91,6 +91,42 @@ class DimensionAssemblyRecipe:
         return tuple(errors)
 
 
+QUAON_GERDO_COMPONENT_DEFINITIONS = (
+    "dm26rp4-SEC001",  # 久遠の本質の光芒
+    "dm26rp4-SEC002",  # 久遠の本質の湧水
+    "dm26rp4-SEC003",  # 久遠の本質の燎火
+    "dm26rp4-SPR005",  # 久遠の本質の霊脈
+)
+QUAON_GERDO_COMBINED_DEFINITION = "dm26rp4-quaon-gerdo-combined"
+QUAON_GERDO_COMBINED_FACE = "combined"
+QUAON_GERDO_SOURCE = (
+    "公式Q&A 49932; 総合ルールVer.1.55 823.2; "
+    "公式カード情報 DM26RP4 ㊙1-3/㊙24, SPR5/SPR5"
+)
+
+
+def quaon_gerdo_assembly_recipe(graveyard_zone_id: str) -> DimensionAssemblyRecipe:
+    """Return the specifically verified four-card Graveyard recipe for Quaon Gerdo.
+
+    The component IDs are official card-record IDs. Alternate printings or
+    normalized catalog aliases must be mapped by a separately verified catalog
+    layer; they are not guessed here.
+    """
+    return DimensionAssemblyRecipe(
+        recipe_id="dm26rp4-quaon-gerdo-graveyard-assembly",
+        components=tuple(
+            DimensionComponent(card_id, graveyard_zone_id)
+            for card_id in QUAON_GERDO_COMPONENT_DEFINITIONS
+        ),
+        combined_card_definition_id=QUAON_GERDO_COMBINED_DEFINITION,
+        combined_face_id=QUAON_GERDO_COMBINED_FACE,
+        effective_cost=1,
+        required_civilizations=("闇",),
+        official_recipe_verified=True,
+        source_reference=QUAON_GERDO_SOURCE,
+    )
+
+
 @dataclass(frozen=True)
 class DimensionAssemblyPlan:
     decision: RuleDecision
@@ -100,6 +136,47 @@ class DimensionAssemblyPlan:
     combined_face_id: str | None = None
     effective_cost: int | None = None
     required_civilizations: tuple[str, ...] = ()
+
+
+def validate_quaon_gerdo_assembly(
+    game_state,
+    *,
+    player_id: str,
+    graveyard_zone_id: str,
+    selected_instance_ids: tuple[str, ...],
+) -> DimensionAssemblyPlan:
+    """Verify the official four-card recipe is present in its owner's Graveyard.
+
+    This produces only a preflight plan. It does not pay the one Dark mana,
+    create the combined permanent, move component cards, or resolve abilities.
+    """
+    def stop(status: DecisionStatus, reason: str) -> DimensionAssemblyPlan:
+        return DimensionAssemblyPlan(RuleDecision(status, reason, SOURCE))
+
+    if not isinstance(player_id, str) or not player_id.strip():
+        return stop(DecisionStatus.UNKNOWN, "実行プレイヤーを確認できません")
+    if not isinstance(graveyard_zone_id, str) or not graveyard_zone_id.strip():
+        return stop(DecisionStatus.UNKNOWN, "墓地ゾーンを確認できません")
+    if game_state.validate_structure():
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しました")
+
+    zones = {zone.zone_id: zone for zone in game_state.zones}
+    graveyard = zones.get(graveyard_zone_id)
+    if graveyard is None:
+        return stop(DecisionStatus.UNKNOWN, "指定された墓地ゾーンが存在しません")
+    if graveyard.owner_id != player_id:
+        return stop(DecisionStatus.ILLEGAL, "合体素材は自分の墓地にある必要があります")
+    if any(card.owner_id != player_id for card in graveyard.cards):
+        return stop(DecisionStatus.UNKNOWN, "墓地内カードの所有者情報が一致しません")
+
+    recipe = quaon_gerdo_assembly_recipe(graveyard_zone_id)
+    return validate_dimension_assembly(
+        game_state,
+        recipe=recipe,
+        selected_instance_ids=selected_instance_ids,
+        zone_requirements_checked=True,
+        combined_definition_checked=True,
+    )
 
 
 def validate_dimension_assembly(
