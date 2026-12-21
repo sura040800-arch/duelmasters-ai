@@ -8,8 +8,39 @@ from collections import Counter
 from dataclasses import dataclass
 
 from .status import DecisionStatus, RuleDecision
+from ..game.card_definition import CardFaceDefinition
 
 SOURCE = "総合ゲームルール Ver.1.55 823.1-823.2a"
+
+
+DIMENSION_CELL = "ディメンジョン・セル"
+
+
+def evaluate_dimension_cell_standalone_execution(
+    *,
+    cell_face: CardFaceDefinition,
+) -> RuleDecision:
+    """823.1b: a verified Dimension Cell cannot be executed by itself."""
+    try:
+        valid = (
+            isinstance(cell_face, CardFaceDefinition)
+            and isinstance(cell_face.card_types, tuple)
+            and DIMENSION_CELL in cell_face.card_types
+            and not cell_face.validate()
+        )
+    except (AttributeError, TypeError, ValueError):
+        valid = False
+    if not valid:
+        return RuleDecision(
+            DecisionStatus.UNKNOWN,
+            "ディメンジョン・セル面であることを確認できません",
+            SOURCE,
+        )
+    return RuleDecision(
+        DecisionStatus.ILLEGAL,
+        "総合ルール823.1bにより、ディメンジョン・セル単独では実行できません",
+        SOURCE,
+    )
 
 
 @dataclass(frozen=True)
