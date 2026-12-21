@@ -156,9 +156,9 @@ class GameState:
             if zone.owner_id is not None and (
                 not isinstance(zone.owner_id, str) or zone.owner_id not in set(player_ids)
             ):
-                errors.append(f"ゾーン {zone.zone_id}: owner_id が不明です")
+                errors.append("ゾーン owner_id が不明です")
             if not isinstance(zone.cards, tuple):
-                errors.append(f"ゾーン {zone.zone_id}: cards は tuple である必要があります")
+                errors.append("ゾーン cards は tuple である必要があります")
             else:
                 valid_zones.append(zone)
         if len(zone_ids) != len(set(zone_ids)):
@@ -171,7 +171,7 @@ class GameState:
                 continue
             for card in zone.cards:
                 if not isinstance(card, CardInstance):
-                    errors.append(f"ゾーン {zone.zone_id}: 不正なカード要素があります")
+                    errors.append("ゾーンに不正なカード要素があります")
                     continue
                 if not isinstance(card.instance_id, str) or not card.instance_id.strip():
                     errors.append("card instance_id が空または不正です")
