@@ -203,6 +203,7 @@ def register_quaon_gerdo_composition(
     component_instance_ids: tuple[str, ...],
     summon_completed: bool,
     combined_face_checked: bool,
+    controller_verified: bool,
 ) -> DimensionCompositionResult:
     """Register the four physical cards as one observed Dimension Super Creature.
 
@@ -216,6 +217,8 @@ def register_quaon_gerdo_composition(
         return stop(DecisionStatus.ILLEGAL, "合体召喚の完了が確認されていません")
     if not combined_face_checked:
         return stop(DecisionStatus.UNKNOWN, "合体後の公式カード面を確認できていません")
+    if not controller_verified:
+        return stop(DecisionStatus.UNKNOWN, "合体クリーチャーのコントローラーを確認できていません")
     if (not isinstance(player_id, str) or not player_id.strip()
             or not isinstance(composition_id, str) or not composition_id.strip()
             or not isinstance(battle_zone_id, str) or not battle_zone_id.strip()):
@@ -251,6 +254,7 @@ def register_quaon_gerdo_composition(
         structure_kind="dimension-super-creature",
         component_instance_ids=tuple(component_instance_ids),
         effective_face_id=QUAON_GERDO_COMBINED_FACE,
+        controller_id=player_id,
     )
     updated = replace(
         game_state,
@@ -322,6 +326,8 @@ def plan_quaon_gerdo_leave_replacement(
     )
     if composition is None or composition.structure_kind != "dimension-super-creature":
         return stop(DecisionStatus.UNKNOWN, "対象のディメンジョン合体構成を確認できません")
+    if composition.controller_id != player_id:
+        return stop(DecisionStatus.UNKNOWN, "置換能力を使うプレイヤーとクリーチャーのコントローラーが一致しません")
     if len(composition.component_instance_ids) != 4:
         return stop(DecisionStatus.UNKNOWN, "合体構成が公式の4枚構成と一致しません")
 
