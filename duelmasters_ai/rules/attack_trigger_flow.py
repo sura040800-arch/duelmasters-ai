@@ -59,19 +59,21 @@ class AttackTriggerFlow:
             return self, _unknown("使用宣言の確認が完了していません")
         if self.phase is AttackTriggerPhase.TURN_PLAYER_DECLARATIONS and not self.declaration_snapshot_verified:
             return self, _unknown("506.3aの攻撃宣言時点の特性確認が必要です")
-        if len(set(effect_ids)) != len(effect_ids) or any(not x.strip() for x in effect_ids):
+        if (not isinstance(effect_ids, tuple)
+                or any(not isinstance(x, str) or not x.strip() for x in effect_ids)
+                or len(set(effect_ids)) != len(effect_ids)):
             return self, _unknown("効果IDが重複または不正です")
         if self.phase is AttackTriggerPhase.TURN_PLAYER_DECLARATIONS:
             flow = AttackTriggerFlow(self.turn_player_id, self.non_turn_player_id,
                                      AttackTriggerPhase.TURN_PLAYER_EFFECTS,
-                                     self.turn_effects, self.non_turn_effects,
+                                     effect_ids, self.non_turn_effects,
                                      declaration_snapshot_verified=True)
         else:
-            phase = (AttackTriggerPhase.NON_TURN_PLAYER_EFFECTS if self.non_turn_effects
+            phase = (AttackTriggerPhase.NON_TURN_PLAYER_EFFECTS if effect_ids
                      else AttackTriggerPhase.COMPLETE)
             flow = AttackTriggerFlow(self.turn_player_id, self.non_turn_player_id, phase,
-                                     self.turn_effects, self.non_turn_effects,
-                                     self.resolved_turn, self.resolved_non_turn,
+                                     self.turn_effects, effect_ids,
+                                     self.resolved_turn, (),
                                      declaration_snapshot_verified=True)
         return flow, _legal("任意使用の宣言段階を完了しました")
 
