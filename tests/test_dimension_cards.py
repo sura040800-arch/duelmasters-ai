@@ -150,8 +150,10 @@ class QuaonGerdoOfficialRecipeTests(unittest.TestCase):
         )
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
 
-    def test_card_not_owned_by_player_fails_closed(self):
-        broken = GameState(
+    def test_component_owner_does_not_override_its_graveyard_zone(self):
+        # Rule 823.2 specifies the player's Graveyard zone, not an additional
+        # original-owner restriction on each physical card.
+        mixed_owner_state = GameState(
             self.state.players,
             (
                 ZoneState(
@@ -160,20 +162,21 @@ class QuaonGerdoOfficialRecipeTests(unittest.TestCase):
                         CardInstance("q1", "dm26rp4-SEC001", "p1"),
                         CardInstance("q2", "dm26rp4-SEC002", "p1"),
                         CardInstance("q3", "dm26rp4-SEC003", "p1"),
-                        CardInstance("q4", "dm26rp4-SPR005", "p2"),
+                        CardInstance("q4", "dm26rp4-SEC004", "p2"),
                     ),
                     "p1",
                 ),
+                self.state.zones[1],
             ),
             "p1",
         )
         result = validate_quaon_gerdo_assembly(
-            broken,
+            mixed_owner_state,
             player_id="p1",
             graveyard_zone_id=self.graveyard_id,
             selected_instance_ids=self.card_ids,
         )
-        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
 
 
 class DimensionAssemblyValidationTests(unittest.TestCase):
