@@ -126,5 +126,72 @@ class QuaonGerdoAttackPreflightTests(unittest.TestCase):
         self.assertEqual(state.revision, 0)
 
 
+    def test_resolver_moves_three_selected_cards_in_opponent_order(self):
+        from duelmasters_ai.rules.quaon_gerdo_attack import resolve_quaon_gerdo_attack_ability
+
+        state = GameState(
+            self.state.players,
+            (
+                self.state.zones[0],
+                self.state.zones[1],
+                self.state.zones[2],
+                ZoneState("p2-deck", (CardInstance("top", "card", "p2"),), "p2"),
+            ),
+            "p1",
+        )
+        result = resolve_quaon_gerdo_attack_ability(
+            state,
+            opponent_id="p2",
+            battle_zone_id="battle",
+            hand_zone_id="p2-hand",
+            mana_zone_id="p2-mana",
+            deck_zone_id="p2-deck",
+            selected_element_instance_id="element",
+            selected_hand_instance_id="hand",
+            selected_mana_instance_id="mana",
+            bottom_deck_order=("mana", "element", "hand"),
+            attack_trigger_confirmed=True,
+            official_card_text_checked=True,
+            zone_identities_checked=True,
+            selected_element_type_verified=True,
+            effect_resolution_complete=True,
+            destination_rule_checked=True,
+            replacement_effects_checked=True,
+            no_replacement_applies=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        deck = next(z for z in result.game_state.zones if z.zone_id == "p2-deck")
+        self.assertEqual(tuple(c.instance_id for c in deck.cards),
+                         ("top", "mana", "element", "hand"))
+        self.assertEqual(state.revision, 0)
+        self.assertEqual(result.game_state.revision, 1)
+
+    def test_resolver_does_not_move_cards_when_replacement_status_is_unknown(self):
+        from duelmasters_ai.rules.quaon_gerdo_attack import resolve_quaon_gerdo_attack_ability
+
+        result = resolve_quaon_gerdo_attack_ability(
+            self.state,
+            opponent_id="p2",
+            battle_zone_id="battle",
+            hand_zone_id="p2-hand",
+            mana_zone_id="p2-mana",
+            deck_zone_id="p2-deck",
+            selected_element_instance_id="element",
+            selected_hand_instance_id="hand",
+            selected_mana_instance_id="mana",
+            bottom_deck_order=("element", "hand", "mana"),
+            attack_trigger_confirmed=True,
+            official_card_text_checked=True,
+            zone_identities_checked=True,
+            selected_element_type_verified=True,
+            effect_resolution_complete=True,
+            destination_rule_checked=True,
+            replacement_effects_checked=False,
+            no_replacement_applies=False,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
+
 if __name__ == "__main__":
     unittest.main()
