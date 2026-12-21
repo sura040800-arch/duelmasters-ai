@@ -22,7 +22,14 @@ def _valid_identity(instance_id: str, zone_id: str) -> bool:
 
 def _valid_face(face: CardFaceDefinition) -> bool:
     try:
-        return isinstance(face, CardFaceDefinition) and not face.validate()
+        return (
+            isinstance(face, CardFaceDefinition)
+            and isinstance(face.card_types, tuple)
+            and all(isinstance(x, str) and x.strip() for x in face.card_types)
+            and isinstance(face.civilizations, tuple)
+            and all(isinstance(x, str) and x.strip() for x in face.civilizations)
+            and not face.validate()
+        )
     except (AttributeError, TypeError, ValueError):
         return False
 
