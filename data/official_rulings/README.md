@@ -9,3 +9,8 @@ A record may be marked `verified` only after its official detail page or full of
 Records 49912-49931 now have individually verified source records. In particular, records 49924-49930 were previously left `listed_unverified`; on 2026-12-22 their official detail pages were opened directly and each answer was checked against the official page. Their verification status now reflects source review only, not implementation in the game engine.
 
 Do not infer answers from question wording, neighboring Q&A, card text, or numeric IDs. If an official answer cannot be read and checked, preserve UNKNOWN. Engine support remains separate from source verification. On 2026-12-22, official Dimension Card Q&A 49932 and 49933 were also opened individually, their question/answer text checked, and registered as verified source records.
+
+
+## Official card-text records
+
+Card-specific printed text that has been checked directly against the official card detail page may be stored separately from Q&A records. For example, `card_quaon_gerdo.json` records the official optional replacement text for 《境界主クゥオーン・ゲルド》 and its official alternate printing. This is a card-text source record, not an official Q&A ruling and not proof of engine implementation. Interpretive boundaries, especially multi-card departure under rule 109.2b and replacement ordering under rules 101.5/609, remain separate.
