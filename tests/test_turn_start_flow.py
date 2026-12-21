@@ -95,7 +95,7 @@ class TurnStartFlowTests(unittest.TestCase):
         flow, _ = TurnStartFlow().submit_untap_result(self.legal_untap())
         for count in (True, "1", -1):
             next_flow, result = flow.collect_turn_start_triggers(
-                count=count, detection_complete=True
+                count=count, detection_complete=True, eligibility_verified=True
             )
             self.assertEqual(result.status, DecisionStatus.UNKNOWN)
             self.assertEqual(next_flow, flow)
@@ -113,7 +113,7 @@ class TurnStartFlowTests(unittest.TestCase):
     def test_non_boolean_detection_confirmation_is_rejected(self):
         flow, _ = TurnStartFlow().submit_untap_result(self.legal_untap())
         next_flow, result = flow.collect_turn_start_triggers(
-            count=0, detection_complete=1
+            count=0, detection_complete=1, eligibility_verified=True
         )
         self.assertEqual(result.status, DecisionStatus.UNKNOWN)
         self.assertEqual(next_flow, flow)
