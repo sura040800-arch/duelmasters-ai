@@ -185,7 +185,9 @@ class GameState:
                     errors.append(f"カード {card.instance_id}: owner_id が不明です")
                 if not isinstance(card.tapped, bool):
                     errors.append(f"カード {card.instance_id}: tapped が bool ではありません")
-                if card.physical_orientation not in ("vertical", "horizontal", "inverted"):
+                if not isinstance(card.physical_orientation, str) or card.physical_orientation not in (
+                    "vertical", "horizontal", "inverted"
+                ):
                     errors.append(f"カード {card.instance_id}: physical_orientation が不正です")
                 if card.current_face_id is not None and (
                     not isinstance(card.current_face_id, str) or not card.current_face_id.strip()
