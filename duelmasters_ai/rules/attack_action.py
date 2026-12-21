@@ -12,7 +12,7 @@ from .status import DecisionStatus, RuleDecision
 if TYPE_CHECKING:
     from duelmasters_ai.game.state import GameState
 
-SOURCE = "総合ゲームルール Ver.1.54 506.1-506.2"
+SOURCE = "総合ゲームルール Ver.1.55 506.1-506.2"
 
 
 @dataclass(frozen=True)
