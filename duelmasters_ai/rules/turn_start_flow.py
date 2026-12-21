@@ -104,13 +104,17 @@ class TurnStartFlow:
         phase = TurnStartPhase.SILENT_SKILL_RESOLUTION if remaining else TurnStartPhase.TURN_START_TRIGGER_COLLECTION
         return TurnStartFlow(phase, remaining), RuleDecision(DecisionStatus.LEGAL, "サイレントスキルの解決完了を記録", _SOURCE)
 
-    def collect_turn_start_triggers(\n        self, *, count: int, detection_complete: bool, eligibility_verified: bool\n    ) -> tuple["TurnStartFlow", RuleDecision]:
+    def collect_turn_start_triggers(
+        self, *, count: int, detection_complete: bool, eligibility_verified: bool
+    ) -> tuple["TurnStartFlow", RuleDecision]:
         if not self._valid_state():
             return self, self._unknown("ターン開始フローの内部状態が不正です")
         if self.phase is not TurnStartPhase.TURN_START_TRIGGER_COLLECTION:
             return self, self._unknown("ターン開始時能力の収集段階ではありません")
         if not isinstance(detection_complete, bool) or not detection_complete:
             return self, self._unknown("ターン開始時能力を完全に検出できていません")
+        if not isinstance(eligibility_verified, bool) or not eligibility_verified:
+            return self, self._unknown("501.2aに基づく誘発可否の確認が完了していません")
         if isinstance(count, bool) or not isinstance(count, int) or count < 0:
             return self, self._unknown("ターン開始時能力の待機数が不正です")
         phase = TurnStartPhase.TURN_START_TRIGGER_RESOLUTION if count else TurnStartPhase.COMPLETE
