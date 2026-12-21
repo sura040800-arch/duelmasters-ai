@@ -5,6 +5,7 @@ from duelmasters_ai.rules.dimension_cards import (
     DimensionAssemblyRecipe, DimensionComponent, validate_dimension_assembly,
 )
 from duelmasters_ai.rules.status import DecisionStatus
+from duelmasters_ai.rules.dimension_cards import evaluate_dimension_cell_standalone_execution
 
 
 class DimensionAssemblyValidationTests(unittest.TestCase):
@@ -43,6 +44,21 @@ class DimensionAssemblyValidationTests(unittest.TestCase):
         )
         args.update(kwargs)
         return validate_dimension_assembly(self.state, **args)
+
+    def test_dimension_cell_cannot_be_executed_alone(self):
+        cell = CardFaceDefinition(
+            "cell", "表示用ラベル", ("ディメンジョン・セル",), ("闇",)
+        )
+        decision = evaluate_dimension_cell_standalone_execution(cell_face=cell)
+        self.assertEqual(decision.status, DecisionStatus.ILLEGAL)
+        self.assertIn("823.1b", decision.reason)
+
+    def test_unverified_face_does_not_produce_illegal_decision(self):
+        non_cell = CardFaceDefinition(
+            "spell", "呪文", ("ディメンジョン呪文",), ("光",), cost=5
+        )
+        decision = evaluate_dimension_cell_standalone_execution(cell_face=non_cell)
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
 
     def test_verified_recipe_and_matching_cards_produce_plan_only(self):
         result = self.validate()
