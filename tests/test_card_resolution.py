@@ -100,13 +100,16 @@ class CardResolutionTests(unittest.TestCase):
             (
                 ZoneState("stack", (CardInstance("c1", "def1", "p1"),
                                     CardInstance("host", "host-def", "p1"),
-                                    CardInstance("aura", "aura-def", "p1")), "p1"),
+                                    CardInstance("aura", "aura-def", "p1"),
+                                    CardInstance("weapon", "weapon-def", "p1"),
+                                    CardInstance("weapon-host", "host-def", "p1")), "p1"),
                 ZoneState("battle", (), None),
                 ZoneState("graveyard", (), "p1"),
             ),
             "p1",
             compositions=(CardComposition("unrelated", "other", ("host",)),),
             aura_attachments=(AuraAttachment("aura", "host", 0),),
+            weapon_attachments=(WeaponAttachment("weapon", "weapon-host"),),
         )
         result = move_resolved_card(
             state, player_id="p1", card_instance_id="c1",
@@ -118,6 +121,7 @@ class CardResolutionTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
         self.assertEqual(result.game_state.compositions, state.compositions)
         self.assertEqual(result.game_state.aura_attachments, state.aura_attachments)
+        self.assertEqual(result.game_state.weapon_attachments, state.weapon_attachments)
 
     def test_host_leaving_battle_zone_detaches_but_keeps_crossgear_in_battle(self):
         host = CardInstance("host", "creature-def", "p1")
