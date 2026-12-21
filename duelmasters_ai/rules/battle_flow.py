@@ -1,4 +1,4 @@
-"""Battle sequencing from Comprehensive Game Rules Ver.1.54, 701.13a-e.
+"""Battle sequencing from Comprehensive Game Rules Ver.1.55, 701.13a-e.
 
 This is a control-flow gate. It does not calculate modified power, detect abilities,
 apply destruction replacements, or move cards between zones.
