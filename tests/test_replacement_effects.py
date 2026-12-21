@@ -19,7 +19,7 @@ class ReplacementEffectTests(unittest.TestCase):
         decision, updated = window.register_candidate(
             effect_id, controller, f"source-{effect_id}",
             applicability_verified=True,
-            applicability_reference="総合ゲームルール Ver.1.54 101.5b / 個別裁定確認済み",
+            applicability_reference="総合ゲームルール Ver.1.55 101.5b / 公式Q&A 49913",
         )
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
         return updated
