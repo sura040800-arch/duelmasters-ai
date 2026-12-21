@@ -157,6 +157,39 @@ CORE_RULE_REFERENCES: tuple[RuleReference, ...] = (
 )
 
 
+def validate_rule_catalog(
+    references: tuple[RuleReference, ...] = CORE_RULE_REFERENCES,
+) -> tuple[str, ...]:
+    """Validate catalog metadata without inferring any rule behavior.
+
+    Invalid containers, entries, fields, coverage values, and duplicate
+    section keys are reported as structural errors. This does not establish
+    that a referenced rule was interpreted correctly or implemented.
+    """
+    if not isinstance(references, tuple):
+        return ("rule references は tuple である必要があります",)
+
+    errors: list[str] = []
+    seen_sections: set[str] = set()
+    for index, reference in enumerate(references):
+        if not isinstance(reference, RuleReference):
+            errors.append(f"rule reference[{index}] が不正です")
+            continue
+        if not isinstance(reference.section, str) or not reference.section.strip():
+            errors.append(f"rule reference[{index}] の section が不正です")
+        elif reference.section in seen_sections:
+            errors.append(f"rule reference[{index}] の section が重複しています")
+        else:
+            seen_sections.add(reference.section)
+        if not isinstance(reference.topic, str) or not reference.topic.strip():
+            errors.append(f"rule reference[{index}] の topic が不正です")
+        if not isinstance(reference.coverage, Coverage):
+            errors.append(f"rule reference[{index}] の coverage が不正です")
+        if not isinstance(reference.note, str):
+            errors.append(f"rule reference[{index}] の note が不正です")
+    return tuple(errors)
+
+
 def get_rule_reference(section: str) -> RuleReference | None:
     """Find an exact section reference; malformed input and absence return None."""
     if not isinstance(section, str) or not section.strip():
