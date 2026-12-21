@@ -314,5 +314,46 @@ class CardResolutionTests(unittest.TestCase):
         self.assertEqual(result.game_state, state)
 
 
+    def test_single_card_move_rejects_non_boolean_confirmation_values(self):
+        for field, value in (
+            ("resolution_complete", 1),
+            ("destination_rule_checked", "yes"),
+            ("movement_authorization_checked", 1),
+            ("movement_authorized", "true"),
+            ("destination_tapped", 0),
+        ):
+            with self.subTest(field=field):
+                result = self.move(**{field: value})
+                self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertEqual(result.game_state, self.state)
+
+    def test_single_card_move_rejects_malformed_identifiers_without_exception(self):
+        for field, value in (
+            ("player_id", None),
+            ("card_instance_id", 1),
+            ("source_zone_id", None),
+            ("destination_zone_id", []),
+        ):
+            with self.subTest(field=field):
+                result = self.move(**{field: value})
+                self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertEqual(result.game_state, self.state)
+
+    def test_single_card_move_rejects_missing_or_wrong_game_state(self):
+        args = dict(
+            player_id="p1", card_instance_id="c1",
+            source_zone_id="stack", destination_zone_id="graveyard",
+            resolution_complete=True, destination_rule_checked=True,
+            movement_authorization_checked=True, movement_authorized=True,
+            destination_tapped=False,
+        )
+        for invalid_state in (None, object()):
+            with self.subTest(state=type(invalid_state).__name__):
+                result = move_resolved_card(invalid_state, **args)
+                self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(result.game_state, invalid_state)
+
+
+
 if __name__ == "__main__":
     unittest.main()

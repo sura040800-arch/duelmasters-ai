@@ -40,6 +40,12 @@ def move_resolved_card(
     def stop(status, reason):
         return CardMoveResult(RuleDecision(status, reason, SOURCE), game_state)
 
+    flags = (
+        resolution_complete, destination_rule_checked,
+        movement_authorization_checked, movement_authorized, destination_tapped,
+    )
+    if any(type(flag) is not bool for flag in flags):
+        return stop(DecisionStatus.UNKNOWN, "解決・移動先・移動権限・タップ状態の確認値が不正です")
     if not resolution_complete:
         return stop(DecisionStatus.ILLEGAL, "カードの効果解決が完了していません")
     if not destination_rule_checked:
@@ -48,11 +54,15 @@ def move_resolved_card(
         return stop(DecisionStatus.UNKNOWN, "そのカードを移動させる権限・効果を確認できていません")
     if not movement_authorized:
         return stop(DecisionStatus.ILLEGAL, "カード移動を行う権限または効果がありません")
-    if not all(x.strip() for x in (player_id, card_instance_id, source_zone_id, destination_zone_id)):
+    if not all(isinstance(value, str) and value.strip() for value in (
+        player_id, card_instance_id, source_zone_id, destination_zone_id,
+    )):
         return stop(DecisionStatus.UNKNOWN, "プレイヤー・カード・ゾーンを特定できません")
     if source_zone_id == destination_zone_id:
         return stop(DecisionStatus.UNKNOWN, "移動元と移動先が同一です")
 
+    if not isinstance(game_state, GameState):
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態を検証できません")
     errors = game_state.validate_structure()
     if errors:
         return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗: " + "; ".join(errors))
