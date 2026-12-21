@@ -114,6 +114,29 @@ class CardDefinitionTests(unittest.TestCase):
         )
         self.assertTrue(CardCatalog((definition,)).validate_instances(None))
 
+    def test_catalog_rejects_iterators_that_raise_during_iteration(self):
+        definition = CardDefinition(
+            "c-1", (CardFaceDefinition("front", "カード", ("クリーチャー",)),)
+        )
+
+        def broken_iterator():
+            yield CardInstance("instance-1", "c-1", "p1")
+            raise RuntimeError("broken source")
+
+        errors = CardCatalog((definition,)).validate_instances(broken_iterator())
+        self.assertTrue(any("読み取り中にエラー" in error for error in errors))
+
+    def test_catalog_rejects_iterables_that_raise_when_started(self):
+        class BrokenIterable:
+            def __iter__(self):
+                raise RuntimeError("broken iterable")
+
+        definition = CardDefinition(
+            "c-1", (CardFaceDefinition("front", "カード", ("クリーチャー",)),)
+        )
+        errors = CardCatalog((definition,)).validate_instances(BrokenIterable())
+        self.assertTrue(any("正常に反復" in error for error in errors))
+
     def test_catalog_rejects_duplicate_instance_ids(self):
         definition = CardDefinition(
             "c-1", (CardFaceDefinition("front", "カード", ("クリーチャー",)),)
