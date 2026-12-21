@@ -4,9 +4,103 @@ from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState
 from duelmasters_ai.game.card_definition import CardFaceDefinition
 from duelmasters_ai.rules.dimension_cards import (
     DimensionAssemblyRecipe, DimensionComponent, validate_dimension_assembly,
+    quaon_gerdo_assembly_recipe, validate_quaon_gerdo_assembly,
 )
 from duelmasters_ai.rules.status import DecisionStatus
 from duelmasters_ai.rules.dimension_cards import evaluate_dimension_cell_standalone_execution
+
+
+class QuaonGerdoOfficialRecipeTests(unittest.TestCase):
+    def setUp(self):
+        self.graveyard_id = "p1-graveyard"
+        self.card_ids = ("q1", "q2", "q3", "q4")
+        recipe = quaon_gerdo_assembly_recipe(self.graveyard_id)
+        self.state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState(
+                    self.graveyard_id,
+                    tuple(
+                        CardInstance(instance_id, component.card_definition_id, "p1")
+                        for instance_id, component in zip(self.card_ids, recipe.components)
+                    ),
+                    "p1",
+                ),
+                ZoneState("p2-graveyard", (), "p2"),
+            ),
+            "p1",
+        )
+
+    def test_recipe_is_exact_four_cards_one_dark_mana(self):
+        recipe = quaon_gerdo_assembly_recipe(self.graveyard_id)
+        self.assertEqual(
+            tuple(component.card_definition_id for component in recipe.components),
+            (
+                "dm26rp4-SEC001", "dm26rp4-SEC002",
+                "dm26rp4-SEC003", "dm26rp4-SPR005",
+            ),
+        )
+        self.assertEqual(recipe.effective_cost, 1)
+        self.assertEqual(recipe.required_civilizations, ("闇",))
+        self.assertTrue(recipe.official_recipe_verified)
+
+    def test_all_four_exact_cards_in_own_graveyard_make_preflight_plan(self):
+        result = validate_quaon_gerdo_assembly(
+            self.state,
+            player_id="p1",
+            graveyard_zone_id=self.graveyard_id,
+            selected_instance_ids=self.card_ids,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.effective_cost, 1)
+        self.assertEqual(result.required_civilizations, ("闇",))
+        self.assertEqual(result.combined_card_definition_id, "dm26rp4-quaon-gerdo-combined")
+        # This is only a plan; it must not move or combine physical cards.
+        self.assertEqual(self.state.revision, 0)
+        self.assertEqual(len(self.state.zones[0].cards), 4)
+
+    def test_missing_or_wrong_component_is_not_a_valid_recipe(self):
+        result = validate_quaon_gerdo_assembly(
+            self.state,
+            player_id="p1",
+            graveyard_zone_id=self.graveyard_id,
+            selected_instance_ids=("q1", "q2", "q3"),
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+
+    def test_other_players_graveyard_is_rejected(self):
+        result = validate_quaon_gerdo_assembly(
+            self.state,
+            player_id="p1",
+            graveyard_zone_id="p2-graveyard",
+            selected_instance_ids=self.card_ids,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+
+    def test_card_not_owned_by_player_fails_closed(self):
+        broken = GameState(
+            self.state.players,
+            (
+                ZoneState(
+                    self.graveyard_id,
+                    (
+                        CardInstance("q1", "dm26rp4-SEC001", "p1"),
+                        CardInstance("q2", "dm26rp4-SEC002", "p1"),
+                        CardInstance("q3", "dm26rp4-SEC003", "p1"),
+                        CardInstance("q4", "dm26rp4-SPR005", "p2"),
+                    ),
+                    "p1",
+                ),
+            ),
+            "p1",
+        )
+        result = validate_quaon_gerdo_assembly(
+            broken,
+            player_id="p1",
+            graveyard_zone_id=self.graveyard_id,
+            selected_instance_ids=self.card_ids,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
 
 
 class DimensionAssemblyValidationTests(unittest.TestCase):
