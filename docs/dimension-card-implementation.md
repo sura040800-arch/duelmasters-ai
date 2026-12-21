@@ -40,14 +40,14 @@
 
 ## 公式Q&A 49932によるゾーン上の特性補足（2026-12-21確認）
 
-公式Q&A 49932は、ディメンジョン・カードを「カードとして」扱う場合、呪文とセル両方の特性を持つことを明示している。例として《境界主クゥオーン・ゲルド / 久遠の本質の燎火》は闇・火の多色カードとしてマナゾーンに置く際タップし、墓地では「呪文であり火でもあるカード」として扱われる。
+公式Q&A 49932は、ディメンジョン・カードを「カードとして」扱う場合、呪文とセル両方のカードタイプ・文明を持つことを明示している。例として《境界主クゥオーン・ゲルド / 久遠の本質の燎火》は闇・火の多色カードとしてマナゾーンに置く際タップし、墓地では「呪文であり火でもあるカード」として扱われる。公式Q&A 49933は、カード名を参照する場合は呪文側の名前だけを使い、セル側に別名があるものとして扱わないと明示している。
 
 - 物理カードがゾーンにある状態の特性参照：呪文面とセル面のカードタイプ・文明を合わせて参照する。
 - ディメンジョン呪文として唱える場面：823.1aに従い呪文面の特性だけを参照する。
 - 合体後：823.2aに従い合体した面の特性だけを参照し、元の呪文面の文明・タイプを混ぜない。
 - セル単独の実行は禁止（823.1b）。コスト参照時の0を、0コストで実行可能という意味に読み替えない。
 
-duelmasters_ai/game/dimension_card_characteristics.py は、上記のうちカードタイプ・文明の投影だけを実装した。コスト、名前、種族、実行可否、マナ支払い、ゾーン移動はこの投影器で判定しない。投影結果は特性情報であり、行動の合法性判定ではない。
+duelmasters_ai/game/dimension_card_characteristics.py は、カードタイプ・文明の投影と、Q&A 49933に基づく呪文側のカード名参照を実装した。コスト、種族、マナ支払い、ゾーン移動はこの投影器で判定しない。投影結果は特性情報であり、行動の合法性判定ではない。
 
 公式一次資料：
 - 総合ルール Ver.1.55 823.1a–823.2a: https://dm.takaratomy.co.jp/img/dm_rule_20261214.pdf
@@ -67,16 +67,27 @@ rules/dimension_cards.py の evaluate_dimension_cell_standalone_execution は、
 1. dm26rp4-SEC001：《久遠の本質の光芒》
 2. dm26rp4-SEC002：《久遠の本質の湧水》
 3. dm26rp4-SEC003：《久遠の本質の燎火》
-4. dm26rp4-SPR005：《久遠の本質の霊脈》
+4. dm26rp4-SEC004《久遠の本質の霊脈》、または dm26rp4-SPR005（公式別イラスト版）
 
-合体後は《境界主クゥオーン・ゲルド》。公式記載の支払いは闇文明を含む1コスト。実装した quaon_gerdo_assembly_recipe と validate_quaon_gerdo_assembly は、4つの公式カードレコードID、同一の自分の墓地、カード所有者を照合し、事前検証プランだけを返す。
+合体後は《境界主クゥオーン・ゲルド》。公式記載の支払いは闇文明を含む1コスト。実装した quaon_gerdo_assembly_recipe と validate_quaon_gerdo_assembly は、各構成カードについて通常版と公式別イラスト版のIDを照合し、同一の自分の墓地・カード所有者を確認したうえで事前検証プランだけを返す。
 
-注意：これは合体召喚そのものではない。1マナ支払い、構成カードの物理的な合体表現、バトルゾーンへの移動、召喚時誘発、置換効果、合体後のカード能力処理はまだ接続していない。別イラスト・再録版などのカードID正規化も未対応のため、公式IDと一致しないカードは自動的に同一視しない。
+公式IDの対応：
+- 光芒：dm26rp4-SEC001 / dm26rp4-SPR002
+- 湧水：dm26rp4-SEC002 / dm26rp4-SPR003
+- 燎火：dm26rp4-SEC003 / dm26rp4-SPR004
+- 霊脈：dm26rp4-SEC004 / dm26rp4-SPR005
+
+注意：これは合体召喚そのものではない。1マナ支払い、構成カードの物理的な合体表現、バトルゾーンへの移動、召喚時誘発、置換効果、合体後のカード能力処理はまだ接続していない。上記以外のIDは、公式情報で対応が確認できるまで自動的に同一視しない。
 
 公式根拠：
 - Q&A 49932: https://dm.takaratomy.co.jp/rule/qa/49932/
-- 光芒: https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SEC001
-- 湧水: https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SEC002
-- 燎火: https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SEC003
-- 霊脈: https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SPR005
+- Q&A 49933: https://dm.takaratomy.co.jp/rule/qa/49933/
+- 光芒 SEC001: https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SEC001
+- 光芒 SPR002: https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SPR002
+- 湧水 SEC002: https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SEC002
+- 湧水 SPR003: https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SPR003
+- 燎火 SEC003: https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SEC003
+- 燎火 SPR004: https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SPR004
+- 霊脈 SEC004: https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SEC004
+- 霊脈 SPR005: https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SPR005
 - 公式ルール変更点: https://dm.takaratomy.co.jp/rule/rulechange/316690/
