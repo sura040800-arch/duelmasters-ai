@@ -394,12 +394,25 @@ def validate_dimension_assembly(
 
     if not zone_requirements_checked or not combined_definition_checked:
         return stop(DecisionStatus.UNKNOWN, "指定ゾーンまたは合体後カード定義の確認が未完了です")
+    # Treat malformed external input as UNKNOWN, not as an exception or a
+    # partially evaluated recipe.  The planner is a trust boundary.
+    if not isinstance(recipe, DimensionAssemblyRecipe):
+        return stop(DecisionStatus.UNKNOWN, "公式合体レシピのデータ形式を確認できません")
+    if (not isinstance(recipe.components, tuple)
+            or any(not isinstance(component, DimensionComponent)
+                   for component in recipe.components)):
+        return stop(DecisionStatus.UNKNOWN, "公式合体レシピの構成データが不正です")
     if recipe.validate():
         return stop(DecisionStatus.UNKNOWN, "公式合体レシピが不完全または未検証です")
     if game_state.validate_structure():
         return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しました")
-    if not selected_instance_ids or len(selected_instance_ids) != len(set(selected_instance_ids)):
-        return stop(DecisionStatus.UNKNOWN, "選択した物理カードIDが空または重複しています")
+    if (not isinstance(selected_instance_ids, tuple)
+            or not selected_instance_ids
+            or any(not isinstance(instance_id, str) or not instance_id.strip()
+                   for instance_id in selected_instance_ids)):
+        return stop(DecisionStatus.UNKNOWN, "選択した物理カードIDの形式が不正または空です")
+    if len(selected_instance_ids) != len(set(selected_instance_ids)):
+        return stop(DecisionStatus.UNKNOWN, "選択した物理カードIDが重複しています")
     if len(selected_instance_ids) != len(recipe.components):
         return stop(DecisionStatus.ILLEGAL, "選択した構成カード枚数が公式レシピと一致しません")
 
