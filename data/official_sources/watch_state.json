@@ -1,5 +1,5 @@
 {
-  "checked_at_utc": "2026-12-20T05:12:18.007326+00:00",
+  "checked_at_utc": "2026-12-21T05:49:24.825611+00:00",
   "sources": {
     "comprehensive_rules": {
       "url": "https://dm.takaratomy.co.jp/rule/rulechange/",
@@ -13,7 +13,7 @@
     },
     "card_qa_index": {
       "url": "https://dm.takaratomy.co.jp/rule/qa/",
-      "sha256": "284b3192b029d6aee8458b0538e0c0b8e748207047a43507a7c9278c9cfb62fc",
+      "sha256": "95347ce65ffd70c3d959633ae6356c84612032957fe33d523d7c4c7a551dcdb0",
       "http_status": 200
     }
   },
