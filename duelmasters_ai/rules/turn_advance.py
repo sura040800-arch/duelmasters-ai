@@ -74,6 +74,11 @@ def advance_integrated_turn(
         game_state.zones,
         next_cursor.active_player_id,
         game_state.revision + 1,
+        game_state.compositions,
+        game_state.aura_attachments,
+        game_state.crossgear_attachments,
+        game_state.castle_fortifications,
+        game_state.weapon_attachments,
     )
     if updated.validate_structure():
         return stop(DecisionStatus.UNKNOWN, "ターン移行後のゲーム状態が不整合です")
