@@ -325,6 +325,7 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
             summon_completed=True,
             combined_face_checked=True,
             controller_verified=True,
+            battle_zone_identity_checked=True,
         )
         args.update(overrides)
         return register_quaon_gerdo_composition(self.state, **args)
@@ -374,6 +375,9 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
             selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
             leave_or_loss_event_confirmed=True,
             printed_replacement_ability_checked=True,
+            battle_zone_identity_checked=True,
+            graveyard_zone_identity_checked=True,
+            deck_zone_identity_checked=True,
         )
         self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
         self.assertEqual(result.graveyard_card_instance_ids, ("g0", "g1", "g2", "g3"))
