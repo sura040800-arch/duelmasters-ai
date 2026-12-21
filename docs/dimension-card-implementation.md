@@ -139,3 +139,10 @@ rules/dimension_cards.py の evaluate_dimension_cell_standalone_execution は、
 - 公式カード情報（別イラスト版）：https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SPR002
 - 公式Q&A 49932：https://dm.takaratomy.co.jp/rule/qa/49932/
 - 公式Q&A 49933：https://dm.takaratomy.co.jp/rule/qa/49933/
+
+
+## 公式Q&A本文の保存（2026-12-22）
+
+Q&A 49932・49933の公式個別ページを開き、質問と回答本文を確認したうえで `data/official_rulings/qa_49932.json` と `qa_49933.json` に登録する。49932はディメンジョン呪文／セルの単体特性と合体実行の説明、49933はディメンジョン・カードのカード名参照（呪文側の名前のみ）に関する個別回答である。
+
+この登録は公式出典の保存・追跡可能性を改善するもの。Q&Aの全状況を一般化したり、カード名参照や合体処理の全ケースがゲームエンジンで実装済みとみなしたりしない。既存のUNKNOWN境界を維持する。
