@@ -210,7 +210,11 @@ def move_three_cards_to_deck_bottom_simultaneously(
         card = matches[0]
         if card.owner_id != player_id:
             return stop(DecisionStatus.ILLEGAL, "移動対象カードの所有者が一致しません")
-        selected_cards[card_id] = replace(card, tapped=False)
+        if card.current_face_id is not None:
+            return stop(DecisionStatus.UNKNOWN, "面の状態を持つカードのゾーン移動後の特性処理は未確認です")
+        selected_cards[card_id] = replace(
+            card, tapped=False, physical_orientation="vertical"
+        )
 
     selected = set(card_ids)
     for composition in game_state.compositions:
