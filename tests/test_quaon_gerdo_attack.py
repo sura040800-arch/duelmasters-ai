@@ -59,6 +59,32 @@ class QuaonGerdoAttackPreflightTests(unittest.TestCase):
         result = self.plan(bottom_deck_order=("element", "element", "mana"))
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
 
+    def test_malformed_unhashable_card_id_fails_closed_without_exception(self):
+        result = self.plan(selected_element_instance_id=["element"])
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
+    def test_malformed_unhashable_order_entry_fails_closed_without_exception(self):
+        result = self.plan(bottom_deck_order=("element", ["hand"], "mana"))
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
+    def test_missing_game_state_validation_fails_closed(self):
+        result = plan_quaon_gerdo_attack_ability(
+            object(),
+            opponent_id="p2",
+            battle_zone_id="battle",
+            hand_zone_id="p2-hand",
+            mana_zone_id="p2-mana",
+            deck_zone_id="p2-deck",
+            selected_element_instance_id="element",
+            selected_hand_instance_id="hand",
+            selected_mana_instance_id="mana",
+            bottom_deck_order=("element", "hand", "mana"),
+            attack_trigger_confirmed=True,
+            official_card_text_checked=True,
+            zone_identities_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
     def test_composition_component_selection_fails_closed(self):
         state = GameState(
             self.state.players,
