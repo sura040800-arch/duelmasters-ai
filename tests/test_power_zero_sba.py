@@ -31,7 +31,6 @@ class PowerZeroSBATests(unittest.TestCase):
             creature_type_verified_ids=("c1",),
             all_power_values_verified=True,
             all_creature_types_verified=True,
-            destruction_or_leave_prevention_by_card={"c1": False},
             all_destruction_replacements_checked=True,
             destruction_or_leave_prevention_by_card={"c1": False},
         )
