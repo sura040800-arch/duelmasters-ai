@@ -334,7 +334,7 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
         self.assertEqual(len(result.game_state.compositions), 1)
         composition = result.game_state.compositions[0]
-        self.assertEqual(composition.structure_kind, "dimension-super-creature")
+        self.assertEqual(composition.structure_kind, "dimension_super_creature")
         self.assertEqual(composition.component_instance_ids, self.component_ids)
         self.assertEqual(composition.effective_face_id, "combined")
         self.assertEqual(result.game_state.revision, 1)
