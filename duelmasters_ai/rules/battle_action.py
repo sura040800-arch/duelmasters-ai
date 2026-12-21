@@ -8,7 +8,7 @@ from .status import DecisionStatus, RuleDecision
 if TYPE_CHECKING:
     from duelmasters_ai.game.state import GameState
 
-SOURCE = "総合ゲームルール Ver.1.54 701.13a-e"
+SOURCE = "総合ゲームルール Ver.1.55 701.13a-e; 115.3b"
 
 
 @dataclass(frozen=True)
@@ -72,6 +72,34 @@ def commit_battle_losers(
         destinations[card_id] = destination
 
     loser_ids = set(expected_losers)
+    # A simple battle mover cannot split a multi-card permanent or move an
+    # Aura away from its host. Those cases require dedicated simultaneous
+    # reconstruction/movement rules and must remain unresolved here.
+    if any(loser_ids.intersection(composition.component_instance_ids)
+           for composition in game_state.compositions):
+        return stop(DecisionStatus.UNKNOWN, "複数カード構成を含む敗者は専用の構成処理が必要です")
+    if any(attachment.host_instance_id in loser_ids
+           or attachment.aura_instance_id in loser_ids
+           for attachment in game_state.aura_attachments):
+        return stop(DecisionStatus.UNKNOWN, "オーラ装着関係を含む敗者は同時移動の専用処理が必要です")
+    if any(relation.castle_instance_id in loser_ids
+           or relation.shield_instance_id in loser_ids
+           for relation in game_state.castle_fortifications):
+        return stop(DecisionStatus.UNKNOWN, "城の要塞化関係を含む敗者は専用処理が必要です")
+
+    # Crossgear remains in the battle zone when its host leaves. Dragheart
+    # Weapons also remain temporarily; their attachment ends and a later SBA
+    # pass handles the now-orphaned Weapon.
+    updated_crossgear = tuple(
+        relation for relation in game_state.crossgear_attachments
+        if relation.crossgear_instance_id not in loser_ids
+        and relation.host_instance_id not in loser_ids
+    )
+    updated_weapons = tuple(
+        relation for relation in game_state.weapon_attachments
+        if relation.host_instance_id not in loser_ids
+    )
+
     new_zone_cards = {zone_id: list(zone.cards) for zone_id, zone in zones.items()}
     moved_cards = []
     for card_id in loser_ids:
@@ -86,8 +114,13 @@ def commit_battle_losers(
         replace(zone, cards=tuple(new_zone_cards[zone.zone_id]))
         for zone in game_state.zones
     )
-    updated = GameState(game_state.players, updated_zones,
-                        game_state.active_player_id, game_state.revision + 1)
+    updated = replace(
+        game_state,
+        zones=updated_zones,
+        revision=game_state.revision + 1,
+        crossgear_attachments=updated_crossgear,
+        weapon_attachments=updated_weapons,
+    )
     if updated.validate_structure():
         return stop(DecisionStatus.UNKNOWN, "バトル敗者移動後のゲーム状態が不整合です")
     return BattleCommitResult(
