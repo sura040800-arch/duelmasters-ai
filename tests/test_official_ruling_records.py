@@ -14,12 +14,12 @@ class OfficialRulingRecordTests(unittest.TestCase):
         self.assertIn("101.5b", record["rules_references"])
 
     def test_all_december_18_indexed_entries_are_registered(self):
-        expected = {f"qa_{number}.json" for number in range(49912, 49927)} | {f"qa_{number}.json" for number in range(49930, 49932)}
+        expected = {f"qa_{number}.json" for number in range(49912, 49927)} | {f"qa_{number}.json" for number in range(49930, 49934)}
         actual = {path.name for path in DATA.glob("qa_*.json")}
         self.assertTrue(expected.issubset(actual))
 
     def test_each_indexed_record_has_official_traceability_and_scope(self):
-        verified_ids = list(range(49912, 49924)) + [49931]
+        verified_ids = list(range(49912, 49924)) + [49931, 49932, 49933]
         for number in verified_ids:
             with self.subTest(qa=number):
                 record = json.loads((DATA / f"qa_{number}.json").read_text(encoding="utf-8"))
@@ -47,6 +47,25 @@ class OfficialRulingRecordTests(unittest.TestCase):
                 self.assertEqual(record["retrieved_date"], "2026-12-22")
                 self.assertIn("公式の個別Q&Aページを直接開き", record["verification_note"])
 
+    def test_dimension_card_official_qa_49932_and_49933_are_verified(self):
+        expected = {
+            49932: ("ディメンジョン呪文や、ディメンジョン・セルとは何ですか？",
+                    "単体では実行できないカードです。"),
+            49933: ("《天使と悪魔の墳墓》を唱えた際",
+                    "いいえ、できません。"),
+        }
+        for number, (question_fragment, answer_fragment) in expected.items():
+            with self.subTest(qa=number):
+                record = json.loads((DATA / f"qa_{number}.json").read_text(encoding="utf-8"))
+                self.assertEqual(record["status"], "verified")
+                self.assertEqual(record["source_url"], f"https://dm.takaratomy.co.jp/rule/qa/{number}/")
+                self.assertEqual(record["published_date"], "2026-12-18")
+                self.assertEqual(record["retrieved_date"], "2026-12-22")
+                self.assertIn(question_fragment, record["question"])
+                self.assertIn(answer_fragment, record["answer"])
+                self.assertTrue(record["cards"])
+                self.assertTrue(record["scope"])
+                self.assertIn("公式Q&Aの登録はゲームエンジンへの実装完了を意味しない", record["verification_note"])
 
 
 if __name__ == "__main__":
