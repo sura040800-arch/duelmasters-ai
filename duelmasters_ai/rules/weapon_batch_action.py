@@ -87,9 +87,13 @@ def resolve_orphaned_weapons_batch(
         grave_id = graveyard_zone_ids_by_owner.get(owner_id)
         super_id = super_dimension_zone_ids_by_owner.get(owner_id)
         grave, superdim = zones.get(grave_id), zones.get(super_id)
-        if grave is None or superdim is None or grave_id == super_id:
+        if (grave is None or superdim is None
+                or grave_id == super_id
+                or grave_id == battle_zone_id
+                or super_id == battle_zone_id):
             return stop(DecisionStatus.UNKNOWN, f"{owner_id}の墓地または超次元ゾーンを特定できません")
-        if grave.owner_id not in (None, owner_id) or superdim.owner_id != owner_id:
+        # A graveyard is player-owned; an ownerless/shared zone is not accepted.
+        if grave.owner_id != owner_id or superdim.owner_id != owner_id:
             return stop(DecisionStatus.UNKNOWN, f"{owner_id}の移動先ゾーンの所有者が一致しません")
         owner_destinations[owner_id] = (grave_id, super_id)
 
