@@ -272,8 +272,46 @@ class MultiEventReplacementWindow:
         return RuleDecision(DecisionStatus.LEGAL, "非ターンプレイヤーの置換割り当てを確定しました", SOURCE), updated
 
     def finalize(self) -> tuple[RuleDecision, MultiEventReplacementPlan | None]:
+        if type(self.turn_player_locked) is not bool or type(self.non_turn_player_locked) is not bool:
+            return _stop(DecisionStatus.UNKNOWN, "選択確定フラグが不正です"), None
         if not self.turn_player_locked or not self.non_turn_player_locked:
             return _stop(DecisionStatus.UNKNOWN, "両プレイヤーの選択が確定していません"), None
-        return RuleDecision(DecisionStatus.LEGAL, "全イベントの置換割り当てが確定しました。同時適用は別処理です", SOURCE), MultiEventReplacementPlan(
+        assignments = self.turn_player_assignments + self.non_turn_player_assignments
+        if any(not isinstance(item, MultiEventReplacementAssignment) for item in assignments):
+            return _stop(DecisionStatus.UNKNOWN, "置換割り当てデータが不正です"), None
+        if len({item.event_id for item in assignments}) != len(assignments):
+            return _stop(DecisionStatus.UNKNOWN, "同一イベントに複数の置換割り当てがあります"), None
+        selected_cards: set[str] = set()
+        for player_id, player_assignments in (
+            (self.turn_player_id, self.turn_player_assignments),
+            (self.non_turn_player_id, self.non_turn_player_assignments),
+        ):
+            if not isinstance(player_assignments, tuple):
+                return _stop(DecisionStatus.UNKNOWN, "置換割り当て一覧が不正です"), None
+            for item in player_assignments:
+                if (not isinstance(item.event_id, str) or item.event_id not in self.event_ids
+                        or not isinstance(item.replacement_id, str) or not item.replacement_id.strip()
+                        or not isinstance(item.selected_card_instance_ids, tuple)):
+                    return _stop(DecisionStatus.UNKNOWN, "置換割り当ての識別情報が不正です"), None
+                option = next((o for o in self.options
+                               if o.event_id == item.event_id
+                               and o.candidate.replacement_id == item.replacement_id), None)
+                if option is None or option.candidate.controller_id != player_id:
+                    return _stop(DecisionStatus.UNKNOWN, "割り当てと確認済み候補の対応を検証できません"), None
+                if type(option.requires_card_selection) is not bool:
+                    return _stop(DecisionStatus.UNKNOWN, "カード選択要否を検証できません"), None
+                chosen = item.selected_card_instance_ids
+                if (any(not isinstance(value, str) or not value.strip() for value in chosen)
+                        or len(chosen) != len(set(chosen))):
+                    return _stop(DecisionStatus.UNKNOWN, "選択カードIDが不正です"), None
+                if option.requires_card_selection:
+                    if not chosen or any(value not in option.eligible_card_instance_ids for value in chosen):
+                        return _stop(DecisionStatus.UNKNOWN, "選択カードが確認済み候補と一致しません"), None
+                elif chosen:
+                    return _stop(DecisionStatus.UNKNOWN, "カード選択不要の候補に選択カードが記録されています"), None
+                if selected_cards.intersection(chosen):
+                    return _stop(DecisionStatus.UNKNOWN, "609.9bのカード重複選択を検出しました"), None
+                selected_cards.update(chosen)
+        return RuleDecision(DecisionStatus.LEGAL, "全イベントの置換割り当てが検証・確定しました。同時適用は別処理です", SOURCE), MultiEventReplacementPlan(
             self.turn_player_assignments, self.non_turn_player_assignments
         )
