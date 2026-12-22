@@ -13,7 +13,9 @@ from duelmasters_ai.game.state import GameState
 from .discard_action import DiscardResult, discard_one_from_own_hand
 from .draw_process import DrawPhase, DrawProcess
 from .status import DecisionStatus, RuleDecision
-from .triggers import PendingTrigger
+from .triggers import PendingTrigger, TriggerStatus
+
+TRIGGER_RULE_REFERENCE = "公式Q&A 49942: https://dm.takaratomy.co.jp/rule/qa/49942/"
 
 SOURCE = (
     "公式カードテキスト / 公式Q&A 49942 / 総合ゲームルール Ver.1.55 "
@@ -59,7 +61,9 @@ def begin_wild_galawald_resolution(
     ):
         return _start_unknown(controller_id, opponent_id, source_card_id,
                               "待機能力の宣言またはプレイヤー情報を確認できません")
-    if (pending_trigger.controller_id != controller_id
+    if (pending_trigger.status is not TriggerStatus.DECLARED
+            or pending_trigger.rule_reference != TRIGGER_RULE_REFERENCE
+            or pending_trigger.controller_id != controller_id
             or pending_trigger.source_card_id != source_card_id
             or controller_id == opponent_id):
         return _start_unknown(controller_id, opponent_id, source_card_id,
