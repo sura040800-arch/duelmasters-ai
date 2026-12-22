@@ -61,6 +61,26 @@ class WeaponBatchSBATests(unittest.TestCase):
         result = self.run_batch(weapon_instance_ids=("w1", "w1"))
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
 
+    def test_non_boolean_verification_flags_fail_closed_without_mutation(self):
+        result = self.run_batch(all_single_weapon_conditions_verified="yes")
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
+    def test_non_boolean_replacement_presence_flag_fails_closed(self):
+        result = self.run_batch(any_graveyard_replacement_present=1)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
+    def test_malformed_owner_destination_map_fails_closed(self):
+        result = self.run_batch(graveyard_zone_ids_by_owner=None)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
+    def test_malformed_battle_zone_id_fails_closed(self):
+        result = self.run_batch(battle_zone_id=None)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
 
 if __name__ == "__main__":
     unittest.main()
