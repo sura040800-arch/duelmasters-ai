@@ -1,0 +1,190 @@
+"""Verified resolution sequence for Wild Galawald's leave-zone ability.
+
+Card text and official Q&A 49942: during its controller's turn, when another
+element leaves, untap this creature, the opponent chooses/discards one card,
+then the controller may draw one. This module sequences those instructions;
+replacement discovery, trigger discovery, and actual draw movement remain
+owned by their dedicated systems.
+"""
+from dataclasses import dataclass, replace
+from enum import Enum
+
+from duelmasters_ai.game.state import GameState
+from .discard_action import DiscardResult, discard_one_from_own_hand
+from .draw_process import DrawPhase, DrawProcess
+from .status import DecisionStatus, RuleDecision
+from .triggers import PendingTrigger
+
+SOURCE = (
+    "公式カードテキスト / 公式Q&A 49942 / 総合ゲームルール Ver.1.55 "
+    "606.2, 701.7a-b, 114.1-114.6a"
+)
+
+
+class WildGalawaldPhase(str, Enum):
+    UNTAP_SOURCE = "untap_source"
+    OPPONENT_DISCARD = "opponent_discard"
+    OPTIONAL_DRAW = "optional_draw"
+    DRAW_PROCESS = "draw_process"
+    COMPLETE = "complete"
+
+
+@dataclass(frozen=True)
+class WildGalawaldResolution:
+    controller_id: str
+    opponent_id: str
+    source_card_id: str
+    phase: WildGalawaldPhase = WildGalawaldPhase.UNTAP_SOURCE
+    discard_result: DiscardResult | None = None
+    draw_process: DrawProcess | None = None
+
+
+@dataclass(frozen=True)
+class WildGalawaldStepResult:
+    decision: RuleDecision
+    resolution: WildGalawaldResolution
+    game_state: GameState | None = None
+
+
+def begin_wild_galawald_resolution(
+    pending_trigger: PendingTrigger, *, controller_id: str, opponent_id: str,
+    source_card_id: str, trigger_declared: bool,
+) -> WildGalawaldStepResult:
+    """Start only from the declared matching pending trigger."""
+    if (
+        not isinstance(pending_trigger, PendingTrigger)
+        or type(trigger_declared) is not bool or not trigger_declared
+        or not all(isinstance(x, str) and x.strip() for x in
+                   (controller_id, opponent_id, source_card_id))
+    ):
+        return _start_unknown(controller_id, opponent_id, source_card_id,
+                              "待機能力の宣言またはプレイヤー情報を確認できません")
+    if (pending_trigger.controller_id != controller_id
+            or pending_trigger.source_card_id != source_card_id
+            or controller_id == opponent_id):
+        return _start_unknown(controller_id, opponent_id, source_card_id,
+                              "宣言された待機能力と解決対象が一致しません")
+    resolution = WildGalawaldResolution(controller_id, opponent_id, source_card_id)
+    return WildGalawaldStepResult(
+        RuleDecision(DecisionStatus.LEGAL, "アンタップ処理から能力解決を開始します", SOURCE),
+        resolution,
+    )
+
+
+def resolve_wild_galawald_untap(
+    resolution: WildGalawaldResolution, game_state: GameState, *,
+    battle_zone_id: str, source_controller_verified: bool,
+) -> WildGalawaldStepResult:
+    """Apply the first instruction to the exact source in the battle zone."""
+    if not isinstance(resolution, WildGalawaldResolution) or resolution.phase is not WildGalawaldPhase.UNTAP_SOURCE:
+        return _step_unknown(resolution, game_state, "アンタップ段階ではありません")
+    if type(source_controller_verified) is not bool or not source_controller_verified:
+        return _step_unknown(resolution, game_state, "能力のコントローラーを確認できません")
+    if not isinstance(game_state, GameState) or game_state.validate_structure():
+        return _step_unknown(resolution, game_state, "ゲーム状態の構造検査に失敗しています")
+    if not isinstance(battle_zone_id, str) or not battle_zone_id.strip():
+        return _step_unknown(resolution, game_state, "バトルゾーンを特定できません")
+    zones = {z.zone_id: z for z in game_state.zones}
+    zone = zones.get(battle_zone_id)
+    if zone is None:
+        return _step_unknown(resolution, game_state, "バトルゾーンが存在しません")
+    index = next((i for i, card in enumerate(zone.cards)
+                  if card.instance_id == resolution.source_card_id), None)
+    if index is None:
+        return _step_unknown(resolution, game_state, "能力の発生源がバトルゾーンにいません")
+    cards = list(zone.cards)
+    if cards[index].tapped:
+        cards[index] = replace(cards[index], tapped=False)
+        updated_zone = replace(zone, cards=tuple(cards))
+        updated_zones = tuple(updated_zone if z.zone_id == battle_zone_id else z
+                              for z in game_state.zones)
+        game_state = replace(game_state, zones=updated_zones, revision=game_state.revision + 1)
+    updated = replace(resolution, phase=WildGalawaldPhase.OPPONENT_DISCARD)
+    return WildGalawaldStepResult(
+        RuleDecision(DecisionStatus.LEGAL, "発生源をアンタップし、相手の手札を捨てる指示へ進みます", SOURCE),
+        updated, game_state,
+    )
+
+
+def resolve_wild_galawald_discard(
+    resolution: WildGalawaldResolution, game_state: GameState, *,
+    hand_zone_id: str, graveyard_zone_id: str,
+    selected_card_instance_id: str | None,
+    effect_instruction_verified: bool, zone_identities_verified: bool,
+    replacement_effects_checked: bool, no_replacement_applies: bool,
+) -> WildGalawaldStepResult:
+    """Resolve opponent-choice discard; an empty hand skips only this impossible instruction."""
+    if not isinstance(resolution, WildGalawaldResolution) or resolution.phase is not WildGalawaldPhase.OPPONENT_DISCARD:
+        return _step_unknown(resolution, game_state, "相手の手札を捨てる段階ではありません")
+    result = discard_one_from_own_hand(
+        game_state,
+        affected_player_id=resolution.opponent_id,
+        choosing_player_id=resolution.opponent_id,
+        hand_zone_id=hand_zone_id,
+        graveyard_zone_id=graveyard_zone_id,
+        selected_card_instance_id=selected_card_instance_id,
+        effect_instruction_verified=effect_instruction_verified,
+        zone_identities_verified=zone_identities_verified,
+        replacement_effects_checked=replacement_effects_checked,
+        no_replacement_applies=no_replacement_applies,
+    )
+    if result.decision.status is not DecisionStatus.LEGAL:
+        return WildGalawaldStepResult(result.decision, resolution, game_state)
+    updated = replace(resolution, phase=WildGalawaldPhase.OPTIONAL_DRAW,
+                      discard_result=result)
+    return WildGalawaldStepResult(
+        RuleDecision(DecisionStatus.LEGAL, "捨てる指示を処理し、『その後』の任意ドローへ進みます", SOURCE),
+        updated, result.game_state,
+    )
+
+
+def choose_wild_galawald_optional_draw(
+    resolution: WildGalawaldResolution, *, choose_to_draw: bool,
+) -> WildGalawaldStepResult:
+    """The controller may decline; choosing draw delegates to the standard draw pipeline."""
+    if not isinstance(resolution, WildGalawaldResolution) or resolution.phase is not WildGalawaldPhase.OPTIONAL_DRAW:
+        return _step_unknown(resolution, None, "任意ドローを選ぶ段階ではありません")
+    if type(choose_to_draw) is not bool:
+        return _step_unknown(resolution, None, "ドローするかどうかの選択が不正です")
+    if not choose_to_draw:
+        updated = replace(resolution, phase=WildGalawaldPhase.COMPLETE)
+        return WildGalawaldStepResult(
+            RuleDecision(DecisionStatus.LEGAL, "任意ドローを行わず、能力解決を完了します", SOURCE),
+            updated,
+        )
+    process = DrawProcess(player_id=resolution.controller_id)
+    updated = replace(resolution, phase=WildGalawaldPhase.DRAW_PROCESS,
+                      draw_process=process)
+    return WildGalawaldStepResult(
+        RuleDecision(DecisionStatus.LEGAL, "任意ドローを選択しました。通常の置換・ドロー誘発処理へ進みます", SOURCE),
+        updated,
+    )
+
+
+def finish_wild_galawald_draw(
+    resolution: WildGalawaldResolution, *, draw_process: DrawProcess,
+) -> WildGalawaldStepResult:
+    if not isinstance(resolution, WildGalawaldResolution) or resolution.phase is not WildGalawaldPhase.DRAW_PROCESS:
+        return _step_unknown(resolution, None, "ドロー処理中ではありません")
+    if not isinstance(draw_process, DrawProcess) or draw_process.player_id != resolution.controller_id or draw_process.phase is not DrawPhase.COMPLETE:
+        return _step_unknown(resolution, None, "通常のドロー処理が完了していません")
+    updated = replace(resolution, phase=WildGalawaldPhase.COMPLETE,
+                      draw_process=draw_process)
+    return WildGalawaldStepResult(
+        RuleDecision(DecisionStatus.LEGAL, "ワイルド＝ガラワルドの能力解決が完了しました", SOURCE),
+        updated,
+    )
+
+
+def _start_unknown(controller_id, opponent_id, source_card_id, reason):
+    safe = tuple(x if isinstance(x, str) else "" for x in
+                 (controller_id, opponent_id, source_card_id))
+    resolution = WildGalawaldResolution(*safe)
+    return WildGalawaldStepResult(RuleDecision(DecisionStatus.UNKNOWN, reason, SOURCE), resolution)
+
+
+def _step_unknown(resolution, game_state, reason):
+    if not isinstance(resolution, WildGalawaldResolution):
+        resolution = WildGalawaldResolution("", "", "")
+    return WildGalawaldStepResult(RuleDecision(DecisionStatus.UNKNOWN, reason, SOURCE),
+                                  resolution, game_state)
