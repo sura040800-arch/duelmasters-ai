@@ -504,5 +504,56 @@ class MultiEventReplacementTests(unittest.TestCase):
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
 
 
+    def test_finalize_rejects_609_9b_card_reuse_between_players(self):
+        from duelmasters_ai.rules import MultiEventReplacementAssignment
+
+        options = self.options + (
+            MultiEventReplacementOption(
+                "event-b",
+                ReplacementCandidate("ntp-b-select", "nonactive", "src-h", "official 609.9"),
+                ("card-1", "card-2"), True,
+            ),
+        )
+        forged = MultiEventReplacementWindow(
+            "active", "nonactive", ("event-a", "event-b", "event-c"), options,
+            turn_player_assignments=(
+                MultiEventReplacementAssignment("event-c", "tp-c", ("card-1",)),
+            ),
+            non_turn_player_assignments=(
+                MultiEventReplacementAssignment("event-b", "ntp-b-select", ("card-1",)),
+            ),
+            turn_player_locked=True,
+            non_turn_player_locked=True,
+        )
+        decision, plan = forged.finalize()
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(plan)
+
+    def test_finalize_accepts_distinct_cards_selected_by_different_players(self):
+        from duelmasters_ai.rules import MultiEventReplacementAssignment
+
+        options = self.options + (
+            MultiEventReplacementOption(
+                "event-b",
+                ReplacementCandidate("ntp-b-select", "nonactive", "src-h", "official 609.9"),
+                ("card-1", "card-2"), True,
+            ),
+        )
+        valid = MultiEventReplacementWindow(
+            "active", "nonactive", ("event-a", "event-b", "event-c"), options,
+            turn_player_assignments=(
+                MultiEventReplacementAssignment("event-c", "tp-c", ("card-1",)),
+            ),
+            non_turn_player_assignments=(
+                MultiEventReplacementAssignment("event-b", "ntp-b-select", ("card-2",)),
+            ),
+            turn_player_locked=True,
+            non_turn_player_locked=True,
+        )
+        decision, plan = valid.finalize()
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertIsNotNone(plan)
+
+
 if __name__ == "__main__":
     unittest.main()
