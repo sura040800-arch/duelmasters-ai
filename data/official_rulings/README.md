@@ -14,3 +14,7 @@ Do not infer answers from question wording, neighboring Q&A, card text, or numer
 ## Official card-text records
 
 Card-specific printed text that has been checked directly against the official card detail page may be stored separately from Q&A records. For example, `card_quaon_gerdo.json` records the official optional replacement text for 《境界主クゥオーン・ゲルド》 and its official alternate printing. This is a card-text source record, not an official Q&A ruling and not proof of engine implementation. Interpretive boundaries, especially multi-card departure under rule 109.2b and replacement ordering under rules 101.5/609, remain separate.
+
+## 2026-12-18 batch (continued)
+
+Records 49934-49936 were individually opened and checked against their official detail pages on 2026-12-22. They cover attack continuation after an in-attack cost change (49934), the shield owner chosen by an opponent's choice effect on 《深淵天使 ゴルド＝ゴルドラン》 (49935), and choosing all cost-reduction effects before applying them plus the original summon-declaration payment threshold (49936). These are source records only; they do not imply engine implementation.
