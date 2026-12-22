@@ -37,6 +37,23 @@ def resolve_orphaned_weapons_batch(
     def stop(status, reason):
         return WeaponBatchSBAResult(RuleDecision(status, reason, SOURCE), game_state)
 
+    flags = (
+        all_single_weapon_conditions_verified,
+        all_graveyard_replacements_checked,
+        any_graveyard_replacement_present,
+    )
+    if any(type(flag) is not bool for flag in flags):
+        return stop(DecisionStatus.UNKNOWN, "状況起因処理・置換効果の確認フラグが不正です")
+    if not isinstance(game_state, GameState):
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態を検証できません")
+    if not isinstance(battle_zone_id, str) or not battle_zone_id.strip():
+        return stop(DecisionStatus.UNKNOWN, "バトルゾーンIDが不正です")
+    for mapping in (graveyard_zone_ids_by_owner, super_dimension_zone_ids_by_owner):
+        if (not isinstance(mapping, dict)
+                or any(not isinstance(owner, str) or not owner.strip()
+                       or not isinstance(zone_id, str) or not zone_id.strip()
+                       for owner, zone_id in mapping.items())):
+            return stop(DecisionStatus.UNKNOWN, "所有者別の移動先ゾーン対応表が不正です")
     if not all_single_weapon_conditions_verified or not all_graveyard_replacements_checked:
         return stop(DecisionStatus.UNKNOWN, "対象全ウエポンの単独状態と墓地移動の置換効果確認が必要です")
     if any_graveyard_replacement_present:
