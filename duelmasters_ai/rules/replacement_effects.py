@@ -276,6 +276,38 @@ class MultiEventReplacementWindow:
             return _stop(DecisionStatus.UNKNOWN, "選択確定フラグが不正です"), None
         if not self.turn_player_locked or not self.non_turn_player_locked:
             return _stop(DecisionStatus.UNKNOWN, "両プレイヤーの選択が確定していません"), None
+        if (not isinstance(self.turn_player_id, str) or not self.turn_player_id.strip()
+                or not isinstance(self.non_turn_player_id, str) or not self.non_turn_player_id.strip()
+                or self.turn_player_id == self.non_turn_player_id
+                or not isinstance(self.event_ids, tuple)
+                or not self.event_ids
+                or any(not isinstance(value, str) or not value.strip() for value in self.event_ids)
+                or len(set(self.event_ids)) != len(self.event_ids)
+                or not isinstance(self.options, tuple)
+                or not isinstance(self.turn_player_assignments, tuple)
+                or not isinstance(self.non_turn_player_assignments, tuple)):
+            return _stop(DecisionStatus.UNKNOWN, "同時置換ウィンドウの基本データが不正です"), None
+        if any(
+            not isinstance(option, MultiEventReplacementOption)
+            or not isinstance(option.event_id, str) or option.event_id not in self.event_ids
+            or not isinstance(option.candidate, ReplacementCandidate)
+            or not isinstance(option.candidate.replacement_id, str)
+            or not option.candidate.replacement_id.strip()
+            or option.candidate.controller_id not in (self.turn_player_id, self.non_turn_player_id)
+            or not isinstance(option.candidate.source_card_instance_id, str)
+            or not option.candidate.source_card_instance_id.strip()
+            or not isinstance(option.candidate.applicability_reference, str)
+            or not option.candidate.applicability_reference.strip()
+            or not isinstance(option.eligible_card_instance_ids, tuple)
+            or any(not isinstance(value, str) or not value.strip()
+                   for value in option.eligible_card_instance_ids)
+            or len(set(option.eligible_card_instance_ids)) != len(option.eligible_card_instance_ids)
+            for option in self.options
+        ):
+            return _stop(DecisionStatus.UNKNOWN, "置換候補の検証済みデータが不正です"), None
+        if len({(option.event_id, option.candidate.replacement_id)
+                for option in self.options}) != len(self.options):
+            return _stop(DecisionStatus.UNKNOWN, "同一イベント内の置換候補IDが重複しています"), None
         assignments = self.turn_player_assignments + self.non_turn_player_assignments
         if any(not isinstance(item, MultiEventReplacementAssignment) for item in assignments):
             return _stop(DecisionStatus.UNKNOWN, "置換割り当てデータが不正です"), None
