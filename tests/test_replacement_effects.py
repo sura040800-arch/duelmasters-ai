@@ -31,6 +31,34 @@ class ReplacementEffectTests(unittest.TestCase):
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
         self.assertEqual(choices, ("active-replacement",))
 
+    def test_spell_self_replacement_precedes_turn_player_replacement(self):
+        decision, window = self.window.register_candidate(
+            "turn-player-normal", "active", "source-normal",
+            applicability_verified=True,
+            applicability_reference="official card text / Ver.1.55 609.8",
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        decision, window = window.register_candidate(
+            "spell-self", "nonactive", "resolving-spell",
+            applicability_verified=True,
+            applicability_reference="official card text / Ver.1.55 609.8a",
+            is_spell_self_replacement=True,
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        decision, choices = window.eligible_choices()
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(choices, ("spell-self",))
+
+    def test_unverified_spell_self_flag_fails_closed(self):
+        decision, unchanged = self.window.register_candidate(
+            "bad-flag", "active", "source",
+            applicability_verified=True,
+            applicability_reference="official source",
+            is_spell_self_replacement="yes",
+        )
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, self.window)
+
     def test_same_controller_can_choose_between_multiple_replacements(self):
         q = self.add(self.window, "active-1", "active")
         q = self.add(q, "active-2", "active")

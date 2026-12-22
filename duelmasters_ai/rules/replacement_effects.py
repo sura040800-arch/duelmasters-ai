@@ -30,6 +30,8 @@ class ReplacementCandidate:
     controller_id: str
     source_card_instance_id: str
     applicability_reference: str
+    # Verified by the card/rule layer: this spell replaces its own movement.
+    is_spell_self_replacement: bool = False
 
 
 @dataclass(frozen=True)
@@ -73,6 +75,7 @@ class ReplacementWindow:
         *,
         applicability_verified: bool,
         applicability_reference: str | None,
+        is_spell_self_replacement: bool = False,
     ) -> tuple[RuleDecision, "ReplacementWindow"]:
         if self.event.status is not ReplacementEventStatus.OPEN:
             return _stop(DecisionStatus.UNKNOWN, "既に置換された、または完了したイベントには候補を追加できません"), self
@@ -84,13 +87,19 @@ class ReplacementWindow:
             return _stop(DecisionStatus.UNKNOWN, "置換効果のコントローラーを特定できません"), self
         if any(x.replacement_id == replacement_id for x in self.candidates):
             return _stop(DecisionStatus.UNKNOWN, "置換効果IDが重複しています"), self
-        item = ReplacementCandidate(replacement_id, controller_id, source_card_instance_id, applicability_reference)
+        if type(is_spell_self_replacement) is not bool:
+            return _stop(DecisionStatus.UNKNOWN, "呪文自身の移動を置換する効果か確認できません"), self
+        item = ReplacementCandidate(replacement_id, controller_id, source_card_instance_id, applicability_reference, is_spell_self_replacement)
         updated = ReplacementWindow(self.turn_player_id, self.non_turn_player_id, self.event, self.candidates + (item,))
         return RuleDecision(DecisionStatus.LEGAL, "適用可能と確認済みの置換効果を登録しました", SOURCE), updated
 
     def eligible_choices(self) -> tuple[RuleDecision, tuple[str, ...]]:
         if self.event.status is not ReplacementEventStatus.OPEN:
             return _stop(DecisionStatus.UNKNOWN, "このイベントには新たな置換効果を適用できません"), ()
+        # Rule 609.8a: a spell's own movement replacement takes priority.
+        spell_self = tuple(x.replacement_id for x in self.candidates if x.is_spell_self_replacement)
+        if spell_self:
+            return RuleDecision(DecisionStatus.LEGAL, "総合ルール609.8aにより呪文自身の移動を置換する効果を優先します", SOURCE), spell_self
         active = tuple(x.replacement_id for x in self.candidates if x.controller_id == self.turn_player_id)
         if active:
             return RuleDecision(DecisionStatus.LEGAL, "ターンプレイヤーの置換効果から選択します", SOURCE), active
