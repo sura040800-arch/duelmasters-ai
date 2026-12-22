@@ -200,6 +200,66 @@ class MultiEventReplacementTests(unittest.TestCase):
         self.assertEqual(d.status, DecisionStatus.ILLEGAL)
         self.assertEqual(unchanged, q)
 
+    def test_multi_event_609_8a_self_replacement_is_allowed_when_identity_matches(self):
+        options = self.options + (
+            MultiEventReplacementOption(
+                "event-a",
+                ReplacementCandidate(
+                    "spell-self", "nonactive", "spell-card", "official 609.8a",
+                    is_spell_self_replacement=True,
+                ),
+                event_subject_instance_id="spell-card",
+            ),
+        )
+        window = MultiEventReplacementWindow(
+            "active", "nonactive", ("event-a", "event-b", "event-c"), options
+        )
+        decision, updated = window.assign_turn_player("event-a", "spell-self")
+        self.assertEqual(decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(updated, window)
+        # 609.9a still requires the turn player to make their decision first;
+        # the non-turn player's 609.8a choice is available after that lock.
+        decision, updated = window.lock_turn_player()
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        decision, updated = updated.assign_non_turn_player("event-a", "spell-self")
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+
+    def test_multi_event_609_8a_rejects_normal_replacement_when_self_replacement_exists(self):
+        options = self.options + (
+            MultiEventReplacementOption(
+                "event-a",
+                ReplacementCandidate(
+                    "spell-self", "nonactive", "spell-card", "official 609.8a",
+                    is_spell_self_replacement=True,
+                ),
+                event_subject_instance_id="spell-card",
+            ),
+        )
+        window = MultiEventReplacementWindow(
+            "active", "nonactive", ("event-a", "event-b", "event-c"), options
+        )
+        decision, updated = window.assign_turn_player("event-a", "tp-a")
+        self.assertEqual(decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(updated, window)
+
+    def test_multi_event_609_8a_identity_mismatch_fails_closed(self):
+        options = self.options + (
+            MultiEventReplacementOption(
+                "event-a",
+                ReplacementCandidate(
+                    "spell-self", "nonactive", "spell-card", "official 609.8a",
+                    is_spell_self_replacement=True,
+                ),
+                event_subject_instance_id="different-card",
+            ),
+        )
+        window = MultiEventReplacementWindow(
+            "active", "nonactive", ("event-a", "event-b", "event-c"), options
+        )
+        decision, updated = window.assign_turn_player("event-a", "tp-a")
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(updated, window)
+
     def test_multi_event_replacement_fails_closed_when_609_8a_identity_is_unavailable(self):
         options = self.options + (
             MultiEventReplacementOption(
