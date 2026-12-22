@@ -1,6 +1,6 @@
 """Explicit single-card draw processing sequence.
 
-Official Comprehensive Game Rules Ver.1.54: 114.1-114.6a.
+Official Comprehensive Game Rules Ver.1.55: 114.1-114.6a.
 This is a control-flow model only. It does not discover replacement effects,
 triggered abilities, or move cards; callers must provide verified facts.
 """
@@ -46,7 +46,7 @@ class DrawProcess:
         reason = ("カードを引いたため誘発能力の解決へ進む" if drew else
                   "カードを実際には引いていないためドロー誘発は発生しない")
         return RuleDecision(DecisionStatus.LEGAL, reason,
-                            "総合ゲームルール Ver.1.54 114.4-114.6a"), updated
+                            "総合ゲームルール Ver.1.55 114.4-114.6a"), updated
 
     def finish_draw_triggers(self, *, all_triggers_resolved: bool) -> tuple[RuleDecision, "DrawProcess"]:
         if self.phase != DrawPhase.DRAW_TRIGGER_RESOLUTION:
@@ -56,7 +56,7 @@ class DrawProcess:
         updated = DrawProcess(self.player_id, DrawPhase.ADD_TO_HAND, True, False, True)
         return RuleDecision(DecisionStatus.LEGAL,
                             "ドロー誘発能力の解決完了。手札への移動へ進む",
-                            "総合ゲームルール Ver.1.54 114.5"), updated
+                            "総合ゲームルール Ver.1.55 114.5"), updated
 
     def finish_add_to_hand(self, *, card_moved_to_hand: bool) -> tuple[RuleDecision, "DrawProcess"]:
         if self.phase != DrawPhase.ADD_TO_HAND:
@@ -65,9 +65,9 @@ class DrawProcess:
             return _unknown("引いたカードの手札への移動が確認できません"), self
         updated = DrawProcess(self.player_id, DrawPhase.COMPLETE, True, False, True)
         return RuleDecision(DecisionStatus.LEGAL, "カードを手札に加え、ドロー処理完了",
-                            "総合ゲームルール Ver.1.54 114.1, 114.5"), updated
+                            "総合ゲームルール Ver.1.55 114.1, 114.5"), updated
 
 
 def _unknown(reason: str) -> RuleDecision:
     return RuleDecision(DecisionStatus.UNKNOWN, reason,
-                        "総合ゲームルール Ver.1.54 114.1-114.6a")
+                        "総合ゲームルール Ver.1.55 114.1-114.6a")
