@@ -272,6 +272,34 @@ class MultiEventReplacementTests(unittest.TestCase):
         self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
         self.assertIsNone(plan)
 
+    def test_finalize_rejects_malformed_assignment_container_without_raising(self):
+        forged = object.__new__(MultiEventReplacementWindow)
+        object.__setattr__(forged, "turn_player_id", "active")
+        object.__setattr__(forged, "non_turn_player_id", "nonactive")
+        object.__setattr__(forged, "event_ids", ("event-a",))
+        object.__setattr__(forged, "options", ())
+        object.__setattr__(forged, "turn_player_assignments", None)
+        object.__setattr__(forged, "non_turn_player_assignments", ())
+        object.__setattr__(forged, "turn_player_locked", True)
+        object.__setattr__(forged, "non_turn_player_locked", True)
+        decision, plan = forged.finalize()
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(plan)
+
+    def test_finalize_rejects_malformed_option_without_raising(self):
+        forged = object.__new__(MultiEventReplacementWindow)
+        object.__setattr__(forged, "turn_player_id", "active")
+        object.__setattr__(forged, "non_turn_player_id", "nonactive")
+        object.__setattr__(forged, "event_ids", ("event-a",))
+        object.__setattr__(forged, "options", (object(),))
+        object.__setattr__(forged, "turn_player_assignments", ())
+        object.__setattr__(forged, "non_turn_player_assignments", ())
+        object.__setattr__(forged, "turn_player_locked", True)
+        object.__setattr__(forged, "non_turn_player_locked", True)
+        decision, plan = forged.finalize()
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(plan)
+
 
 if __name__ == "__main__":
     unittest.main()
