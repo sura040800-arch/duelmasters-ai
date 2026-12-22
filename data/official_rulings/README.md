@@ -18,3 +18,7 @@ Card-specific printed text that has been checked directly against the official c
 ## 2026-12-18 batch (continued)
 
 Records 49934-49936 were individually opened and checked against their official detail pages on 2026-12-22. They cover attack continuation after an in-attack cost change (49934), the shield owner chosen by an opponent's choice effect on 《深淵天使 ゴルド＝ゴルドラン》 (49935), and choosing all cost-reduction effects before applying them plus the original summon-declaration payment threshold (49936). These are source records only; they do not imply engine implementation.
+
+## 2026-12-18 batch (continued)
+
+Records 49937-49943 were individually opened and checked against their official detail pages on 2026-12-22. They cover Tamaseed/Creature card-type handling (49937), attack cancellation when it ceases to be a creature during an attack (49938), creature-entry counting when the creature condition is not met on entry (49939), two-race Mecreid selection (49940), preselection of multiple summoned creatures and evolution-source availability (49941), an untapped creature's leave-triggered ability (49942), and Stay Burst activation requirements (49943). These are source records only; they do not imply engine implementation.
