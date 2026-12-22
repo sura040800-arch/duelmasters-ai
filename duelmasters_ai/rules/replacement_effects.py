@@ -237,6 +237,12 @@ class MultiEventReplacementWindow:
         if spell_self_options and option not in spell_self_options:
             return _stop(DecisionStatus.ILLEGAL,
                          "609.8aにより呪文自身の移動を置換する効果を先に適用する必要があります"), self
+        if (type(option.requires_card_selection) is not bool
+                or not isinstance(option.eligible_card_instance_ids, tuple)
+                or any(not isinstance(value, str) or not value.strip()
+                       for value in option.eligible_card_instance_ids)
+                or len(set(option.eligible_card_instance_ids)) != len(option.eligible_card_instance_ids)):
+            return _stop(DecisionStatus.UNKNOWN, "置換候補のカード選択情報が不正です"), self
         if option.requires_card_selection:
             if not selected_card_instance_ids:
                 return _stop(DecisionStatus.UNKNOWN, "置換効果が影響するカードの選択が必要です"), self
@@ -320,6 +326,7 @@ class MultiEventReplacementWindow:
             or not isinstance(option.candidate.applicability_reference, str)
             or not option.candidate.applicability_reference.strip()
             or type(option.candidate.is_spell_self_replacement) is not bool
+            or type(option.requires_card_selection) is not bool
             or not isinstance(option.eligible_card_instance_ids, tuple)
             or any(not isinstance(value, str) or not value.strip()
                    for value in option.eligible_card_instance_ids)
