@@ -23,6 +23,10 @@ class RulePrecedenceTests(unittest.TestCase):
         base.update(kwargs)
         return PrecedenceFacts(**base)
 
+    def test_source_tracks_current_official_rules_version(self):
+        from duelmasters_ai.rules.rule_precedence import SOURCE
+        self.assertIn("Ver.1.55", SOURCE)
+
     def test_cannot_effect_beats_can_effect(self):
         decision = evaluate_event_precedence(self.facts(
             can_effect_applies=True, cannot_effect_applies=True,
