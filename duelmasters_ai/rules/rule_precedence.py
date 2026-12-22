@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from .status import DecisionStatus, RuleDecision
 
-SOURCE = "総合ゲームルール Ver.1.54 101.1-101.3a"
+SOURCE = "総合ゲームルール Ver.1.55 101.1-101.3a"
 
 
 @dataclass(frozen=True)
