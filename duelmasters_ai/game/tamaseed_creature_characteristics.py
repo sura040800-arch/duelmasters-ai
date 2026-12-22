@@ -8,7 +8,7 @@ Darkness creatures and Darkness Tamaseeds on the battle zone.
 from dataclasses import dataclass
 
 from .static_continuous_effects import ElementCharacteristics
-from .status import DecisionStatus, RuleDecision
+from duelmasters_ai.rules.status import DecisionStatus, RuleDecision
 
 TAMASEED = "タマシード"
 CREATURE = "クリーチャー"
