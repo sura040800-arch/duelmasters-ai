@@ -449,5 +449,33 @@ class MultiEventReplacementTests(unittest.TestCase):
         self.assertIsNone(plan)
 
 
+    def test_assignment_rejects_non_boolean_card_selection_flag(self):
+        option = MultiEventReplacementOption(
+            "event-a", ReplacementCandidate("bad", "active", "src", "official 609.9"),
+            ("card-1",), "yes",
+        )
+        window = MultiEventReplacementWindow("active", "nonactive", ("event-a",), (option,))
+        decision, unchanged = window.assign_turn_player("event-a", "bad", ("card-1",))
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, window)
+
+    def test_finalize_rejects_malformed_card_selection_flag_on_unassigned_option(self):
+        from duelmasters_ai.rules import MultiEventReplacementAssignment
+
+        valid = self.options[0]
+        malformed_unused = MultiEventReplacementOption(
+            "event-b", ReplacementCandidate("bad-unused", "active", "src", "official 609.9"),
+            (), "no",
+        )
+        forged = MultiEventReplacementWindow(
+            "active", "nonactive", ("event-a", "event-b"), (valid, malformed_unused),
+            turn_player_assignments=(MultiEventReplacementAssignment("event-a", "tp-a"),),
+            turn_player_locked=True, non_turn_player_locked=True,
+        )
+        decision, plan = forged.finalize()
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(plan)
+
+
 if __name__ == "__main__":
     unittest.main()
