@@ -262,7 +262,7 @@ class MultiEventReplacementTests(unittest.TestCase):
         from duelmasters_ai.rules import MultiEventReplacementAssignment
 
         forged = MultiEventReplacementWindow(
-            "active", "nonactive", ("event-a",), self.options,
+            "active", "nonactive", ("event-a", "event-b", "event-c"), self.options,
             turn_player_assignments=(
                 MultiEventReplacementAssignment("event-a", "tp-a", ("card-1",)),
             ),
