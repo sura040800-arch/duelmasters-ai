@@ -477,5 +477,32 @@ class MultiEventReplacementTests(unittest.TestCase):
         self.assertIsNone(plan)
 
 
+    def test_609_9b_prevents_non_turn_player_reusing_turn_players_selected_card(self):
+        options = self.options + (
+            MultiEventReplacementOption(
+                "event-b",
+                ReplacementCandidate("ntp-b-select", "nonactive", "src-h", "official 609.9"),
+                ("card-1", "card-2"), True,
+            ),
+        )
+        window = MultiEventReplacementWindow(
+            "active", "nonactive", ("event-a", "event-b", "event-c"), options
+        )
+        decision, window = window.assign_turn_player("event-c", "tp-c", ("card-1",))
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        decision, window = window.lock_turn_player()
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        decision, unchanged = window.assign_non_turn_player(
+            "event-b", "ntp-b-select", ("card-1",)
+        )
+        self.assertEqual(decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(unchanged, window)
+
+        decision, window = window.assign_non_turn_player(
+            "event-b", "ntp-b-select", ("card-2",)
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+
+
 if __name__ == "__main__":
     unittest.main()
