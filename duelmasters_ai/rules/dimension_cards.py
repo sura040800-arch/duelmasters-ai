@@ -431,7 +431,13 @@ def validate_dimension_assembly(
         return stop(DecisionStatus.UNKNOWN, "指定ゾーンまたは合体後カード定義の確認フラグが不正です")
     if not zone_requirements_checked or not combined_definition_checked:
         return stop(DecisionStatus.UNKNOWN, "指定ゾーンまたは合体後カード定義の確認が未完了です")
-    if not isinstance(recipe, DimensionAssemblyRecipe) or recipe.validate():
+    if not isinstance(recipe, DimensionAssemblyRecipe):
+        return stop(DecisionStatus.UNKNOWN, "公式合体レシピのデータ形式を確認できません")
+    if (not isinstance(recipe.components, tuple)
+            or any(not isinstance(component, DimensionComponent)
+                   for component in recipe.components)):
+        return stop(DecisionStatus.UNKNOWN, "公式合体レシピの構成データが不正です")
+    if recipe.validate():
         return stop(DecisionStatus.UNKNOWN, "公式合体レシピが不完全または未検証です")
     if not _has_valid_game_state(game_state):
         return stop(DecisionStatus.UNKNOWN, "ゲーム状態が不正または構造検査に失敗しました")
