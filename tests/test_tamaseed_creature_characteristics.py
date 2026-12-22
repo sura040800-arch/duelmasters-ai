@@ -7,6 +7,7 @@ from duelmasters_ai.game.tamaseed_creature_characteristics import (
     TAMASEED,
     evaluate_jashin_teio_creature_condition,
     project_tamaseed_creature_characteristics,
+    project_tamaseed_static_characteristics,
 )
 from duelmasters_ai.rules.status import DecisionStatus
 
@@ -74,6 +75,50 @@ class TamaseedCreatureCharacteristicsTests(unittest.TestCase):
             creature_condition_met=True, condition_verified=True,
         )
         self.assertIsNone(projected)
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+
+    def test_effect_applicability_uses_current_tamaseed_creature_type(self):
+        effect = StaticContinuousEffect(
+            effect_id="creature-only",
+            source_instance_id="source",
+            source_zone_id="battle",
+            affected_zone_id="battle",
+            required_card_types=frozenset({CREATURE}),
+        )
+        common = dict(
+            instance_id="jashin", zone_id="battle", battle_zone_id="battle",
+            civilizations=frozenset({DARKNESS}),
+            printed_card_types=frozenset({TAMASEED, CREATURE}),
+            base_power=1000, base_ability_ids=frozenset(),
+            effects=(effect,), source_zones={"source": "battle"},
+            power_modifiers=(PowerModifier("creature-only", 500),),
+            ability_modifiers=(AbilityModifier("creature-only"),),
+            condition_verified=True,
+        )
+        not_creature, decision = project_tamaseed_static_characteristics(
+            **common, creature_condition_met=False,
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(not_creature.power.effective_power, 1000)
+        self.assertEqual(not_creature.applied_effect_ids, ())
+
+        creature, decision = project_tamaseed_static_characteristics(
+            **common, creature_condition_met=True,
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(creature.power.effective_power, 1500)
+        self.assertEqual(creature.applied_effect_ids, ("creature-only",))
+
+    def test_unverified_tamaseed_condition_blocks_static_projection(self):
+        projection, decision = project_tamaseed_static_characteristics(
+            instance_id="jashin", zone_id="battle", battle_zone_id="battle",
+            civilizations=frozenset({DARKNESS}),
+            printed_card_types=frozenset({TAMASEED, CREATURE}),
+            base_power=1000, base_ability_ids=frozenset(),
+            effects=(), source_zones={}, power_modifiers=(),
+            ability_modifiers=(),
+        )
+        self.assertIsNone(projection)
         self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
 
     def test_jashin_condition_counts_four_owned_dark_elements(self):
@@ -170,3 +215,7 @@ class TamaseedCreatureCharacteristicsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+from duelmasters_ai.game.static_continuous_effects import (
+    AbilityModifier, PowerModifier, StaticContinuousEffect,
+)
