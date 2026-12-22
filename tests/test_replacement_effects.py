@@ -222,6 +222,56 @@ class MultiEventReplacementTests(unittest.TestCase):
         self.assertEqual(d.status, DecisionStatus.UNKNOWN)
         self.assertIsNone(plan)
 
+    def test_finalize_revalidates_forged_assignments(self):
+        from duelmasters_ai.rules import MultiEventReplacementAssignment
+
+        forged = MultiEventReplacementWindow(
+            "active", "nonactive", ("event-a",), self.options,
+            turn_player_assignments=(
+                MultiEventReplacementAssignment("event-a", "ntp-a"),
+            ),
+            turn_player_locked=True, non_turn_player_locked=True,
+        )
+        decision, plan = forged.finalize()
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(plan)
+
+    def test_finalize_rejects_reused_selected_card_even_if_window_was_constructed_directly(self):
+        from duelmasters_ai.rules import MultiEventReplacementAssignment
+
+        options = self.options + (
+            MultiEventReplacementOption(
+                "event-b",
+                ReplacementCandidate("tp-b-select", "active", "src-g", "official 609.9"),
+                ("card-1", "card-2"), True,
+            ),
+        )
+        forged = MultiEventReplacementWindow(
+            "active", "nonactive", ("event-b", "event-c"), options,
+            turn_player_assignments=(
+                MultiEventReplacementAssignment("event-c", "tp-c", ("card-1",)),
+                MultiEventReplacementAssignment("event-b", "tp-b-select", ("card-1",)),
+            ),
+            turn_player_locked=True, non_turn_player_locked=True,
+        )
+        decision, plan = forged.finalize()
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(plan)
+
+    def test_finalize_rejects_cards_on_option_without_card_selection(self):
+        from duelmasters_ai.rules import MultiEventReplacementAssignment
+
+        forged = MultiEventReplacementWindow(
+            "active", "nonactive", ("event-a",), self.options,
+            turn_player_assignments=(
+                MultiEventReplacementAssignment("event-a", "tp-a", ("card-1",)),
+            ),
+            turn_player_locked=True, non_turn_player_locked=True,
+        )
+        decision, plan = forged.finalize()
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(plan)
+
 
 if __name__ == "__main__":
     unittest.main()
