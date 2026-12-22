@@ -319,6 +319,7 @@ class MultiEventReplacementWindow:
             or not option.candidate.source_card_instance_id.strip()
             or not isinstance(option.candidate.applicability_reference, str)
             or not option.candidate.applicability_reference.strip()
+            or type(option.candidate.is_spell_self_replacement) is not bool
             or not isinstance(option.eligible_card_instance_ids, tuple)
             or any(not isinstance(value, str) or not value.strip()
                    for value in option.eligible_card_instance_ids)
