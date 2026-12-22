@@ -16,7 +16,7 @@ from .draw_process import DrawPhase
 from .card_resolution import move_resolved_card
 from .status import DecisionStatus, RuleDecision
 
-SOURCE = "総合ゲームルール Ver.1.54: 114.1 / 114.4 / 114.5"
+SOURCE = "総合ゲームルール Ver.1.55: 114.1 / 114.4 / 114.5"
 
 
 @dataclass(frozen=True)

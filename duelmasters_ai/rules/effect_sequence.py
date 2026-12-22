@@ -1,6 +1,6 @@
 """Ordered instruction sequencing for one spell/ability resolution.
 
-Official basis: Comprehensive Game Rules Ver.1.54, 302.2, 606.2,
+Official basis: Comprehensive Game Rules Ver.1.55, 302.2, 606.2,
 and 110.3a-b. This records order only; it does not interpret card text.
 """
 from dataclasses import dataclass
@@ -8,7 +8,7 @@ from enum import Enum
 
 from .status import DecisionStatus, RuleDecision
 
-SOURCE = "総合ゲームルール Ver.1.54: 110.3a-b / 302.2 / 606.2"
+SOURCE = "総合ゲームルール Ver.1.55: 110.3a-b / 302.2 / 606.2"
 
 
 class EffectSequenceStatus(str, Enum):
