@@ -4,7 +4,7 @@ from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState
 from duelmasters_ai.rules.discard_action import DiscardResult
 from duelmasters_ai.rules.draw_process import DrawPhase, DrawProcess
 from duelmasters_ai.rules.status import DecisionStatus, RuleDecision
-from duelmasters_ai.rules.triggers import PendingTrigger
+from duelmasters_ai.rules.triggers import PendingTrigger, TriggerStatus
 from duelmasters_ai.rules.wild_galawald_effect import (
     WildGalawaldPhase, begin_wild_galawald_resolution,
     resolve_wild_galawald_untap, resolve_wild_galawald_discard,
@@ -23,7 +23,11 @@ class WildGalawaldEffectTests(unittest.TestCase):
             ),
             "p1",
         )
-        self.pending = PendingTrigger("t1", "p1", "wild", "Q&A 49942")
+        self.pending = PendingTrigger(
+            "t1", "p1", "wild",
+            "公式Q&A 49942: https://dm.takaratomy.co.jp/rule/qa/49942/",
+            TriggerStatus.DECLARED,
+        )
         self.resolution = begin_wild_galawald_resolution(
             self.pending, controller_id="p1", opponent_id="p2",
             source_card_id="wild", trigger_declared=True,
@@ -35,6 +39,20 @@ class WildGalawaldEffectTests(unittest.TestCase):
             source_card_id="wild", trigger_declared=True,
         )
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
+    def test_rejects_pending_or_unrelated_trigger_even_when_caller_claims_declared(self):
+        for trigger in (
+            PendingTrigger("t-pending", "p1", "wild",
+                           "公式Q&A 49942: https://dm.takaratomy.co.jp/rule/qa/49942/"),
+            PendingTrigger("t-other", "p1", "wild", "unrelated ruling",
+                           TriggerStatus.DECLARED),
+        ):
+            with self.subTest(trigger=trigger):
+                result = begin_wild_galawald_resolution(
+                    trigger, controller_id="p1", opponent_id="p2",
+                    source_card_id="wild", trigger_declared=True,
+                )
+                self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
 
     def test_untaps_source_then_advances_even_if_already_untapped(self):
         result = resolve_wild_galawald_untap(
