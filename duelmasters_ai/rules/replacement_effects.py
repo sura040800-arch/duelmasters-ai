@@ -195,12 +195,14 @@ class MultiEventReplacementWindow:
 
     def _record(self, player_id: str, event_id: str, replacement_id: str,
                 selected_card_instance_ids: tuple[str, ...]) -> tuple[RuleDecision, "MultiEventReplacementWindow"]:
-        if self.turn_player_locked and not self.non_turn_player_locked and player_id == self.turn_player_id:
+        if player_id not in (self.turn_player_id, self.non_turn_player_id):
+            return _stop(DecisionStatus.UNKNOWN, "選択プレイヤーを確認できません"), self
+        # A lock is final, not merely a barrier while the other player is
+        # choosing. Reject late writes even after both players have locked.
+        if player_id == self.turn_player_id and self.turn_player_locked:
             return _stop(DecisionStatus.UNKNOWN, "ターンプレイヤーの選択は確定済みです"), self
         if player_id == self.non_turn_player_id and not self.turn_player_locked:
             return _stop(DecisionStatus.UNKNOWN, "609.9aによりターンプレイヤーの選択確定が先です"), self
-        if player_id not in (self.turn_player_id, self.non_turn_player_id):
-            return _stop(DecisionStatus.UNKNOWN, "選択プレイヤーを確認できません"), self
         if player_id == self.non_turn_player_id and self.non_turn_player_locked:
             return _stop(DecisionStatus.UNKNOWN, "非ターンプレイヤーの選択は確定済みです"), self
         if not isinstance(event_id, str) or event_id not in self.event_ids:
