@@ -200,6 +200,46 @@ class MultiEventReplacementTests(unittest.TestCase):
         self.assertEqual(d.status, DecisionStatus.ILLEGAL)
         self.assertEqual(unchanged, q)
 
+    def test_multi_event_replacement_fails_closed_when_609_8a_identity_is_unavailable(self):
+        options = self.options + (
+            MultiEventReplacementOption(
+                "event-a",
+                ReplacementCandidate(
+                    "spell-self", "nonactive", "spell-card", "official 609.8a",
+                    is_spell_self_replacement=True,
+                ),
+            ),
+        )
+        q = MultiEventReplacementWindow(
+            "active", "nonactive", ("event-a", "event-b", "event-c"), options
+        )
+        decision, unchanged = q.assign_turn_player("event-a", "tp-a")
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, q)
+
+    def test_finalize_rejects_forged_assignment_when_609_8a_identity_is_unavailable(self):
+        from duelmasters_ai.rules import MultiEventReplacementAssignment
+
+        options = self.options + (
+            MultiEventReplacementOption(
+                "event-a",
+                ReplacementCandidate(
+                    "spell-self", "nonactive", "spell-card", "official 609.8a",
+                    is_spell_self_replacement=True,
+                ),
+            ),
+        )
+        forged = MultiEventReplacementWindow(
+            "active", "nonactive", ("event-a", "event-b", "event-c"), options,
+            turn_player_assignments=(
+                MultiEventReplacementAssignment("event-a", "tp-a"),
+            ),
+            turn_player_locked=True, non_turn_player_locked=True,
+        )
+        decision, plan = forged.finalize()
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(plan)
+
     def test_609_9b_prevents_reselecting_card(self):
         _, q = self.window.assign_turn_player("event-c", "tp-c", ("card-1",))
         d, unchanged = q.assign_turn_player("event-c", "tp-c", ("card-2",))
