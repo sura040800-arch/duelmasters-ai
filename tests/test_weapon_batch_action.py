@@ -105,6 +105,38 @@ class WeaponBatchSBATests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, state)
 
+    def test_super_dimension_zone_owner_mismatch_fails_closed_without_mutation(self):
+        state = GameState(
+            self.state.players,
+            (
+                self.state.zones[0],
+                self.state.zones[1],
+                self.state.zones[2],
+                ZoneState("sd1", (), "p2"),
+                self.state.zones[4],
+            ),
+            self.state.active_player_id,
+        )
+        result = resolve_orphaned_weapons_batch(
+            state,
+            weapon_instance_ids=("w1",),
+            battle_zone_id="battle",
+            graveyard_zone_ids_by_owner={"p1": "gy1"},
+            super_dimension_zone_ids_by_owner={"p1": "sd1"},
+            all_single_weapon_conditions_verified=True,
+            all_graveyard_replacements_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
+    def test_same_graveyard_and_super_dimension_zone_fails_closed(self):
+        result = self.run_batch(
+            graveyard_zone_ids_by_owner={"p1": "gy1", "p2": "gy2"},
+            super_dimension_zone_ids_by_owner={"p1": "gy1", "p2": "sd2"},
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
 
 if __name__ == "__main__":
     unittest.main()
