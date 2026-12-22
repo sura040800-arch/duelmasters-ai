@@ -5,6 +5,8 @@ from duelmasters_ai.rules import (
     ReplacementEvent,
     ReplacementEventStatus,
     ReplacementWindow,
+    MultiEventReplacementOption,
+    MultiEventReplacementWindow,
 )
 
 
@@ -145,6 +147,69 @@ class ReplacementEffectTests(unittest.TestCase):
         decision, completed = self.window.complete_unreplaced_event()
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
         self.assertEqual(completed.event.status, ReplacementEventStatus.COMPLETED)
+
+
+class MultiEventReplacementTests(unittest.TestCase):
+    def setUp(self):
+        self.options = (
+            MultiEventReplacementOption("event-a", ReplacementCandidate("tp-a", "active", "src-a", "official 609.9")),
+            MultiEventReplacementOption("event-b", ReplacementCandidate("tp-b", "active", "src-b", "official 609.9")),
+            MultiEventReplacementOption("event-c", ReplacementCandidate("ntp-c", "nonactive", "src-c", "official 609.9")),
+            MultiEventReplacementOption("event-a", ReplacementCandidate("ntp-a", "nonactive", "src-d", "official 609.9")),
+            MultiEventReplacementOption("event-b", ReplacementCandidate("ntp-b", "nonactive", "src-e", "official 609.9")),
+            MultiEventReplacementOption("event-c", ReplacementCandidate("tp-c", "active", "src-f", "official 609.9"),
+                                         ("card-1", "card-2"), True),
+        )
+        self.window = MultiEventReplacementWindow("active", "nonactive",
+                                                   ("event-a", "event-b", "event-c"), self.options)
+
+    def test_turn_player_must_choose_before_non_turn_player(self):
+        decision, unchanged = self.window.assign_non_turn_player("event-a", "ntp-a")
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, self.window)
+
+    def test_both_players_choose_in_order_and_plan_is_not_applied(self):
+        d, q = self.window.assign_turn_player("event-a", "tp-a")
+        self.assertEqual(d.status, DecisionStatus.LEGAL)
+        d, q = q.lock_turn_player()
+        self.assertEqual(d.status, DecisionStatus.LEGAL)
+        d, q = q.assign_non_turn_player("event-b", "ntp-b")
+        self.assertEqual(d.status, DecisionStatus.LEGAL)
+        d, q = q.lock_non_turn_player()
+        self.assertEqual(d.status, DecisionStatus.LEGAL)
+        d, plan = q.finalize()
+        self.assertEqual(d.status, DecisionStatus.LEGAL)
+        self.assertEqual(tuple(x.event_id for x in plan.turn_player_assignments), ("event-a",))
+        self.assertEqual(tuple(x.event_id for x in plan.non_turn_player_assignments), ("event-b",))
+
+    def test_same_event_cannot_be_assigned_twice(self):
+        _, q = self.window.assign_turn_player("event-a", "tp-a")
+        _, q = q.lock_turn_player()
+        d, unchanged = q.assign_non_turn_player("event-a", "ntp-a")
+        self.assertEqual(d.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(unchanged, q)
+
+    def test_609_9b_prevents_reselecting_card(self):
+        _, q = self.window.assign_turn_player("event-c", "tp-c", ("card-1",))
+        d, unchanged = q.assign_turn_player("event-c", "tp-c", ("card-2",))
+        self.assertEqual(d.status, DecisionStatus.ILLEGAL)  # event already assigned
+        self.assertEqual(unchanged, q)
+
+    def test_609_9b_prevents_card_reuse_across_different_events(self):
+        options = self.options + (
+            MultiEventReplacementOption("event-b", ReplacementCandidate("tp-b-select", "active", "src-g", "official 609.9"),
+                                         ("card-1", "card-2"), True),
+        )
+        q = MultiEventReplacementWindow("active", "nonactive", ("event-a", "event-b", "event-c"), options)
+        _, q = q.assign_turn_player("event-c", "tp-c", ("card-1",))
+        d, unchanged = q.assign_turn_player("event-b", "tp-b-select", ("card-1",))
+        self.assertEqual(d.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(unchanged, q)
+
+    def test_finalize_requires_both_players_locked(self):
+        d, plan = self.window.finalize()
+        self.assertEqual(d.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(plan)
 
 
 if __name__ == "__main__":
