@@ -89,6 +89,32 @@ class OfficialRulingRecordTests(unittest.TestCase):
                 self.assertIn("ゲームエンジンへの実装完了を意味しない", record["verification_note"])
 
 
+
+    def test_december_18_official_qa_49937_to_49943_are_verified(self):
+        expected = {
+            49937: ("タマシードとクリーチャー、２つのカードタイプ", "深淵俳聖 コトダマ＝ダーゼン"),
+            49938: ("攻撃は中止されます。", "深淵俳聖 コトダマ＝ダーゼン"),
+            49939: ("クリーチャーをもう１体出せます。", "キャンベロ"),
+            49940: ("指定の種族のうち少なくとも片方", "深淵竜爵 ボルカ＝ボルシャック"),
+            49941: ("進化元になれるカードがバトルゾーンになければ", "無限龍王ボルシャック・ライジングNEX"),
+            49942: ("アンタップしていても効果を解決します。", "深淵鎧竜 ワイルド＝ガラワルド"),
+            49943: ("自分のメインステップ中に", "邪忍 シキガミ＝ゼーシキ"),
+        }
+        for number, (answer_fragment, card_fragment) in expected.items():
+            with self.subTest(qa=number):
+                record = json.loads((DATA / f"qa_{number}.json").read_text(encoding="utf-8"))
+                self.assertEqual(record["status"], "verified")
+                self.assertEqual(record["source_type"], "official_card_qa")
+                self.assertEqual(record["published_date"], "2026-12-18")
+                self.assertEqual(record["retrieved_date"], "2026-12-22")
+                self.assertEqual(record["source_url"], f"https://dm.takaratomy.co.jp/rule/qa/{number}/")
+                self.assertIn(answer_fragment, record["answer"])
+                self.assertIn(card_fragment, " ".join(record["cards"]))
+                self.assertTrue(record["scope"])
+                self.assertTrue(record["limitations"])
+                self.assertIn("公式の個別Q&Aページを直接開き", record["verification_note"])
+                self.assertIn("ゲームエンジンへの実装完了を意味しない", record["verification_note"])
+
     def test_quaon_gerdo_replacement_card_text_has_official_traceability(self):
         record = json.loads((DATA / "card_quaon_gerdo.json").read_text(encoding="utf-8"))
         self.assertEqual(record["status"], "verified")
