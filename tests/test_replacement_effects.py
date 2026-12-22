@@ -2,6 +2,7 @@ import unittest
 
 from duelmasters_ai.rules import (
     DecisionStatus,
+    ReplacementCandidate,
     ReplacementEvent,
     ReplacementEventStatus,
     ReplacementWindow,
