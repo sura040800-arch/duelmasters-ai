@@ -426,5 +426,28 @@ class MultiEventReplacementTests(unittest.TestCase):
         self.assertIsNone(plan)
 
 
+    def test_finalize_rejects_non_boolean_spell_self_replacement_flag(self):
+        from duelmasters_ai.rules import MultiEventReplacementAssignment
+
+        option = MultiEventReplacementOption(
+            "event-a",
+            ReplacementCandidate(
+                "spell-self", "active", "spell-card", "official 609.8a",
+                is_spell_self_replacement="no",
+            ),
+            event_subject_instance_id="spell-card",
+        )
+        forged = MultiEventReplacementWindow(
+            "active", "nonactive", ("event-a",), (option,),
+            turn_player_assignments=(
+                MultiEventReplacementAssignment("event-a", "spell-self"),
+            ),
+            turn_player_locked=True, non_turn_player_locked=True,
+        )
+        decision, plan = forged.finalize()
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(plan)
+
+
 if __name__ == "__main__":
     unittest.main()
