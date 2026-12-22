@@ -7,7 +7,14 @@ Darkness creatures and Darkness Tamaseeds on the battle zone.
 """
 from dataclasses import dataclass
 
-from .static_continuous_effects import ElementCharacteristics
+from .static_continuous_effects import (
+    AbilityModifier,
+    ElementCharacteristics,
+    PowerModifier,
+    StaticCharacteristicProjection,
+    StaticContinuousEffect,
+    project_static_characteristics,
+)
 from duelmasters_ai.rules.status import DecisionStatus, RuleDecision
 
 TAMASEED = "タマシード"
@@ -171,3 +178,51 @@ def _legal(reason: str) -> RuleDecision:
 
 def _unknown(reason: str) -> RuleDecision:
     return RuleDecision(DecisionStatus.UNKNOWN, reason, SOURCE)
+
+
+def project_tamaseed_static_characteristics(
+    *,
+    instance_id: str,
+    zone_id: str,
+    battle_zone_id: str,
+    civilizations: frozenset[str],
+    printed_card_types: frozenset[str],
+    base_power: int | None,
+    base_ability_ids: frozenset[str],
+    effects: tuple[StaticContinuousEffect, ...],
+    source_zones: dict[str, str],
+    power_modifiers: tuple[PowerModifier, ...],
+    ability_modifiers: tuple[AbilityModifier, ...],
+    creature_condition_met: bool | None = None,
+    condition_verified: bool = False,
+) -> tuple[StaticCharacteristicProjection | None, RuleDecision]:
+    """Apply zone-dependent card types before evaluating static effects.
+
+    This is the integration boundary between Q&A 49937 and the shared static
+    characteristic projector. Effect predicates therefore see the current,
+    verified type set rather than the printed type set. It remains a projection
+    over caller-supplied verified facts, not a full game-state evaluator.
+    """
+    element, decision = project_tamaseed_creature_characteristics(
+        instance_id=instance_id,
+        zone_id=zone_id,
+        battle_zone_id=battle_zone_id,
+        civilizations=civilizations,
+        printed_card_types=printed_card_types,
+        creature_condition_met=creature_condition_met,
+        condition_verified=condition_verified,
+    )
+    if element is None:
+        return None, decision
+    projection = project_static_characteristics(
+        element=element,
+        base_power=base_power,
+        base_ability_ids=base_ability_ids,
+        effects=effects,
+        source_zones=source_zones,
+        power_modifiers=power_modifiers,
+        ability_modifiers=ability_modifiers,
+    )
+    if projection is None:
+        return None, _unknown("常在型効果の適用情報が不足または競合しています")
+    return projection, decision
