@@ -41,7 +41,7 @@ class ReplacementEffectTests(unittest.TestCase):
         )
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
         decision, window = window.register_candidate(
-            "spell-self", "nonactive", "resolving-spell",
+            "spell-self", "nonactive", "card-1",
             applicability_verified=True,
             applicability_reference="official card text / Ver.1.55 609.8a",
             is_spell_self_replacement=True,
@@ -50,6 +50,16 @@ class ReplacementEffectTests(unittest.TestCase):
         decision, choices = window.eligible_choices()
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
         self.assertEqual(choices, ("spell-self",))
+
+    def test_spell_self_replacement_requires_same_spell_as_event_subject(self):
+        decision, unchanged = self.window.register_candidate(
+            "spell-self", "nonactive", "different-spell",
+            applicability_verified=True,
+            applicability_reference="official Ver.1.55 609.8a",
+            is_spell_self_replacement=True,
+        )
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, self.window)
 
     def test_unverified_spell_self_flag_fails_closed(self):
         decision, unchanged = self.window.register_candidate(
