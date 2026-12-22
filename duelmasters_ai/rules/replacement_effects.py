@@ -1,19 +1,21 @@
-"""Fail-closed replacement-effect selection for Comprehensive Rules 609.8.
+"""Fail-closed replacement-effect selection for Comprehensive Rules 609.3 and 609.8.
 
 This module enforces only the general event/ordering constraints:
-- one replacement effect can apply to a single event (101.5);
+- a replacement effect applies at most once to each event (609.3);
 - turn player's applicable replacement effects take priority (609.8);
 - if one player controls multiple applicable replacements, that player chooses (609.8).
 
-It does not implement the spell self-replacement priority in 609.8a, parse card text, discover applicability, or invent the resulting
-event. Those facts must be supplied by a separately verified card/rule layer.
+It does not implement the spell self-replacement priority in 609.8a or the
+simultaneous-multiple-events procedure in 609.9/609.9a-609.9b. It also does
+not parse card text, discover applicability, or invent the resulting event.
+Those facts must be supplied by a separately verified card/rule layer.
 """
 from dataclasses import dataclass
 from enum import Enum
 
 from .status import DecisionStatus, RuleDecision
 
-SOURCE = "総合ゲームルール Ver.1.55 609.8"
+SOURCE = "総合ゲームルール Ver.1.55 609.3 / 609.8"
 
 
 class ReplacementEventStatus(str, Enum):
