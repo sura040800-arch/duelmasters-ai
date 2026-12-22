@@ -53,6 +53,39 @@ def evaluate_dimension_cell_standalone_execution(
     )
 
 
+
+@dataclass(frozen=True)
+class DimensionCellCharacteristics:
+    """Only the characteristics explicitly defined by rule 823.1b.
+
+    The Cell has no name or tribes, and its cost is treated as zero when
+    referenced. Other characteristics are intentionally not projected here.
+    """
+    name: None = None
+    cost: int = 0
+    tribes: tuple[str, ...] = ()
+
+
+def project_dimension_cell_characteristics(
+    *, cell_face: CardFaceDefinition,
+) -> tuple[RuleDecision, DimensionCellCharacteristics | None]:
+    """Project the three characteristics explicitly specified by rule 823.1b.
+
+    This is not an execution permission and does not infer civilization,
+    card-type, power, or other characteristics.
+    """
+    decision = evaluate_dimension_cell_standalone_execution(cell_face=cell_face)
+    if decision.status is not DecisionStatus.ILLEGAL:
+        return decision, None
+    return (
+        RuleDecision(
+            DecisionStatus.LEGAL,
+            "ディメンジョン・セルの特性（名前なし・コスト参照0・種族なし）を投影しました。他の特性は未判定です",
+            SOURCE,
+        ),
+        DimensionCellCharacteristics(),
+    )
+
 @dataclass(frozen=True)
 class DimensionComponent:
     """One required physical card, with explicitly verified official print IDs."""
