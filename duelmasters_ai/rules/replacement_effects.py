@@ -1,14 +1,8 @@
-"""Fail-closed replacement-effect selection for Comprehensive Rules 609.3 and 609.8.
+"""Fail-closed replacement-effect selection for rules 609.3, 609.8 and 609.9.
 
-This module enforces only the general event/ordering constraints:
-- a replacement effect applies at most once to each event (609.3);
-- turn player's applicable replacement effects take priority (609.8);
-- if one player controls multiple applicable replacements, that player chooses (609.8).
-
-It does not implement the spell self-replacement priority in 609.8a or the
-simultaneous-multiple-events procedure in 609.9/609.9a-609.9b. It also does
-not parse card text, discover applicability, or invent the resulting event.
-Those facts must be supplied by a separately verified card/rule layer.
+The module plans replacement choices only. It does not parse card text, discover
+applicability, mutate game zones, or invent replacement outcomes. Those facts
+must be supplied by a separately verified card/rule layer.
 """
 from dataclasses import dataclass
 from enum import Enum
@@ -89,6 +83,8 @@ class ReplacementWindow:
             return _stop(DecisionStatus.UNKNOWN, "置換効果IDが重複しています"), self
         if type(is_spell_self_replacement) is not bool:
             return _stop(DecisionStatus.UNKNOWN, "呪文自身の移動を置換する効果か確認できません"), self
+        if is_spell_self_replacement and source_card_instance_id != self.event.subject_instance_id:
+            return _stop(DecisionStatus.UNKNOWN, "609.8aの呪文自身と移動対象イベントの同一性を確認できません"), self
         item = ReplacementCandidate(replacement_id, controller_id, source_card_instance_id, applicability_reference, is_spell_self_replacement)
         updated = ReplacementWindow(self.turn_player_id, self.non_turn_player_id, self.event, self.candidates + (item,))
         return RuleDecision(DecisionStatus.LEGAL, "適用可能と確認済みの置換効果を登録しました", SOURCE), updated
@@ -147,3 +143,137 @@ class ReplacementWindow:
 
 def _stop(status: DecisionStatus, reason: str) -> RuleDecision:
     return RuleDecision(status, reason, SOURCE)
+
+
+@dataclass(frozen=True)
+class MultiEventReplacementOption:
+    """One verified replacement candidate applicable to one simultaneous event."""
+    event_id: str
+    candidate: ReplacementCandidate
+    eligible_card_instance_ids: tuple[str, ...] = ()
+    requires_card_selection: bool = False
+
+
+@dataclass(frozen=True)
+class MultiEventReplacementAssignment:
+    event_id: str
+    replacement_id: str
+    selected_card_instance_ids: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class MultiEventReplacementPlan:
+    """Immutable decisions ready for a separately implemented simultaneous commit."""
+    turn_player_assignments: tuple[MultiEventReplacementAssignment, ...]
+    non_turn_player_assignments: tuple[MultiEventReplacementAssignment, ...]
+
+
+@dataclass(frozen=True)
+class MultiEventReplacementWindow:
+    """Decision-only model for Comprehensive Rules 609.9/609.9a/609.9b."""
+    turn_player_id: str
+    non_turn_player_id: str
+    event_ids: tuple[str, ...]
+    options: tuple[MultiEventReplacementOption, ...]
+    turn_player_assignments: tuple[MultiEventReplacementAssignment, ...] = ()
+    non_turn_player_assignments: tuple[MultiEventReplacementAssignment, ...] = ()
+    turn_player_locked: bool = False
+    non_turn_player_locked: bool = False
+
+    def __post_init__(self) -> None:
+        if (not self.turn_player_id.strip() or not self.non_turn_player_id.strip()
+                or self.turn_player_id == self.non_turn_player_id):
+            raise ValueError("プレイヤーIDが不正です")
+        if not self.event_ids or len(self.event_ids) != len(set(self.event_ids)):
+            raise ValueError("同時イベントIDが空または重複しています")
+        if any(not value.strip() for value in self.event_ids):
+            raise ValueError("イベントIDは空にできません")
+        if any(option.event_id not in self.event_ids for option in self.options):
+            raise ValueError("候補が対象イベント一覧に含まれていません")
+        if len({(o.event_id, o.candidate.replacement_id) for o in self.options}) != len(self.options):
+            raise ValueError("同一イベント内の置換候補IDが重複しています")
+
+    def _record(self, player_id: str, event_id: str, replacement_id: str,
+                selected_card_instance_ids: tuple[str, ...]) -> tuple[RuleDecision, "MultiEventReplacementWindow"]:
+        if self.turn_player_locked and not self.non_turn_player_locked and player_id == self.turn_player_id:
+            return _stop(DecisionStatus.UNKNOWN, "ターンプレイヤーの選択は確定済みです"), self
+        if player_id == self.non_turn_player_id and not self.turn_player_locked:
+            return _stop(DecisionStatus.UNKNOWN, "609.9aによりターンプレイヤーの選択確定が先です"), self
+        if player_id not in (self.turn_player_id, self.non_turn_player_id):
+            return _stop(DecisionStatus.UNKNOWN, "選択プレイヤーを確認できません"), self
+        if player_id == self.non_turn_player_id and self.non_turn_player_locked:
+            return _stop(DecisionStatus.UNKNOWN, "非ターンプレイヤーの選択は確定済みです"), self
+        if not isinstance(event_id, str) or event_id not in self.event_ids:
+            return _stop(DecisionStatus.UNKNOWN, "対象イベントを特定できません"), self
+        if not isinstance(selected_card_instance_ids, tuple) or any(
+            not isinstance(value, str) or not value.strip() for value in selected_card_instance_ids
+        ) or len(selected_card_instance_ids) != len(set(selected_card_instance_ids)):
+            return _stop(DecisionStatus.UNKNOWN, "置換処理で選ぶカードIDが不正です"), self
+        prior = self.turn_player_assignments + self.non_turn_player_assignments
+        if any(item.event_id == event_id for item in prior):
+            return _stop(DecisionStatus.ILLEGAL, "このイベントには既に置換効果が割り当てられています"), self
+        option = next((o for o in self.options
+                       if o.event_id == event_id and o.candidate.replacement_id == replacement_id), None)
+        if option is None or option.candidate.controller_id != player_id:
+            return _stop(DecisionStatus.ILLEGAL, "このプレイヤーがこのイベントに適用できる確認済み候補ではありません"), self
+        if option.requires_card_selection:
+            if not selected_card_instance_ids:
+                return _stop(DecisionStatus.UNKNOWN, "置換効果が影響するカードの選択が必要です"), self
+            if any(value not in option.eligible_card_instance_ids for value in selected_card_instance_ids):
+                return _stop(DecisionStatus.ILLEGAL, "選択カードが確認済み候補に含まれていません"), self
+        elif selected_card_instance_ids:
+            return _stop(DecisionStatus.UNKNOWN, "カード選択が必要か確認されていません"), self
+        already_selected = {
+            value for item in prior for value in item.selected_card_instance_ids
+        }
+        if any(value in already_selected for value in selected_card_instance_ids):
+            return _stop(DecisionStatus.ILLEGAL, "609.9bにより別の置換効果で選択済みのカードは再選択できません"), self
+        assignment = MultiEventReplacementAssignment(event_id, replacement_id, selected_card_instance_ids)
+        if player_id == self.turn_player_id:
+            updated = MultiEventReplacementWindow(
+                self.turn_player_id, self.non_turn_player_id, self.event_ids, self.options,
+                self.turn_player_assignments + (assignment,), self.non_turn_player_assignments,
+                self.turn_player_locked, self.non_turn_player_locked,
+            )
+        else:
+            updated = MultiEventReplacementWindow(
+                self.turn_player_id, self.non_turn_player_id, self.event_ids, self.options,
+                self.turn_player_assignments, self.non_turn_player_assignments + (assignment,),
+                self.turn_player_locked, self.non_turn_player_locked,
+            )
+        return RuleDecision(DecisionStatus.LEGAL, "同時イベントへの置換割り当てを記録しました（まだ適用していません）", SOURCE), updated
+
+    def assign_turn_player(self, event_id: str, replacement_id: str,
+                           selected_card_instance_ids: tuple[str, ...] = ()) -> tuple[RuleDecision, "MultiEventReplacementWindow"]:
+        return self._record(self.turn_player_id, event_id, replacement_id, selected_card_instance_ids)
+
+    def lock_turn_player(self) -> tuple[RuleDecision, "MultiEventReplacementWindow"]:
+        if self.turn_player_locked:
+            return _stop(DecisionStatus.UNKNOWN, "ターンプレイヤーの選択は既に確定済みです"), self
+        updated = MultiEventReplacementWindow(
+            self.turn_player_id, self.non_turn_player_id, self.event_ids, self.options,
+            self.turn_player_assignments, self.non_turn_player_assignments, True, self.non_turn_player_locked,
+        )
+        return RuleDecision(DecisionStatus.LEGAL, "ターンプレイヤーの置換割り当てを確定しました", SOURCE), updated
+
+    def assign_non_turn_player(self, event_id: str, replacement_id: str,
+                               selected_card_instance_ids: tuple[str, ...] = ()) -> tuple[RuleDecision, "MultiEventReplacementWindow"]:
+        return self._record(self.non_turn_player_id, event_id, replacement_id, selected_card_instance_ids)
+
+    def lock_non_turn_player(self) -> tuple[RuleDecision, "MultiEventReplacementWindow"]:
+        if not self.turn_player_locked:
+            return _stop(DecisionStatus.UNKNOWN, "ターンプレイヤーの選択確定が先です"), self
+        if self.non_turn_player_locked:
+            return _stop(DecisionStatus.UNKNOWN, "非ターンプレイヤーの選択は既に確定済みです"), self
+        updated = MultiEventReplacementWindow(
+            self.turn_player_id, self.non_turn_player_id, self.event_ids, self.options,
+            self.turn_player_assignments, self.non_turn_player_assignments, True, True,
+        )
+        return RuleDecision(DecisionStatus.LEGAL, "非ターンプレイヤーの置換割り当てを確定しました", SOURCE), updated
+
+    def finalize(self) -> tuple[RuleDecision, MultiEventReplacementPlan | None]:
+        if not self.turn_player_locked or not self.non_turn_player_locked:
+            return _stop(DecisionStatus.UNKNOWN, "両プレイヤーの選択が確定していません"), None
+        return RuleDecision(DecisionStatus.LEGAL, "全イベントの置換割り当てが確定しました。同時適用は別処理です", SOURCE), MultiEventReplacementPlan(
+            self.turn_player_assignments, self.non_turn_player_assignments
+        )
