@@ -152,6 +152,8 @@ class MultiEventReplacementOption:
     candidate: ReplacementCandidate
     eligible_card_instance_ids: tuple[str, ...] = ()
     requires_card_selection: bool = False
+    # Required to verify 609.8a for multi-event planning; None is UNKNOWN.
+    event_subject_instance_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -215,18 +217,26 @@ class MultiEventReplacementWindow:
         if any(item.event_id == event_id for item in prior):
             return _stop(DecisionStatus.ILLEGAL, "このイベントには既に置換効果が割り当てられています"), self
         event_options = tuple(option for option in self.options if option.event_id == event_id)
-        if any(type(option.candidate.is_spell_self_replacement) is not bool
-               or option.candidate.is_spell_self_replacement
-               for option in event_options):
-            # Multi-event windows do not carry each event's subject card ID.
-            # Without it, 609.8a's "spell replaces its own movement" identity
-            # cannot be checked safely, so this event remains unresolved.
+        spell_self_options = tuple(
+            option for option in event_options
+            if type(option.candidate.is_spell_self_replacement) is not bool
+            or option.candidate.is_spell_self_replacement
+        )
+        if any(
+            not isinstance(option.event_subject_instance_id, str)
+            or not option.event_subject_instance_id.strip()
+            or option.event_subject_instance_id != option.candidate.source_card_instance_id
+            for option in spell_self_options
+        ):
             return _stop(DecisionStatus.UNKNOWN,
-                         "609.8aの呪文自身とイベント対象カードの同一性を確認できないため停止します"), self
+                         "609.8aの呪文とイベント対象カードの同一性を確認できません"), self
         option = next((o for o in event_options
                        if o.candidate.replacement_id == replacement_id), None)
         if option is None or option.candidate.controller_id != player_id:
             return _stop(DecisionStatus.ILLEGAL, "このプレイヤーがこのイベントに適用できる確認済み候補ではありません"), self
+        if spell_self_options and option not in spell_self_options:
+            return _stop(DecisionStatus.ILLEGAL,
+                         "609.8aにより呪文自身の移動を置換する効果を先に適用する必要があります"), self
         if option.requires_card_selection:
             if not selected_card_instance_ids:
                 return _stop(DecisionStatus.UNKNOWN, "置換効果が影響するカードの選択が必要です"), self
@@ -347,14 +357,25 @@ class MultiEventReplacementWindow:
                 if (any(not isinstance(value, str) or not value.strip() for value in chosen)
                         or len(chosen) != len(set(chosen))):
                     return _stop(DecisionStatus.UNKNOWN, "選択カードIDが不正です"), None
+                event_options = tuple(
+                    candidate for candidate in self.options if candidate.event_id == item.event_id
+                )
+                spell_self_options = tuple(
+                    candidate for candidate in event_options
+                    if type(candidate.candidate.is_spell_self_replacement) is not bool
+                    or candidate.candidate.is_spell_self_replacement
+                )
                 if any(
-                    candidate.event_id == item.event_id
-                    and (type(candidate.candidate.is_spell_self_replacement) is not bool
-                         or candidate.candidate.is_spell_self_replacement)
-                    for candidate in self.options
+                    not isinstance(candidate.event_subject_instance_id, str)
+                    or not candidate.event_subject_instance_id.strip()
+                    or candidate.event_subject_instance_id != candidate.candidate.source_card_instance_id
+                    for candidate in spell_self_options
                 ):
                     return _stop(DecisionStatus.UNKNOWN,
-                                 "609.8aの呪文自身とイベント対象カードの同一性を確認できないため停止します"), None
+                                 "609.8aの呪文とイベント対象カードの同一性を確認できません"), None
+                if spell_self_options and option not in spell_self_options:
+                    return _stop(DecisionStatus.UNKNOWN,
+                                 "609.8aの優先順位に反する置換割り当てです"), None
                 if option.requires_card_selection:
                     if not chosen or any(value not in option.eligible_card_instance_ids for value in chosen):
                         return _stop(DecisionStatus.UNKNOWN, "選択カードが確認済み候補と一致しません"), None
