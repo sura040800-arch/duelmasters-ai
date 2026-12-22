@@ -222,6 +222,31 @@ class MultiEventReplacementTests(unittest.TestCase):
         self.assertEqual(d.status, DecisionStatus.UNKNOWN)
         self.assertIsNone(plan)
 
+    def test_turn_player_cannot_assign_after_its_lock_even_before_other_player_locks(self):
+        _, q = self.window.assign_turn_player("event-a", "tp-a")
+        _, q = q.lock_turn_player()
+        decision, unchanged = q.assign_turn_player("event-c", "tp-c", ("card-1",))
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, q)
+
+    def test_turn_player_cannot_assign_after_both_players_locked(self):
+        _, q = self.window.assign_turn_player("event-a", "tp-a")
+        _, q = q.lock_turn_player()
+        _, q = q.assign_non_turn_player("event-b", "ntp-b")
+        _, q = q.lock_non_turn_player()
+        decision, unchanged = q.assign_turn_player("event-c", "tp-c", ("card-1",))
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, q)
+
+    def test_non_turn_player_cannot_assign_after_its_lock(self):
+        _, q = self.window.assign_turn_player("event-a", "tp-a")
+        _, q = q.lock_turn_player()
+        _, q = q.assign_non_turn_player("event-b", "ntp-b")
+        _, q = q.lock_non_turn_player()
+        decision, unchanged = q.assign_non_turn_player("event-c", "ntp-c")
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, q)
+
     def test_finalize_revalidates_forged_assignments(self):
         from duelmasters_ai.rules import MultiEventReplacementAssignment
 
