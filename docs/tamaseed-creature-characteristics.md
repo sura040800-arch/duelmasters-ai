@@ -17,3 +17,17 @@ The official answer confirms that a Tamaseed/Creature has both card types outsid
 ## Boundary
 
 The module is specific to the Q&A 49937 example. It does not infer arbitrary card-specific conditions from card text, nor does it replace a complete continuous-effect/layer engine. Callers must provide verified board snapshots and the correct controller/zone identities.
+
+
+## Static-effect integration
+
+`project_tamaseed_static_characteristics` first resolves the card's effective
+ type set for its current zone and verified card-specific condition, then passes
+ that snapshot to the shared static-characteristic projector. This means a
+ continuous effect that requires the Creature type does not apply while the
+ Tamaseed/Creature is only a Tamaseed, and can apply once the verified condition
+ makes it a Creature.
+
+The integration still requires the caller to supply verified board facts,
+effect predicates, source zones, and modifier values. It does not parse card
+text, infer conditions for arbitrary cards, or update the mutable game state.
