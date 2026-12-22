@@ -19,7 +19,7 @@ class ReplacementEffectTests(unittest.TestCase):
         decision, updated = window.register_candidate(
             effect_id, controller, f"source-{effect_id}",
             applicability_verified=True,
-            applicability_reference="総合ゲームルール Ver.1.55 101.5b / 公式Q&A 49913",
+            applicability_reference="総合ゲームルール Ver.1.55 609.8 / 公式Q&A 49913",
         )
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
         return updated
@@ -88,7 +88,7 @@ class ReplacementEffectTests(unittest.TestCase):
         self.assertEqual(unchanged, q)
 
     def test_separate_period_delimited_sentences_are_separate_events(self):
-        # Rule 101.5a: each period-delimited sentence unit is a distinct
+        # Rule 609.8: each period-delimited sentence unit is a distinct
         # event. The caller must identify each unit; card-text parsing and
         # sentence splitting are not implemented by this module.
         first = self.add(self.window, "first-sentence-replacement", "active")
