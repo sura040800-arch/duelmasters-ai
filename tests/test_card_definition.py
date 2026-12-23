@@ -164,5 +164,39 @@ class CardDefinitionTests(unittest.TestCase):
                             for error in CardCatalog((definition,)).validate_instances(instances)))
 
 
+    def test_ability_text_must_match_its_source_face_line(self):
+        face = CardFaceDefinition(
+            "front", "カード", ("クリーチャー",),
+            printed_text="ブロッカー\nこのクリーチャーが出た時、1枚引く。",
+        )
+        ability = AbilityDefinition(
+            "a1", "front", AbilityKind.TRIGGERED,
+            "このクリーチャーが出た時、1枚引く。", paragraph_index=1,
+        )
+        self.assertEqual((), CardDefinition("c1", (face,), (ability,)).validate())
+
+    def test_ability_text_mismatch_with_source_face_is_rejected(self):
+        face = CardFaceDefinition(
+            "front", "カード", ("クリーチャー",),
+            printed_text="このクリーチャーが出た時、1枚引く。",
+        )
+        ability = AbilityDefinition(
+            "a1", "front", AbilityKind.TRIGGERED, "カードを2枚引く。",
+            paragraph_index=0,
+        )
+        errors = CardDefinition("c1", (face,), (ability,)).validate()
+        self.assertTrue(any("printed_text がカード原文と一致しません" in error for error in errors))
+
+    def test_ability_paragraph_index_outside_source_text_is_rejected(self):
+        face = CardFaceDefinition(
+            "front", "カード", ("クリーチャー",), printed_text="ブロッカー",
+        )
+        ability = AbilityDefinition(
+            "a1", "front", AbilityKind.STATIC, "ブロッカー", paragraph_index=2,
+        )
+        errors = CardDefinition("c1", (face,), (ability,)).validate()
+        self.assertTrue(any("paragraph_index が印刷テキストの範囲外" in error for error in errors))
+
+
 if __name__ == "__main__":
     unittest.main()
