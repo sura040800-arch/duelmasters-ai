@@ -1,10 +1,13 @@
 import unittest
 
-from duelmasters_ai.rules.block_trigger_flow import BlockTriggerFlow, BlockTriggerPhase
+from duelmasters_ai.rules.block_trigger_flow import BlockTriggerFlow, BlockTriggerPhase, SOURCE
 from duelmasters_ai.rules.status import DecisionStatus
 
 
 class BlockTriggerFlowTests(unittest.TestCase):
+    def test_source_references_current_official_rule_version(self):
+        self.assertIn("Ver.1.55 507.3d-g", SOURCE)
+
     def test_turn_player_declares_and_resolves_before_non_turn_declaration(self):
         flow = BlockTriggerFlow("turn", "nonturn", turn_effects=("optional-t",))
         flow, decision = flow.declare_optional("turn", ("optional-t",), declarations_verified=True)
