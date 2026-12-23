@@ -1,5 +1,7 @@
 """Rules engine primitives."""
 
+from .replacement_application import ReplacementApplicationResult, apply_verified_zone_replacement
+
 from .card_text_ingestion import PrintedTextRecord, PrintedTextIngestion, TextRecordStatus, ingest_printed_text, promote_verified_ability
 from .card_resolution import CardMoveResult, SimultaneousBottomDeckResult, move_resolved_card, move_three_cards_to_deck_bottom_simultaneously
 from .quaon_gerdo_attack import QuaonGerdoAttackPlan, QuaonGerdoAttackResolution, plan_quaon_gerdo_attack_ability, resolve_quaon_gerdo_attack_ability
