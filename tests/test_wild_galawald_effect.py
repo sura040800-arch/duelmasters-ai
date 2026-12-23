@@ -4,11 +4,12 @@ from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState
 from duelmasters_ai.rules.discard_action import DiscardResult
 from duelmasters_ai.rules.draw_process import DrawPhase, DrawProcess
 from duelmasters_ai.rules.status import DecisionStatus, RuleDecision
-from duelmasters_ai.rules.triggers import PendingTrigger, TriggerStatus
+from duelmasters_ai.rules.triggers import PendingTrigger, TriggerQueue, TriggerStatus
 from duelmasters_ai.rules.wild_galawald_effect import (
     WildGalawaldPhase, begin_wild_galawald_resolution,
     resolve_wild_galawald_untap, resolve_wild_galawald_discard,
     choose_wild_galawald_optional_draw, finish_wild_galawald_draw,
+    complete_wild_galawald_trigger,
 )
 
 
@@ -130,6 +131,31 @@ class WildGalawaldEffectTests(unittest.TestCase):
         choice = choose_wild_galawald_optional_draw(discarded.resolution, choose_to_draw=False)
         self.assertEqual(choice.decision.status, DecisionStatus.LEGAL)
         self.assertEqual(choice.resolution.phase, WildGalawaldPhase.COMPLETE)
+
+
+    def test_trigger_is_marked_resolved_only_after_effect_completion(self):
+        queue = TriggerQueue((self.pending,))
+        unfinished = complete_wild_galawald_trigger(queue, self.resolution)
+        self.assertEqual(unfinished[0].status, DecisionStatus.UNKNOWN)
+        self.assertEqual(queue.triggers[0].status, TriggerStatus.DECLARED)
+
+        untapped = resolve_wild_galawald_untap(
+            self.resolution, self.state, battle_zone_id="battle",
+            source_controller_verified=True,
+        )
+        discarded = resolve_wild_galawald_discard(
+            untapped.resolution, untapped.game_state,
+            hand_zone_id="p2-hand", graveyard_zone_id="p2-grave",
+            selected_card_instance_id="h1",
+            effect_instruction_verified=True, zone_identities_verified=True,
+            replacement_effects_checked=True, no_replacement_applies=True,
+        )
+        completed = choose_wild_galawald_optional_draw(
+            discarded.resolution, choose_to_draw=False,
+        )
+        decision, updated_queue = complete_wild_galawald_trigger(queue, completed.resolution)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(updated_queue.triggers[0].status, TriggerStatus.RESOLVED)
 
     def test_finish_requires_completed_standard_draw_pipeline(self):
         untapped = resolve_wild_galawald_untap(
