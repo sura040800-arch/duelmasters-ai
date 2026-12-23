@@ -49,6 +49,7 @@ class WildGalawaldStepResult:
     decision: RuleDecision
     resolution: WildGalawaldResolution
     game_state: GameState | None = None
+    replacement_window: ReplacementWindow | None = None
 
 
 def begin_wild_galawald_resolution(
