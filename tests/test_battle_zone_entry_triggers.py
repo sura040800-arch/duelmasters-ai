@@ -1,0 +1,104 @@
+import unittest
+
+from duelmasters_ai.game.card_definition import AbilityDefinition, AbilityKind
+from duelmasters_ai.rules.status import DecisionStatus
+from duelmasters_ai.rules.triggers import TriggerQueue
+from duelmasters_ai.rules.battle_zone_entry_triggers import (
+    BattleZoneEntryEvent,
+    BattleZoneEntryTriggerCandidate,
+    collect_battle_zone_entry_triggers,
+)
+
+
+class BattleZoneEntryTriggerTests(unittest.TestCase):
+    def ability(self, kind=AbilityKind.TRIGGERED):
+        return AbilityDefinition("ability-1", "face-1", kind, "出た時、カードを1枚引く。")
+
+    def candidate(self, **overrides):
+        values = dict(
+            ability=self.ability(),
+            source_card_instance_id="source-1",
+            controller_id="p1",
+            source_in_battle_zone_after_event=True,
+            ability_active_after_entry=True,
+            trigger_condition_verified=True,
+            trigger_condition_matched=True,
+        )
+        values.update(overrides)
+        return BattleZoneEntryTriggerCandidate(**values)
+
+    def event(self, **overrides):
+        values = dict(
+            event_id="entry-1",
+            entered_card_instance_ids=("entered-1",),
+            battle_zone_id="battle",
+            movement_verified=True,
+        )
+        values.update(overrides)
+        return BattleZoneEntryEvent(**values)
+
+    def collect(self, candidates, **kwargs):
+        return collect_battle_zone_entry_triggers(
+            queue=kwargs.get("queue", TriggerQueue()),
+            event=kwargs.get("event", self.event()),
+            candidates=candidates,
+            candidate_scan_complete=kwargs.get("scan_complete", True),
+        )
+
+    def test_verified_matching_candidate_is_queued(self):
+        result = self.collect((self.candidate(),))
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(len(result.added_trigger_ids), 1)
+        self.assertEqual(result.queue.triggers[0].source_card_id, "source-1")
+
+    def test_all_matching_candidates_are_queued_in_supplied_scan_order(self):
+        second = self.candidate(
+            ability=AbilityDefinition("ability-2", "face-2", AbilityKind.TRIGGERED, "出た時、カードを1枚引く。"),
+            source_card_instance_id="source-2",
+            controller_id="p2",
+        )
+        result = self.collect((self.candidate(), second))
+        self.assertEqual(len(result.added_trigger_ids), 2)
+        self.assertEqual(len(result.queue.triggers), 2)
+
+    def test_candidate_not_matching_condition_is_not_queued(self):
+        result = self.collect((self.candidate(trigger_condition_matched=False),))
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.queue.triggers, ())
+
+    def test_suppressed_or_out_of_zone_source_is_not_queued(self):
+        for changes in (
+            {"source_in_battle_zone_after_event": False},
+            {"ability_active_after_entry": False},
+        ):
+            with self.subTest(changes=changes):
+                result = self.collect((self.candidate(**changes),))
+                self.assertEqual(result.queue.triggers, ())
+
+    def test_incomplete_scan_or_unverified_event_fails_closed(self):
+        for kwargs in (
+            {"scan_complete": False},
+            {"event": self.event(movement_verified=False)},
+        ):
+            with self.subTest(kwargs=kwargs):
+                result = self.collect((self.candidate(),), **kwargs)
+                self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertEqual(result.queue.triggers, ())
+
+    def test_condition_must_be_verified_even_if_reported_not_matching(self):
+        result = self.collect((self.candidate(trigger_condition_verified=False),))
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
+    def test_non_triggered_ability_is_rejected(self):
+        result = self.collect((self.candidate(ability=self.ability(AbilityKind.STATIC)),))
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
+    def test_duplicate_candidate_does_not_partially_mutate_queue(self):
+        candidate = self.candidate()
+        result = self.collect((candidate, candidate))
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.queue.triggers, ())
+
+
+if __name__ == "__main__":
+    unittest.main()
