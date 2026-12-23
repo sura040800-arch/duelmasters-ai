@@ -11,6 +11,7 @@ from duelmasters_ai.rules.wild_galawald_effect import (
     resolve_wild_galawald_untap, resolve_wild_galawald_discard,
     choose_wild_galawald_optional_draw, finish_wild_galawald_draw,
     complete_wild_galawald_trigger, resolve_wild_galawald_discard_with_replacement_window,
+    resume_wild_galawald_after_replaced_discard,
 )
 
 
@@ -246,6 +247,78 @@ class WildGalawaldEffectTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
         self.assertEqual(result.resolution.phase, WildGalawaldPhase.OPTIONAL_DRAW)
         self.assertFalse(result.resolution.discard_result.actually_discarded)
+
+
+    def test_verified_replacement_resumes_unconditioned_then_draw_without_counting_discard(self):
+        untapped = resolve_wild_galawald_untap(
+            self.resolution, self.state, battle_zone_id="battle",
+            source_controller_verified=True,
+        )
+        window = ReplacementWindow(
+            "p1", "p2", ReplacementEvent("discard-h1", "h1", "hand-to-graveyard discard")
+        )
+        decision, window = window.register_candidate(
+            "replace-h1", "p1", "replacement-source",
+            applicability_verified=True, applicability_reference="officially verified replacement",
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        decision, window = window.apply(
+            "replace-h1", replacement_outcome_verified=True,
+            resulting_event_description="card remains in its owner's hand",
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+
+        resumed = resume_wild_galawald_after_replaced_discard(
+            untapped.resolution, untapped.game_state,
+            replacement_window=window, selected_card_instance_id="h1",
+            replacement_resolution_verified=True,
+        )
+        self.assertEqual(resumed.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(resumed.resolution.phase, WildGalawaldPhase.OPTIONAL_DRAW)
+        self.assertFalse(resumed.resolution.discard_result.actually_discarded)
+        self.assertIsNone(resumed.resolution.discard_result.discarded_card_instance_id)
+        self.assertEqual(resumed.game_state, untapped.game_state)
+
+        draw_choice = choose_wild_galawald_optional_draw(
+            resumed.resolution, choose_to_draw=True,
+        )
+        self.assertEqual(draw_choice.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(draw_choice.resolution.phase, WildGalawaldPhase.DRAW_PROCESS)
+
+    def test_replaced_discard_cannot_resume_without_verified_outcome_or_matching_event(self):
+        untapped = resolve_wild_galawald_untap(
+            self.resolution, self.state, battle_zone_id="battle",
+            source_controller_verified=True,
+        )
+        window = ReplacementWindow(
+            "p1", "p2", ReplacementEvent("discard-h1", "h1", "hand-to-graveyard discard")
+        )
+        decision, window = window.register_candidate(
+            "replace-h1", "p1", "replacement-source",
+            applicability_verified=True, applicability_reference="officially verified replacement",
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        decision, window = window.apply(
+            "replace-h1", replacement_outcome_verified=True,
+            resulting_event_description="card remains in its owner's hand",
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+
+        unverified = resume_wild_galawald_after_replaced_discard(
+            untapped.resolution, untapped.game_state,
+            replacement_window=window, selected_card_instance_id="h1",
+            replacement_resolution_verified=False,
+        )
+        self.assertEqual(unverified.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unverified.resolution.phase, WildGalawaldPhase.OPPONENT_DISCARD)
+
+        wrong_card = resume_wild_galawald_after_replaced_discard(
+            untapped.resolution, untapped.game_state,
+            replacement_window=window, selected_card_instance_id="h2",
+            replacement_resolution_verified=True,
+        )
+        self.assertEqual(wrong_card.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(wrong_card.resolution.phase, WildGalawaldPhase.OPPONENT_DISCARD)
 
 
 if __name__ == "__main__":
