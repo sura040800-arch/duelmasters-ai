@@ -4,7 +4,8 @@ from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState
 from duelmasters_ai.rules.discard_action import DiscardResult
 from duelmasters_ai.rules.draw_process import DrawPhase, DrawProcess
 from duelmasters_ai.rules.status import DecisionStatus, RuleDecision
-from duelmasters_ai.rules.triggers import PendingTrigger, TriggerQueue, TriggerStatus\nfrom duelmasters_ai.rules.replacement_effects import ReplacementWindow, ReplacementEvent
+from duelmasters_ai.rules.triggers import PendingTrigger, TriggerQueue, TriggerStatus
+from duelmasters_ai.rules.replacement_effects import ReplacementWindow, ReplacementEvent
 from duelmasters_ai.rules.wild_galawald_effect import (
     WildGalawaldPhase, begin_wild_galawald_resolution,
     resolve_wild_galawald_untap, resolve_wild_galawald_discard,
