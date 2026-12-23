@@ -108,6 +108,28 @@ class TriggerQueueTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             PendingTrigger(None, "p1", "card", "603.3")
 
+    def test_same_icon_id_from_different_source_cards_is_preserved(self):
+        from duelmasters_ai.rules.triggers import IconAbilitySnapshot
+
+        first = IconAbilitySnapshot("icon-1", "source-a", "カードを1枚引く。")
+        second = IconAbilitySnapshot("icon-1", "source-b", "カードを1枚捨てる。")
+        pending = PendingTrigger(
+            "with-two-sources", "p1", "trigger-source", "603.3",
+            icon_ability_snapshots=(first, second),
+        )
+        self.assertEqual(pending.icon_ability_snapshots, (first, second))
+
+    def test_duplicate_icon_id_from_same_source_is_rejected(self):
+        from duelmasters_ai.rules.triggers import IconAbilitySnapshot
+
+        first = IconAbilitySnapshot("icon-1", "source-a", "カードを1枚引く。")
+        duplicate = IconAbilitySnapshot("icon-1", "source-a", "カードを1枚捨てる。")
+        with self.assertRaises(ValueError):
+            PendingTrigger(
+                "duplicate-icon", "p1", "trigger-source", "603.3",
+                icon_ability_snapshots=(first, duplicate),
+            )
+
     def test_duplicate_ids_are_rejected(self):
         with self.assertRaises(ValueError):
             self.queue.add(self.first)

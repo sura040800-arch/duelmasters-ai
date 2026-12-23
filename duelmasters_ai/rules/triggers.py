@@ -57,9 +57,12 @@ class PendingTrigger:
             for item in self.icon_ability_snapshots
         ):
             raise ValueError("icon_ability_snapshots は IconAbilitySnapshot の tuple である必要があります")
-        icon_ids = tuple(item.icon_id for item in self.icon_ability_snapshots)
-        if len(icon_ids) != len(set(icon_ids)):
-            raise ValueError("同一誘発内の icon_id は重複できません")
+        icon_keys = tuple(
+            (item.source_card_id, item.icon_id)
+            for item in self.icon_ability_snapshots
+        )
+        if len(icon_keys) != len(set(icon_keys)):
+            raise ValueError("同一発生源カード内の icon_id は重複できません")
 
     def with_status(self, status: TriggerStatus) -> "PendingTrigger":
         """Change lifecycle status without dropping trigger-time evidence."""
