@@ -12,7 +12,7 @@ from enum import Enum
 from duelmasters_ai.game.state import GameState
 from .discard_action import (DiscardResult, discard_one_from_own_hand,
                              discard_one_from_hand_with_replacement_window)
-from .replacement_effects import ReplacementWindow
+from .replacement_effects import ReplacementEventStatus, ReplacementWindow
 from .draw_process import DrawPhase, DrawProcess
 from .status import DecisionStatus, RuleDecision
 from .triggers import PendingTrigger, TriggerQueue, TriggerStatus
@@ -21,7 +21,7 @@ TRIGGER_RULE_REFERENCE = "公式Q&A 49942: https://dm.takaratomy.co.jp/rule/qa/4
 
 SOURCE = (
     "公式カードテキスト / 公式Q&A 49942 / 総合ゲームルール Ver.1.55 "
-    "606.2, 701.7a-b, 114.1-114.6a"
+    "606.2, 609.4, 701.7a-b, 114.1-114.6a / 公式裁定変更31661"
 )
 
 
@@ -204,6 +204,78 @@ def resolve_wild_galawald_discard_with_replacement_window(
         RuleDecision(DecisionStatus.LEGAL,
                      "共通の置換確認後、捨てる指示を処理し任意ドローへ進みます", SOURCE),
         updated, discard.discard_result.game_state, discard.replacement_window,
+    )
+
+
+
+def resume_wild_galawald_after_replaced_discard(
+    resolution: WildGalawaldResolution, game_state: GameState, *,
+    replacement_window: ReplacementWindow,
+    selected_card_instance_id: str,
+    replacement_resolution_verified: bool,
+) -> WildGalawaldStepResult:
+    """Resume the unconditioned 'then' clause after a verified replaced discard.
+
+    The replacement resolver must already have applied its outcome to
+    GameState and marked the exact event REPLACED. Rule 609.4 means the
+    original discard event did not occur; the card is therefore not recorded
+    as discarded. Wild Galawald's following optional draw has no explicit
+    reference to a successfully discarded card, so the official ruling
+    change 31661 allows that later instruction to proceed.
+    """
+    def stop(reason):
+        return WildGalawaldStepResult(
+            RuleDecision(DecisionStatus.UNKNOWN, reason, SOURCE),
+            resolution, game_state, replacement_window,
+        )
+
+    if (not isinstance(resolution, WildGalawaldResolution)
+            or resolution.phase is not WildGalawaldPhase.OPPONENT_DISCARD):
+        return stop("相手の手札を捨てる段階ではありません")
+    if type(replacement_resolution_verified) is not bool or not replacement_resolution_verified:
+        return stop("置換効果の適用結果が確認されていません")
+    if not isinstance(replacement_window, ReplacementWindow):
+        return stop("共通の置換ウィンドウを確認できません")
+    event = replacement_window.event
+    if (event.status is not ReplacementEventStatus.REPLACED
+            or event.subject_instance_id != selected_card_instance_id
+            or not event.applied_replacement_id
+            or not event.resulting_event_description
+            or not event.resulting_event_description.strip()):
+        return stop("選択カードに対する置換済みイベントの記録が一致しません")
+    if not isinstance(selected_card_instance_id, str) or not selected_card_instance_id.strip():
+        return stop("置換対象の物理カードを特定できません")
+    if not isinstance(game_state, GameState) or game_state.validate_structure():
+        return stop("置換適用後のゲーム状態を検証できません")
+    occurrences = [
+        card for zone in game_state.zones for card in zone.cards
+        if card.instance_id == selected_card_instance_id
+    ]
+    if len(occurrences) != 1 or occurrences[0].owner_id != resolution.opponent_id:
+        return stop("置換適用後のカード位置または所有者を一意に確認できません")
+
+    discard_result = DiscardResult(
+        RuleDecision(
+            DecisionStatus.LEGAL,
+            "置換により元の捨てるイベントは発生せず、公式裁定に従って『その後』の任意ドローへ進みます",
+            SOURCE,
+        ),
+        game_state,
+        discarded_card_instance_id=None,
+        actually_discarded=False,
+    )
+    updated = replace(
+        resolution,
+        phase=WildGalawaldPhase.OPTIONAL_DRAW,
+        discard_result=discard_result,
+    )
+    return WildGalawaldStepResult(
+        RuleDecision(
+            DecisionStatus.LEGAL,
+            "置換済みイベントを確認しました。捨てたカードとは扱わず、任意ドローへ進みます",
+            SOURCE,
+        ),
+        updated, game_state, replacement_window,
     )
 
 
