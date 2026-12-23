@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.rules.triggers import PendingTrigger, TriggerQueue, TriggerStatus
+from duelmasters_ai.rules.triggers import IconAbilitySnapshot, PendingTrigger, TriggerQueue, TriggerStatus
 from duelmasters_ai.rules.turn_start_triggers import (
     TurnStartTriggerCandidate,
     collect_eligible_turn_start_triggers,
@@ -90,6 +90,33 @@ class TurnStartTriggerOrderTests(unittest.TestCase):
         result = collect_eligible_turn_start_triggers(candidates, detection_complete=True)
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.queue, TriggerQueue())
+
+
+    def test_icon_ability_snapshot_survives_turn_start_declaration(self):
+        icon = IconAbilitySnapshot("icon-1", "icon-source", "カードを1枚引く。")
+        pending = PendingTrigger(
+            "with-icon", "active", "source-with-icon", "501.2",
+            icon_ability_snapshots=(icon,),
+        )
+        queue = TriggerQueue().add(pending)
+        result = self.declare(queue, "with-icon")
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        declared = result.queue.triggers[0]
+        self.assertEqual(declared.status, TriggerStatus.DECLARED)
+        self.assertEqual(declared.icon_ability_snapshots, (icon,))
+
+    def test_turn_start_collection_retains_icon_snapshot(self):
+        icon = IconAbilitySnapshot("icon-1", "icon-source", "カードを1枚引く。")
+        pending = PendingTrigger(
+            "with-icon", "active", "source-with-icon", "501.2",
+            icon_ability_snapshots=(icon,),
+        )
+        result = collect_eligible_turn_start_triggers(
+            (TurnStartTriggerCandidate(pending, False),),
+            detection_complete=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.queue.triggers[0].icon_ability_snapshots, (icon,))
 
     def test_invalid_player_identity_stops(self):
         result = declare_turn_start_trigger(
