@@ -13,7 +13,7 @@ from duelmasters_ai.game.state import GameState
 from .discard_action import DiscardResult, discard_one_from_own_hand
 from .draw_process import DrawPhase, DrawProcess
 from .status import DecisionStatus, RuleDecision
-from .triggers import PendingTrigger, TriggerStatus
+from .triggers import PendingTrigger, TriggerQueue, TriggerStatus
 
 TRIGGER_RULE_REFERENCE = "公式Q&A 49942: https://dm.takaratomy.co.jp/rule/qa/49942/"
 
@@ -36,6 +36,7 @@ class WildGalawaldResolution:
     controller_id: str
     opponent_id: str
     source_card_id: str
+    trigger_id: str = ""
     phase: WildGalawaldPhase = WildGalawaldPhase.UNTAP_SOURCE
     discard_result: DiscardResult | None = None
     draw_process: DrawProcess | None = None
@@ -68,7 +69,7 @@ def begin_wild_galawald_resolution(
             or controller_id == opponent_id):
         return _start_unknown(controller_id, opponent_id, source_card_id,
                               "宣言された待機能力と解決対象が一致しません")
-    resolution = WildGalawaldResolution(controller_id, opponent_id, source_card_id)
+    resolution = WildGalawaldResolution(controller_id, opponent_id, source_card_id, pending_trigger.trigger_id)
     return WildGalawaldStepResult(
         RuleDecision(DecisionStatus.LEGAL, "アンタップ処理から能力解決を開始します", SOURCE),
         resolution,
@@ -178,6 +179,28 @@ def finish_wild_galawald_draw(
         RuleDecision(DecisionStatus.LEGAL, "ワイルド＝ガラワルドの能力解決が完了しました", SOURCE),
         updated,
     )
+
+
+
+def complete_wild_galawald_trigger(
+    queue: TriggerQueue, resolution: WildGalawaldResolution,
+) -> tuple[RuleDecision, TriggerQueue]:
+    """Mark the exact declared trigger resolved only after its card effect completes."""
+    if not isinstance(queue, TriggerQueue) or not isinstance(resolution, WildGalawaldResolution):
+        return RuleDecision(DecisionStatus.UNKNOWN, "待機能力キューまたは解決状態を確認できません", SOURCE), queue
+    if resolution.phase is not WildGalawaldPhase.COMPLETE or not resolution.trigger_id.strip():
+        return RuleDecision(DecisionStatus.UNKNOWN, "能力の全指示が完了していません", SOURCE), queue
+    trigger = next((item for item in queue.triggers
+                    if item.trigger_id == resolution.trigger_id), None)
+    if (
+        trigger is None or trigger.status is not TriggerStatus.DECLARED
+        or trigger.controller_id != resolution.controller_id
+        or trigger.source_card_id != resolution.source_card_id
+        or trigger.rule_reference != TRIGGER_RULE_REFERENCE
+    ):
+        return RuleDecision(DecisionStatus.UNKNOWN, "解決対象と一致する宣言済み待機能力がありません", SOURCE), queue
+    updated, decision = queue.mark_resolved(resolution.trigger_id)
+    return decision, updated
 
 
 def _start_unknown(controller_id, opponent_id, source_card_id, reason):
