@@ -31,8 +31,9 @@ class BlockTriggerFlow:
     turn_interrupts: tuple[str, ...] = ()
 
     def __post_init__(self):
-        if not self.turn_player_id.strip() or not self.non_turn_player_id.strip():
-            raise ValueError("プレイヤーIDは空にできません")
+        if any(not isinstance(value, str) or not value.strip()
+               for value in (self.turn_player_id, self.non_turn_player_id)):
+            raise ValueError("プレイヤーIDは空でない文字列である必要があります")
         if self.turn_player_id == self.non_turn_player_id:
             raise ValueError("両プレイヤーは異なる必要があります")
 
@@ -45,7 +46,7 @@ class BlockTriggerFlow:
             return self, _unknown("任意使用の宣言を行う段階またはプレイヤーではありません")
         if not declarations_verified:
             return self, _unknown("使用宣言の確認が完了していません")
-        if len(set(effect_ids)) != len(effect_ids) or any(not x.strip() for x in effect_ids):
+        if not _valid_effect_ids(effect_ids):
             return self, _unknown("効果IDが重複または不正です")
         if self.phase is BlockTriggerPhase.TURN_PLAYER_DECLARATIONS:
             flow = BlockTriggerFlow(self.turn_player_id, self.non_turn_player_id,
@@ -85,8 +86,7 @@ class BlockTriggerFlow:
             return self, _unknown("解決中の効果IDと一致しません")
         if not resolution_confirmed:
             return self, _unknown("効果の解決完了を確認できていません")
-        if len(set(new_turn_effect_ids)) != len(new_turn_effect_ids) or any(
-                not x.strip() for x in new_turn_effect_ids):
+        if not _valid_effect_ids(new_turn_effect_ids):
             return self, _unknown("新たなターンプレイヤー効果IDが不正です")
         if self.phase is BlockTriggerPhase.TURN_PLAYER_EFFECTS:
             resolved_non_turn = self.resolved_non_turn
@@ -131,6 +131,14 @@ class BlockTriggerFlow:
                                 self.turn_effects, self.non_turn_effects,
                                 self.resolved_turn, self.resolved_non_turn), _legal(
             "次のプレイヤーの処理段階へ進みました")
+
+
+def _valid_effect_ids(effect_ids):
+    return (
+        isinstance(effect_ids, tuple)
+        and all(isinstance(value, str) and value.strip() for value in effect_ids)
+        and len(effect_ids) == len(set(effect_ids))
+    )
 
 
 def _legal(reason):
