@@ -94,5 +94,92 @@ class EternalRyuseiDiscardReplacementTests(unittest.TestCase):
         self.assertEqual(unchanged, updated)
 
 
+    def test_chosen_replacement_moves_card_to_battle_zone_untapped(self):
+        from duelmasters_ai.rules.eternal_ryusei_replacement import apply_eternal_ryusei_discard_replacement
+        _, registered = self.evaluate()
+        state = GameState(
+            self.state.players,
+            (ZoneState("p2-hand", (CardInstance("ryusei-1", "dmr02-s03", "p2"),), "p2"),
+             ZoneState("p2-grave", (), "p2"),
+             ZoneState("battle", (), None)),
+            "p1",
+        )
+        result = apply_eternal_ryusei_discard_replacement(
+            state, replacement_window=registered, player_id="p2",
+            card_instance_id="ryusei-1", card_definition_id="dmr02-s03",
+            hand_zone_id="p2-hand", battle_zone_id="battle",
+            replacement_chosen=True, hand_zone_identity_verified=True,
+            battle_zone_identity_verified=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.replacement_window.event.status.value, "replaced")
+        self.assertEqual(result.game_state.zones[0].cards, ())
+        moved = result.game_state.zones[2].cards[0]
+        self.assertEqual(moved.instance_id, "ryusei-1")
+        self.assertFalse(moved.tapped)
+
+    def test_replacement_cannot_apply_without_owner_choice(self):
+        from duelmasters_ai.rules.eternal_ryusei_replacement import apply_eternal_ryusei_discard_replacement
+        _, registered = self.evaluate()
+        state = GameState(
+            self.state.players,
+            self.state.zones + (ZoneState("battle", (), None),),
+            "p1",
+        )
+        result = apply_eternal_ryusei_discard_replacement(
+            state, replacement_window=registered, player_id="p2",
+            card_instance_id="ryusei-1", card_definition_id="dmr02-s03",
+            hand_zone_id="p2-hand", battle_zone_id="battle",
+            replacement_chosen=False, hand_zone_identity_verified=True,
+            battle_zone_identity_verified=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.game_state, state)
+        self.assertEqual(result.replacement_window, registered)
+
+    def test_unverified_battle_zone_identity_fails_closed(self):
+        from duelmasters_ai.rules.eternal_ryusei_replacement import apply_eternal_ryusei_discard_replacement
+        _, registered = self.evaluate()
+        state = GameState(
+            self.state.players,
+            self.state.zones + (ZoneState("battle", (), None),),
+            "p1",
+        )
+        result = apply_eternal_ryusei_discard_replacement(
+            state, replacement_window=registered, player_id="p2",
+            card_instance_id="ryusei-1", card_definition_id="dmr02-s03",
+            hand_zone_id="p2-hand", battle_zone_id="battle",
+            replacement_chosen=True, hand_zone_identity_verified=True,
+            battle_zone_identity_verified=False,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+        self.assertEqual(result.replacement_window, registered)
+
+    def test_unverified_hand_zone_identity_fails_closed(self):
+        from duelmasters_ai.rules.eternal_ryusei_replacement import apply_eternal_ryusei_discard_replacement
+        _, registered = self.evaluate()
+        state = GameState(
+            self.state.players,
+            self.state.zones + (ZoneState("battle", (), None),),
+            "p1",
+        )
+        result = apply_eternal_ryusei_discard_replacement(
+            state, replacement_window=registered, player_id="p2",
+            card_instance_id="ryusei-1", card_definition_id="dmr02-s03",
+            hand_zone_id="p2-hand", battle_zone_id="battle",
+            replacement_chosen=True, hand_zone_identity_verified=False,
+            battle_zone_identity_verified=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+        self.assertEqual(result.replacement_window, registered)
+
+    def test_new_official_printing_id_is_supported(self):
+        decision, updated = self.evaluate(card_definition_id="dmex17-Cho19")
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(len(updated.candidates), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
