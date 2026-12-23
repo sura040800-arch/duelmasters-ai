@@ -20,17 +20,43 @@ class TriggerStatus(str, Enum):
 
 
 @dataclass(frozen=True)
+class IconAbilitySnapshot:
+    """Immutable icon ability content captured when its parent trigger fires.
+
+    This is a caller-verified snapshot, not a parser or effect interpreter.
+    """
+    icon_id: str
+    source_card_id: str
+    printed_text: str
+
+    def __post_init__(self) -> None:
+        for field_name in ("icon_id", "source_card_id", "printed_text"):
+            value = getattr(self, field_name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{field_name} は空にできません")
+
+
+@dataclass(frozen=True)
 class PendingTrigger:
     trigger_id: str
     controller_id: str
     source_card_id: str
     rule_reference: str
     status: TriggerStatus = TriggerStatus.PENDING
+    icon_ability_snapshots: tuple[IconAbilitySnapshot, ...] = ()
 
     def __post_init__(self) -> None:
         for field_name in ("trigger_id", "controller_id", "source_card_id", "rule_reference"):
             if not getattr(self, field_name).strip():
                 raise ValueError(f"{field_name} は空にできません")
+        if not isinstance(self.icon_ability_snapshots, tuple) or any(
+            not isinstance(item, IconAbilitySnapshot)
+            for item in self.icon_ability_snapshots
+        ):
+            raise ValueError("icon_ability_snapshots は IconAbilitySnapshot の tuple である必要があります")
+        icon_ids = tuple(item.icon_id for item in self.icon_ability_snapshots)
+        if len(icon_ids) != len(set(icon_ids)):
+            raise ValueError("同一誘発内の icon_id は重複できません")
 
 
 @dataclass(frozen=True)
@@ -51,7 +77,10 @@ class TriggerQueue:
         if trigger.controller_id != declaring_player_id:
             return self, RuleDecision(DecisionStatus.ILLEGAL, "能力のコントローラー以外による宣言", "総合ゲームルール Ver.1.55 501.2")
         updated = tuple(
-            PendingTrigger(x.trigger_id, x.controller_id, x.source_card_id, x.rule_reference, TriggerStatus.DECLARED)
+            PendingTrigger(
+                x.trigger_id, x.controller_id, x.source_card_id, x.rule_reference,
+                TriggerStatus.DECLARED, x.icon_ability_snapshots
+            )
             if x.trigger_id == trigger_id else x
             for x in self.triggers
         )
@@ -118,7 +147,10 @@ class TriggerQueue:
         if trigger is None or trigger.status is not TriggerStatus.DECLARED:
             return self, RuleDecision(DecisionStatus.UNKNOWN, "宣言済み能力であることを確認できません", "総合ゲームルール Ver.1.55 501.2")
         updated = tuple(
-            PendingTrigger(x.trigger_id, x.controller_id, x.source_card_id, x.rule_reference, TriggerStatus.RESOLVED)
+            PendingTrigger(
+                x.trigger_id, x.controller_id, x.source_card_id, x.rule_reference,
+                TriggerStatus.RESOLVED, x.icon_ability_snapshots
+            )
             if x.trigger_id == trigger_id else x
             for x in self.triggers
         )
