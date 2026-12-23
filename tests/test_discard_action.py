@@ -1,7 +1,11 @@
 import unittest
 
 from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState
-from duelmasters_ai.rules.discard_action import discard_one_from_own_hand
+from duelmasters_ai.rules.discard_action import (
+    discard_one_from_own_hand,
+    discard_one_from_hand_with_replacement_window,
+)
+from duelmasters_ai.rules.replacement_effects import ReplacementWindow, ReplacementEvent
 from duelmasters_ai.rules.status import DecisionStatus
 
 
@@ -29,6 +33,24 @@ class DiscardActionTests(unittest.TestCase):
         )
         args.update(overrides)
         return discard_one_from_own_hand(state or self.state, **args)
+
+    def replacement_window(self, subject="h1"):
+        return ReplacementWindow(
+            turn_player_id="p1",
+            non_turn_player_id="p2",
+            event=ReplacementEvent("discard-h1", subject, "hand-to-graveyard discard"),
+        )
+
+    def replacement_aware_discard(self, window=None, **overrides):
+        args = dict(
+            replacement_window=window or self.replacement_window(),
+            affected_player_id="p2", choosing_player_id="p2",
+            hand_zone_id="p2-hand", graveyard_zone_id="p2-grave",
+            selected_card_instance_id="h1",
+            effect_instruction_verified=True, zone_identities_verified=True,
+        )
+        args.update(overrides)
+        return discard_one_from_hand_with_replacement_window(self.state, **args)
 
     def test_affected_player_selects_and_discards_one_card(self):
         result = self.discard()
@@ -88,6 +110,39 @@ class DiscardActionTests(unittest.TestCase):
         result = self.discard(state=bad)
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
         self.assertEqual(result.game_state, bad)
+
+    def test_shared_window_allows_discard_when_no_replacement_is_eligible(self):
+        result = self.replacement_aware_discard()
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertTrue(result.discard_result.actually_discarded)
+        self.assertEqual(result.replacement_window.event.status.value, "completed")
+        self.assertEqual(result.discard_result.game_state.zones[1].cards[0].instance_id, "h1")
+
+    def test_shared_window_stops_when_replacement_choice_is_available(self):
+        window = self.replacement_window()
+        decision, window = window.register_candidate(
+            "replace-h1", "p1", "replacement-source",
+            applicability_verified=True, applicability_reference="verified rule reference",
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        result = self.replacement_aware_discard(window)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.discard_result)
+        self.assertEqual(result.replacement_window, window)
+        self.assertEqual(self.state.zones[0].cards[0].instance_id, "h1")
+
+    def test_shared_window_rejects_different_subject_card(self):
+        result = self.replacement_aware_discard(self.replacement_window(subject="h2"))
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.replacement_window.event.status.value, "open")
+        self.assertEqual(self.state.zones[0].cards[0].instance_id, "h1")
+
+    def test_shared_window_rejects_already_resolved_event(self):
+        window = self.replacement_window()
+        _, window = window.complete_unreplaced_event()
+        result = self.replacement_aware_discard(window)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(self.state.zones[0].cards[0].instance_id, "h1")
 
 
 if __name__ == "__main__":
