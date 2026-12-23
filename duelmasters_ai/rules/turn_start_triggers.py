@@ -112,7 +112,8 @@ def declare_turn_start_trigger(
 
     updated = tuple(
         PendingTrigger(t.trigger_id, t.controller_id, t.source_card_id,
-                       t.rule_reference, TriggerStatus.DECLARED)
+                       t.rule_reference, TriggerStatus.DECLARED,
+                       t.icon_ability_snapshots)
         if t.trigger_id == trigger_id else t
         for t in queue.triggers
     )
