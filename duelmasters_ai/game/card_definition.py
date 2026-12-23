@@ -122,6 +122,30 @@ class CardDefinition:
                     ability_ids.append(ability.ability_id)
                 if isinstance(ability.source_face_id, str) and ability.source_face_id not in set(face_ids):
                     errors.append(f"能力 {ability.ability_id}: source_face_id が存在しません")
+                elif (
+                    isinstance(ability.source_face_id, str)
+                    and isinstance(ability.paragraph_index, int)
+                    and not isinstance(ability.paragraph_index, bool)
+                    and ability.paragraph_index >= 0
+                ):
+                    source_face = next(
+                        (
+                            face for face in self.faces
+                            if isinstance(face, CardFaceDefinition)
+                            and face.face_id == ability.source_face_id
+                        ),
+                        None,
+                    )
+                    if source_face is not None and isinstance(source_face.printed_text, str):
+                        source_lines = source_face.printed_text.splitlines()
+                        if ability.paragraph_index >= len(source_lines):
+                            errors.append(
+                                f"能力 {ability.ability_id}: paragraph_index が印刷テキストの範囲外です"
+                            )
+                        elif source_lines[ability.paragraph_index] != ability.printed_text:
+                            errors.append(
+                                f"能力 {ability.ability_id}: printed_text がカード原文と一致しません"
+                            )
             if len(ability_ids) != len(set(ability_ids)):
                 errors.append("ability_id が重複しています")
         return tuple(errors)
