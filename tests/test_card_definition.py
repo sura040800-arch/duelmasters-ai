@@ -198,5 +198,39 @@ class CardDefinitionTests(unittest.TestCase):
         self.assertTrue(any("paragraph_index が印刷テキストの範囲外" in error for error in errors))
 
 
+    def test_catalog_accepts_instance_face_from_its_card_definition(self):
+        definition = CardDefinition(
+            "tp-1",
+            (
+                CardFaceDefinition("upper", "上面", ("クリーチャー",)),
+                CardFaceDefinition("lower", "下面", ("呪文",)),
+            ),
+            is_twin_pact=True,
+        )
+        instance = CardInstance("i1", "tp-1", "p1", current_face_id="lower")
+        self.assertEqual((), CardCatalog((definition,)).validate_instances((instance,)))
+
+    def test_catalog_rejects_instance_face_not_in_its_card_definition(self):
+        definition = CardDefinition(
+            "tp-1",
+            (
+                CardFaceDefinition("upper", "上面", ("クリーチャー",)),
+                CardFaceDefinition("lower", "下面", ("呪文",)),
+            ),
+            is_twin_pact=True,
+        )
+        instance = CardInstance("i1", "tp-1", "p1", current_face_id="other-card-face")
+        errors = CardCatalog((definition,)).validate_instances((instance,))
+        self.assertTrue(any("current_face_id がカード定義にありません" in error for error in errors))
+
+    def test_catalog_rejects_malformed_instance_face_reference(self):
+        definition = CardDefinition(
+            "c1", (CardFaceDefinition("front", "カード", ("クリーチャー",)),)
+        )
+        instance = CardInstance("i1", "c1", "p1", current_face_id=[])
+        errors = CardCatalog((definition,)).validate_instances((instance,))
+        self.assertTrue(any("current_face_id が空または不正です" in error for error in errors))
+
+
 if __name__ == "__main__":
     unittest.main()
