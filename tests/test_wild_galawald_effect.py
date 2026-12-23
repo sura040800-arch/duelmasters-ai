@@ -8,7 +8,8 @@ from duelmasters_ai.rules.triggers import PendingTrigger, TriggerQueue, TriggerS
 from duelmasters_ai.rules.wild_galawald_effect import (
     WildGalawaldPhase, begin_wild_galawald_resolution,
     resolve_wild_galawald_untap, resolve_wild_galawald_discard,
-    choose_wild_galawald_optional_draw, finish_wild_galawald_draw,\n    complete_wild_galawald_trigger,
+    choose_wild_galawald_optional_draw, finish_wild_galawald_draw,
+    complete_wild_galawald_trigger,
 )
 
 
