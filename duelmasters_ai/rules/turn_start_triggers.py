@@ -111,9 +111,7 @@ def declare_turn_start_trigger(
             DecisionStatus.ILLEGAL, "非ターン・プレイヤー側の能力を確認できません", SOURCE))
 
     updated = tuple(
-        PendingTrigger(t.trigger_id, t.controller_id, t.source_card_id,
-                       t.rule_reference, TriggerStatus.DECLARED,
-                       t.icon_ability_snapshots)
+        t.with_status(TriggerStatus.DECLARED)
         if t.trigger_id == trigger_id else t
         for t in queue.triggers
     )
