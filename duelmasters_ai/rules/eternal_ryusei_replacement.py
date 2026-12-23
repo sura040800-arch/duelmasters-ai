@@ -14,7 +14,7 @@ OFFICIAL_RULE_REFERENCE = "総合ゲームルール Ver.1.55: 609.3 / 609.8 / 60
 SUPPORTED_PRINTING_IDS = frozenset({
     "dmr02-s03", "dmd13-009", "dmd20-016", "dmx22b-094",
     "dmbd05-003", "dmbd09-006", "dmex15-a029", "dm23bd4-015",
-    "dm26sd1-j002f",
+    "dm26sd1-j002f", "dmex17-cho19",
 })
 
 
@@ -100,4 +100,79 @@ def register_eternal_ryusei_discard_replacement(
             OFFICIAL_RULE_REFERENCE,
         ),
         updated,
+    )
+
+from .replacement_application import ReplacementApplicationResult, apply_verified_zone_replacement
+
+SUPPORTED_PRINTING_IDS = SUPPORTED_PRINTING_IDS | frozenset({"dmex17-cho19"})
+
+
+def apply_eternal_ryusei_discard_replacement(
+    game_state: GameState,
+    *,
+    replacement_window: ReplacementWindow,
+    player_id: str,
+    card_instance_id: str,
+    card_definition_id: str,
+    hand_zone_id: str,
+    battle_zone_id: str,
+    replacement_chosen: bool,
+    hand_zone_identity_verified: bool,
+    battle_zone_identity_verified: bool,
+) -> ReplacementApplicationResult:
+    """Commit the owner's chosen replacement: hand -> battle zone, untapped.
+
+    This function is only for the branch where the owner chose to use the
+    optional replacement. The caller must verify the hand/battle-zone
+    identities and the player's choice. The shared replacement window still
+    enforces the current replacement-choice order.
+    """
+    def stop(status: DecisionStatus, reason: str):
+        return ReplacementApplicationResult(
+            RuleDecision(status, reason, OFFICIAL_RULE_REFERENCE),
+            game_state,
+            replacement_window,
+        )
+
+    if not isinstance(replacement_window, ReplacementWindow):
+        return stop(DecisionStatus.UNKNOWN, "共通の置換ウィンドウを確認できません")
+    if not isinstance(card_definition_id, str) or card_definition_id.lower() not in SUPPORTED_PRINTING_IDS:
+        return stop(DecisionStatus.UNKNOWN, "公式確認済みのカード印刷版ではありません")
+    if type(replacement_chosen) is not bool or not replacement_chosen:
+        return stop(DecisionStatus.ILLEGAL, "所有者が置換効果を選択していません")
+    if type(hand_zone_identity_verified) is not bool or not hand_zone_identity_verified:
+        return stop(DecisionStatus.UNKNOWN, "移動元が所有者の手札であることを確認できません")
+    if type(battle_zone_identity_verified) is not bool or not battle_zone_identity_verified:
+        return stop(DecisionStatus.UNKNOWN, "移動先がバトルゾーンであることを確認できません")
+    if not all(isinstance(value, str) and value.strip() for value in (
+        player_id, card_instance_id, hand_zone_id, battle_zone_id
+    )):
+        return stop(DecisionStatus.UNKNOWN, "プレイヤー・カード・ゾーンを特定できません")
+    if replacement_window.event.subject_instance_id != card_instance_id:
+        return stop(DecisionStatus.UNKNOWN, "置換イベントの対象と永遠のリュウセイが一致しません")
+    expected_id = f"eternal-ryusei-discard:{card_instance_id}"
+    candidate = next(
+        (item for item in replacement_window.candidates if item.replacement_id == expected_id),
+        None,
+    )
+    if candidate is None:
+        return stop(DecisionStatus.UNKNOWN, "この物理カードに対応する公式確認済み置換候補がありません")
+    if candidate.controller_id != player_id or candidate.source_card_instance_id != card_instance_id:
+        return stop(DecisionStatus.UNKNOWN, "置換候補の所有者または発生源カードが一致しません")
+
+    return apply_verified_zone_replacement(
+        game_state,
+        replacement_window=replacement_window,
+        replacement_id=expected_id,
+        player_id=player_id,
+        card_instance_id=card_instance_id,
+        source_zone_id=hand_zone_id,
+        outcome_kind="move",
+        resulting_event_description=(
+            "永遠のリュウセイ・カイザーの任意置換により、手札から墓地への移動を "
+            "所有者のバトルゾーンへの移動に置き換えた"
+        ),
+        replacement_outcome_verified=True,
+        destination_zone_id=battle_zone_id,
+        destination_tapped=False,
     )
