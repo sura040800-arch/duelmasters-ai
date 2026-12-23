@@ -44,6 +44,32 @@ class BlockTriggerFlowTests(unittest.TestCase):
         flow, decision = flow.start_effect("n2")
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
 
+    def test_declaration_rejects_malformed_effect_id_collections(self):
+        flow = BlockTriggerFlow("turn", "nonturn")
+        for invalid in (None, ["effect"], ("",), (1,), ([],)):
+            next_flow, decision = flow.declare_optional(
+                "turn", invalid, declarations_verified=True
+            )
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertEqual(next_flow, flow)
+
+    def test_resolution_rejects_malformed_interrupt_ids(self):
+        flow = BlockTriggerFlow("turn", "nonturn", non_turn_effects=("n1",))
+        flow, _ = flow.declare_optional("turn", (), declarations_verified=True)
+        flow, _ = flow.advance(current_group_complete=True)
+        flow, _ = flow.declare_optional("nonturn", (), declarations_verified=True)
+        flow, _ = flow.start_effect("n1")
+        for invalid in (None, ["t1"], ("",), (1,), ([],)):
+            next_flow, decision = flow.finish_effect(
+                "n1", resolution_confirmed=True, new_turn_effect_ids=invalid
+            )
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertEqual(next_flow, flow)
+
+    def test_constructor_rejects_non_string_player_ids(self):
+        with self.assertRaises(ValueError):
+            BlockTriggerFlow(1, "nonturn")
+
     def test_wrong_player_cannot_make_declaration(self):
         flow = BlockTriggerFlow("turn", "nonturn")
         next_flow, decision = flow.declare_optional("nonturn", (), declarations_verified=True)
