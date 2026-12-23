@@ -167,7 +167,7 @@ class CardDefinitionTests(unittest.TestCase):
     def test_ability_text_must_match_its_source_face_line(self):
         face = CardFaceDefinition(
             "front", "カード", ("クリーチャー",),
-            printed_text="ブロッカー\\nこのクリーチャーが出た時、1枚引く。",
+            printed_text="ブロッカー\nこのクリーチャーが出た時、1枚引く。",
         )
         ability = AbilityDefinition(
             "a1", "front", AbilityKind.TRIGGERED,
