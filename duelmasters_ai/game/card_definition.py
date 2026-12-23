@@ -112,13 +112,18 @@ class CardDefinition:
         if not isinstance(self.abilities, tuple):
             errors.append("abilities は tuple である必要があります")
         else:
+            ability_ids: list[str] = []
             for ability in self.abilities:
                 if not isinstance(ability, AbilityDefinition):
                     errors.append("abilities には AbilityDefinition のみ指定できます")
                     continue
                 errors.extend(ability.validate())
+                if isinstance(ability.ability_id, str) and ability.ability_id.strip():
+                    ability_ids.append(ability.ability_id)
                 if isinstance(ability.source_face_id, str) and ability.source_face_id not in set(face_ids):
                     errors.append(f"能力 {ability.ability_id}: source_face_id が存在しません")
+            if len(ability_ids) != len(set(ability_ids)):
+                errors.append("ability_id が重複しています")
         return tuple(errors)
 
 
