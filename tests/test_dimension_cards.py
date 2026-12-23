@@ -245,21 +245,23 @@ class DimensionAssemblyValidationTests(unittest.TestCase):
         args.update(kwargs)
         return validate_dimension_assembly(self.state, **args)
 
-    def test_dimension_cell_cannot_be_executed_alone(self):
+    def test_marker_only_dimension_cell_face_cannot_prove_official_identity(self):
         cell = CardFaceDefinition(
-            "cell", "表示用ラベル", ("ディメンジョン・セル",), ("闇",)
+            "synthetic-cell", "表示用ラベル", ("ディメンジョン・セル",), ("闇",)
         )
         decision = evaluate_dimension_cell_standalone_execution(cell_face=cell)
-        self.assertEqual(decision.status, DecisionStatus.ILLEGAL)
-        self.assertIn("823.1b", decision.reason)
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIn("本人性", decision.reason)
 
-    def test_dimension_cell_characteristics_follow_rule_823_1b_exactly(self):
-        cell = CardFaceDefinition("cell", "表示用ラベル", ("ディメンジョン・セル",), ("闇",), cost=7, tribes=("印刷データの種族欄",))
+    def test_dimension_cell_projection_fails_closed_without_official_provenance(self):
+        cell = CardFaceDefinition(
+            "synthetic-cell", "表示用ラベル", ("ディメンジョン・セル",),
+            ("闇",), cost=7, tribes=("印刷データの種族欄",)
+        )
         decision, projected = project_dimension_cell_characteristics(cell_face=cell)
-        self.assertEqual(decision.status, DecisionStatus.LEGAL)
-        self.assertIsNone(projected.name)
-        self.assertEqual(projected.cost, 0)
-        self.assertEqual(projected.tribes, ())
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(projected)
+        # Projection must not mutate the caller's printed record.
         self.assertEqual(cell.name, "表示用ラベル")
         self.assertEqual(cell.cost, 7)
         self.assertEqual(cell.tribes, ("印刷データの種族欄",))
