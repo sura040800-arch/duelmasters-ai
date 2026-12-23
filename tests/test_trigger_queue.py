@@ -86,6 +86,28 @@ class TriggerQueueTests(unittest.TestCase):
         self.assertEqual(ids, ())
         self.assertEqual(result.status, DecisionStatus.UNKNOWN)
 
+    def test_status_transition_preserves_trigger_time_icon_snapshot(self):
+        from duelmasters_ai.rules.triggers import IconAbilitySnapshot
+
+        icon = IconAbilitySnapshot("icon-1", "icon-source", "カードを1枚引く。")
+        pending = PendingTrigger(
+            "with-icon", "p1", "source", "603.3",
+            icon_ability_snapshots=(icon,),
+        )
+        declared = pending.with_status(TriggerStatus.DECLARED)
+        resolved = declared.with_status(TriggerStatus.RESOLVED)
+        self.assertEqual(declared.icon_ability_snapshots, (icon,))
+        self.assertEqual(resolved.icon_ability_snapshots, (icon,))
+        self.assertEqual(resolved.status, TriggerStatus.RESOLVED)
+
+    def test_invalid_status_transition_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.first.with_status("resolved")
+
+    def test_malformed_trigger_identity_fails_with_value_error(self):
+        with self.assertRaises(ValueError):
+            PendingTrigger(None, "p1", "card", "603.3")
+
     def test_duplicate_ids_are_rejected(self):
         with self.assertRaises(ValueError):
             self.queue.add(self.first)
