@@ -37,6 +37,55 @@ class TriggerQueueTests(unittest.TestCase):
         self.assertEqual(queue.triggers[0].status, TriggerStatus.RESOLVED)
         self.assertTrue(queue.has_pending_or_declared)
 
+    def test_turn_player_triggers_are_offered_before_non_turn_player(self):
+        queue = self.queue.add(PendingTrigger("t3", "p2", "card-c", "603.3"))
+        ids, result = queue.declaration_candidates(
+            turn_player_id="p1", non_turn_player_id="p2"
+        )
+        self.assertEqual(result.status, DecisionStatus.LEGAL)
+        self.assertEqual(ids, ("t1", "t2"))
+
+    def test_non_turn_player_waits_until_turn_player_triggers_resolve(self):
+        queue = self.queue.add(PendingTrigger("t3", "p2", "card-c", "603.3"))
+        for trigger_id in ("t1", "t2"):
+            queue, result = queue.declare_in_turn_player_order(
+                trigger_id, declaring_player_id="p1",
+                turn_player_id="p1", non_turn_player_id="p2",
+            )
+            self.assertEqual(result.status, DecisionStatus.LEGAL)
+            queue, result = queue.mark_resolved(trigger_id)
+            self.assertEqual(result.status, DecisionStatus.LEGAL)
+        ids, result = queue.declaration_candidates(
+            turn_player_id="p1", non_turn_player_id="p2"
+        )
+        self.assertEqual(result.status, DecisionStatus.LEGAL)
+        self.assertEqual(ids, ("t3",))
+
+    def test_non_turn_player_cannot_declare_while_turn_player_has_pending(self):
+        queue = self.queue.add(PendingTrigger("t3", "p2", "card-c", "603.3"))
+        updated, result = queue.declare_in_turn_player_order(
+            "t3", declaring_player_id="p2",
+            turn_player_id="p1", non_turn_player_id="p2",
+        )
+        self.assertEqual(result.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(updated, queue)
+
+    def test_no_next_declaration_while_another_trigger_is_declared(self):
+        queue, _ = self.queue.declare("t1", declaring_player_id="p1")
+        ids, result = queue.declaration_candidates(
+            turn_player_id="p1", non_turn_player_id="p2"
+        )
+        self.assertEqual(ids, ())
+        self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+
+    def test_unknown_controller_fails_closed(self):
+        queue = self.queue.add(PendingTrigger("t3", "p3", "card-c", "603.3"))
+        ids, result = queue.declaration_candidates(
+            turn_player_id="p1", non_turn_player_id="p2"
+        )
+        self.assertEqual(ids, ())
+        self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+
     def test_duplicate_ids_are_rejected(self):
         with self.assertRaises(ValueError):
             self.queue.add(self.first)

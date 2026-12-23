@@ -1,6 +1,6 @@
 """Explicit pending-trigger handling; this is infrastructure, not a card-effect engine.
 
-Official rule references: Comprehensive Rules Ver.1.55, 500.4 and 501.2-501.2a.
+Official rule references: Comprehensive Rules Ver.1.55, 500.4, 501.2-501.2a, and 603.3.
 A trigger becomes pending only after its rule-specific eligibility is verified.
 For turn-start abilities, candidates must pass the 501.2a zone-entry gate before
 being added to this queue. The turn player must declare
@@ -56,6 +56,62 @@ class TriggerQueue:
             for x in self.triggers
         )
         return TriggerQueue(updated), RuleDecision(DecisionStatus.LEGAL, "待機中能力の解決宣言を記録", "総合ゲームルール Ver.1.55 501.2")
+
+    def declaration_candidates(
+        self, *, turn_player_id: str, non_turn_player_id: str
+    ) -> tuple[tuple[str, ...], RuleDecision]:
+        """Return pending trigger IDs for the controller who acts next.
+
+        Rule 603.3 processes pending triggered abilities in turn-player order.
+        The controller chooses the order among their own simultaneous
+        abilities; the engine does not choose a card effect or resolve it.
+        """
+        source = "総合ゲームルール Ver.1.55 603.3"
+        if (
+            not isinstance(turn_player_id, str) or not turn_player_id.strip()
+            or not isinstance(non_turn_player_id, str) or not non_turn_player_id.strip()
+            or turn_player_id == non_turn_player_id
+        ):
+            return (), RuleDecision(DecisionStatus.UNKNOWN, "両プレイヤーを特定できません", source)
+        if any(
+            item.controller_id not in (turn_player_id, non_turn_player_id)
+            for item in self.triggers
+        ):
+            return (), RuleDecision(DecisionStatus.UNKNOWN, "誘発能力のコントローラーが対戦中の2人と一致しません", source)
+        if any(item.status is TriggerStatus.DECLARED for item in self.triggers):
+            return (), RuleDecision(DecisionStatus.UNKNOWN, "現在宣言済みの誘発能力の解決完了が先です", source)
+        pending = tuple(item for item in self.triggers if item.status is TriggerStatus.PENDING)
+        active = tuple(item.trigger_id for item in pending if item.controller_id == turn_player_id)
+        if active:
+            return active, RuleDecision(DecisionStatus.LEGAL, "ターン・プレイヤーの待機中誘発能力から選択します", source)
+        non_active = tuple(item.trigger_id for item in pending if item.controller_id == non_turn_player_id)
+        return non_active, RuleDecision(DecisionStatus.LEGAL, "非ターン・プレイヤーの待機中誘発能力から選択します", source)
+
+    def declare_in_turn_player_order(
+        self, trigger_id: str, *, declaring_player_id: str,
+        turn_player_id: str, non_turn_player_id: str,
+    ) -> tuple["TriggerQueue", RuleDecision]:
+        candidates, decision = self.declaration_candidates(
+            turn_player_id=turn_player_id, non_turn_player_id=non_turn_player_id
+        )
+        if decision.status is not DecisionStatus.LEGAL:
+            return self, decision
+        if declaring_player_id != (
+            turn_player_id if any(
+                item.controller_id == turn_player_id and item.trigger_id in candidates
+                for item in self.triggers
+            ) else non_turn_player_id
+        ):
+            return self, RuleDecision(
+                DecisionStatus.ILLEGAL, "現在の優先順で宣言するプレイヤーではありません",
+                "総合ゲームルール Ver.1.55 603.3",
+            )
+        if trigger_id not in candidates:
+            return self, RuleDecision(
+                DecisionStatus.ILLEGAL, "603.3の順序で現在宣言できない誘発能力です",
+                "総合ゲームルール Ver.1.55 603.3",
+            )
+        return self.declare(trigger_id, declaring_player_id=declaring_player_id)
 
     def mark_resolved(self, trigger_id: str) -> tuple["TriggerQueue", RuleDecision]:
         trigger = next((item for item in self.triggers if item.trigger_id == trigger_id), None)
