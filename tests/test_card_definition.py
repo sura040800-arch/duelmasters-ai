@@ -41,6 +41,21 @@ class CardDefinitionTests(unittest.TestCase):
         )
         self.assertTrue(any("source_face_id" in error for error in definition.validate()))
 
+    def test_card_definition_rejects_duplicate_ability_ids(self):
+        face = CardFaceDefinition("front", "カード", ("クリーチャー",))
+        first = AbilityDefinition("same", "front", AbilityKind.TRIGGERED, "出た時")
+        second = AbilityDefinition("same", "front", AbilityKind.STATIC, "常在")
+        definition = CardDefinition("c1", (face,), (first, second))
+        self.assertTrue(any("ability_id が重複" in error for error in definition.validate()))
+
+    def test_distinct_ability_ids_on_same_face_are_valid(self):
+        face = CardFaceDefinition("front", "カード", ("クリーチャー",))
+        abilities = (
+            AbilityDefinition("a1", "front", AbilityKind.TRIGGERED, "出た時"),
+            AbilityDefinition("a2", "front", AbilityKind.STATIC, "常在"),
+        )
+        self.assertEqual((), CardDefinition("c1", (face,), abilities).validate())
+
     def test_catalog_checks_instance_definition_reference(self):
         definition = CardDefinition(
             "c-1", (CardFaceDefinition("front", "カード", ("クリーチャー",)),)
