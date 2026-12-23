@@ -237,14 +237,18 @@ def resume_wild_galawald_after_replaced_discard(
     if not isinstance(replacement_window, ReplacementWindow):
         return stop("共通の置換ウィンドウを確認できません")
     event = replacement_window.event
-    if (event.status is not ReplacementEventStatus.REPLACED
-            or event.subject_instance_id != selected_card_instance_id
-            or not event.applied_replacement_id
-            or not event.resulting_event_description
-            or not event.resulting_event_description.strip()):
-        return stop("選択カードに対する置換済みイベントの記録が一致しません")
     if not isinstance(selected_card_instance_id, str) or not selected_card_instance_id.strip():
         return stop("置換対象の物理カードを特定できません")
+    if (event.status is not ReplacementEventStatus.REPLACED
+            or not isinstance(event.subject_instance_id, str)
+            or event.subject_instance_id != selected_card_instance_id
+            or not isinstance(event.applied_replacement_id, str)
+            or not event.applied_replacement_id.strip()
+            or not isinstance(event.resulting_event_description, str)
+            or not event.resulting_event_description.strip()):
+        return stop("選択カードに対する置換済みイベントの記録が一致しません")
+    if not isinstance(resolution.opponent_id, str) or not resolution.opponent_id.strip():
+        return stop("影響を受けるプレイヤーを特定できません")
     if not isinstance(game_state, GameState) or game_state.validate_structure():
         return stop("置換適用後のゲーム状態を検証できません")
     occurrences = [
