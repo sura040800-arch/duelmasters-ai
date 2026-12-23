@@ -5,11 +5,12 @@ from duelmasters_ai.rules.discard_action import DiscardResult
 from duelmasters_ai.rules.draw_process import DrawPhase, DrawProcess
 from duelmasters_ai.rules.status import DecisionStatus, RuleDecision
 from duelmasters_ai.rules.triggers import PendingTrigger, TriggerQueue, TriggerStatus
+from duelmasters_ai.rules.replacement_effects import ReplacementWindow, ReplacementEvent
 from duelmasters_ai.rules.wild_galawald_effect import (
     WildGalawaldPhase, begin_wild_galawald_resolution,
     resolve_wild_galawald_untap, resolve_wild_galawald_discard,
     choose_wild_galawald_optional_draw, finish_wild_galawald_draw,
-    complete_wild_galawald_trigger,
+    complete_wild_galawald_trigger, resolve_wild_galawald_discard_with_replacement_window,
 )
 
 
@@ -180,6 +181,71 @@ class WildGalawaldEffectTests(unittest.TestCase):
         )
         self.assertEqual(finished.decision.status, DecisionStatus.LEGAL)
         self.assertEqual(finished.resolution.phase, WildGalawaldPhase.COMPLETE)
+
+
+    def test_replacement_window_integration_commits_unreplaced_discard(self):
+        untapped = resolve_wild_galawald_untap(
+            self.resolution, self.state, battle_zone_id="battle",
+            source_controller_verified=True,
+        )
+        window = ReplacementWindow(
+            "p1", "p2", ReplacementEvent("discard-h1", "h1", "hand-to-graveyard discard")
+        )
+        result = resolve_wild_galawald_discard_with_replacement_window(
+            untapped.resolution, untapped.game_state,
+            hand_zone_id="p2-hand", graveyard_zone_id="p2-grave",
+            selected_card_instance_id="h1", replacement_window=window,
+            effect_instruction_verified=True, zone_identities_verified=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.resolution.phase, WildGalawaldPhase.OPTIONAL_DRAW)
+        self.assertTrue(result.resolution.discard_result.actually_discarded)
+        self.assertEqual(result.replacement_window.event.status.value, "completed")
+
+    def test_replacement_window_integration_pauses_without_advancing_phase(self):
+        untapped = resolve_wild_galawald_untap(
+            self.resolution, self.state, battle_zone_id="battle",
+            source_controller_verified=True,
+        )
+        window = ReplacementWindow(
+            "p1", "p2", ReplacementEvent("discard-h1", "h1", "hand-to-graveyard discard")
+        )
+        _, window = window.register_candidate(
+            "replace-h1", "p1", "replacement-source",
+            applicability_verified=True, applicability_reference="verified official rule",
+        )
+        result = resolve_wild_galawald_discard_with_replacement_window(
+            untapped.resolution, untapped.game_state,
+            hand_zone_id="p2-hand", graveyard_zone_id="p2-grave",
+            selected_card_instance_id="h1", replacement_window=window,
+            effect_instruction_verified=True, zone_identities_verified=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.resolution.phase, WildGalawaldPhase.OPPONENT_DISCARD)
+        self.assertIsNone(result.resolution.discard_result)
+        self.assertEqual(result.replacement_window, window)
+        self.assertEqual(result.game_state.zones[1].cards[0].instance_id, "h1")
+
+    def test_replacement_window_integration_empty_hand_skips_without_window(self):
+        untapped = resolve_wild_galawald_untap(
+            self.resolution, self.state, battle_zone_id="battle",
+            source_controller_verified=True,
+        )
+        empty_state = GameState(
+            self.state.players,
+            (untapped.game_state.zones[0], ZoneState("p2-hand", (), "p2"),
+             ZoneState("p2-grave", (), "p2")),
+            "p1",
+        )
+        result = resolve_wild_galawald_discard_with_replacement_window(
+            untapped.resolution, empty_state,
+            hand_zone_id="p2-hand", graveyard_zone_id="p2-grave",
+            selected_card_instance_id=None, replacement_window=None,
+            effect_instruction_verified=True, zone_identities_verified=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.resolution.phase, WildGalawaldPhase.OPTIONAL_DRAW)
+        self.assertFalse(result.resolution.discard_result.actually_discarded)
 
 
 if __name__ == "__main__":

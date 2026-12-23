@@ -10,7 +10,9 @@ from dataclasses import dataclass, replace
 from enum import Enum
 
 from duelmasters_ai.game.state import GameState
-from .discard_action import DiscardResult, discard_one_from_own_hand
+from .discard_action import (DiscardResult, discard_one_from_own_hand,
+                             discard_one_from_hand_with_replacement_window)
+from .replacement_effects import ReplacementWindow
 from .draw_process import DrawPhase, DrawProcess
 from .status import DecisionStatus, RuleDecision
 from .triggers import PendingTrigger, TriggerQueue, TriggerStatus
@@ -47,6 +49,7 @@ class WildGalawaldStepResult:
     decision: RuleDecision
     resolution: WildGalawaldResolution
     game_state: GameState | None = None
+    replacement_window: ReplacementWindow | None = None
 
 
 def begin_wild_galawald_resolution(
@@ -140,6 +143,67 @@ def resolve_wild_galawald_discard(
     return WildGalawaldStepResult(
         RuleDecision(DecisionStatus.LEGAL, "捨てる指示を処理し、『その後』の任意ドローへ進みます", SOURCE),
         updated, result.game_state,
+    )
+
+
+
+def resolve_wild_galawald_discard_with_replacement_window(
+    resolution: WildGalawaldResolution, game_state: GameState, *,
+    hand_zone_id: str, graveyard_zone_id: str,
+    selected_card_instance_id: str | None,
+    replacement_window: ReplacementWindow | None,
+    effect_instruction_verified: bool, zone_identities_verified: bool,
+) -> WildGalawaldStepResult:
+    """Resolve the discard through the shared replacement window.
+
+    A non-empty hand requires a window for the exact selected physical card.
+    If eligible replacements exist, the phase remains OPPONENT_DISCARD and
+    the unchanged window is returned so the dedicated replacement resolver
+    can act before this instruction is retried. An empty hand skips the
+    impossible discard instruction without manufacturing a replacement event.
+    """
+    if (not isinstance(resolution, WildGalawaldResolution)
+            or resolution.phase is not WildGalawaldPhase.OPPONENT_DISCARD):
+        return _step_unknown(resolution, game_state, "相手の手札を捨てる段階ではありません")
+
+    zones = {z.zone_id: z for z in game_state.zones} if isinstance(game_state, GameState) else {}
+    hand = zones.get(hand_zone_id)
+    if hand is not None and not hand.cards:
+        return resolve_wild_galawald_discard(
+            resolution, game_state,
+            hand_zone_id=hand_zone_id, graveyard_zone_id=graveyard_zone_id,
+            selected_card_instance_id=None,
+            effect_instruction_verified=effect_instruction_verified,
+            zone_identities_verified=zone_identities_verified,
+            replacement_effects_checked=True, no_replacement_applies=True,
+        )
+
+    if not isinstance(replacement_window, ReplacementWindow):
+        return _step_unknown(resolution, game_state,
+                             "捨てるカードに対応する共通の置換ウィンドウがありません")
+    discard = discard_one_from_hand_with_replacement_window(
+        game_state,
+        replacement_window=replacement_window,
+        affected_player_id=resolution.opponent_id,
+        choosing_player_id=resolution.opponent_id,
+        hand_zone_id=hand_zone_id,
+        graveyard_zone_id=graveyard_zone_id,
+        selected_card_instance_id=selected_card_instance_id,
+        effect_instruction_verified=effect_instruction_verified,
+        zone_identities_verified=zone_identities_verified,
+    )
+    if discard.decision.status is not DecisionStatus.LEGAL or discard.discard_result is None:
+        return WildGalawaldStepResult(
+            discard.decision, resolution, game_state, discard.replacement_window,
+        )
+    updated = replace(
+        resolution, phase=WildGalawaldPhase.OPTIONAL_DRAW,
+        discard_result=discard.discard_result,
+    )
+    return WildGalawaldStepResult(
+        RuleDecision(DecisionStatus.LEGAL,
+                     "共通の置換確認後、捨てる指示を処理し任意ドローへ進みます", SOURCE),
+        updated, discard.discard_result.game_state, discard.replacement_window,
     )
 
 
