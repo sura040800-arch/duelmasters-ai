@@ -17,6 +17,9 @@ triggered ability at the moment it triggers.
 - A required but unverified or empty snapshot fails closed; no pending trigger
   is added.
 - The snapshot is retained when the trigger is declared and marked resolved.
+- Icon identifiers are scoped to their source card: identical local IDs on
+  different source cards remain distinct, while duplicates on one source are
+  rejected.
 
 ## Deliberate limits
 
