@@ -84,7 +84,18 @@ class TriggerQueue:
 
     triggers: tuple[PendingTrigger, ...] = ()
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.triggers, tuple):
+            raise ValueError("triggers は PendingTrigger の tuple である必要があります")
+        if any(not isinstance(item, PendingTrigger) for item in self.triggers):
+            raise ValueError("triggers には PendingTrigger のみ指定できます")
+        trigger_ids = tuple(item.trigger_id for item in self.triggers)
+        if len(trigger_ids) != len(set(trigger_ids)):
+            raise ValueError("trigger_id は重複できません")
+
     def add(self, trigger: PendingTrigger) -> "TriggerQueue":
+        if not isinstance(trigger, PendingTrigger):
+            raise ValueError("追加する値は PendingTrigger である必要があります")
         if any(item.trigger_id == trigger.trigger_id for item in self.triggers):
             raise ValueError("trigger_id は重複できません")
         return TriggerQueue(self.triggers + (trigger,))

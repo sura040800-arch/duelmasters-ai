@@ -130,6 +130,20 @@ class TriggerQueueTests(unittest.TestCase):
                 icon_ability_snapshots=(first, duplicate),
             )
 
+    def test_queue_rejects_non_tuple_or_non_trigger_entries(self):
+        with self.assertRaises(ValueError):
+            TriggerQueue([self.first])
+        with self.assertRaises(ValueError):
+            TriggerQueue((self.first, None))
+
+    def test_queue_rejects_duplicate_ids_on_direct_construction(self):
+        with self.assertRaises(ValueError):
+            TriggerQueue((self.first, self.first))
+
+    def test_add_rejects_non_trigger_values(self):
+        with self.assertRaises(ValueError):
+            self.queue.add(None)
+
     def test_duplicate_ids_are_rejected(self):
         with self.assertRaises(ValueError):
             self.queue.add(self.first)
