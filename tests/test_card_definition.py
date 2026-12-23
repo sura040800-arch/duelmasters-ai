@@ -163,6 +163,22 @@ class CardDefinitionTests(unittest.TestCase):
         self.assertTrue(any("instance_id が重複" in error
                             for error in CardCatalog((definition,)).validate_instances(instances)))
 
+    def test_catalog_rejects_empty_instance_owner_id(self):
+        definition = CardDefinition(
+            "c-1", (CardFaceDefinition("front", "カード", ("クリーチャー",)),)
+        )
+        instance = CardInstance("i1", "c-1", "")
+        errors = CardCatalog((definition,)).validate_instances((instance,))
+        self.assertTrue(any("owner_id が空または不正" in error for error in errors))
+
+    def test_catalog_rejects_non_string_instance_owner_id(self):
+        definition = CardDefinition(
+            "c-1", (CardFaceDefinition("front", "カード", ("クリーチャー",)),)
+        )
+        instance = CardInstance("i1", "c-1", None)
+        errors = CardCatalog((definition,)).validate_instances((instance,))
+        self.assertTrue(any("owner_id が空または不正" in error for error in errors))
+
 
     def test_ability_text_must_match_its_source_face_line(self):
         face = CardFaceDefinition(
