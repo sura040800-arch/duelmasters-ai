@@ -1,4 +1,4 @@
-""""Verified one-card discard action (Comprehensive Rules Ver.1.55, 701.7a-b).
+"""Verified one-card discard action (Comprehensive Rules Ver.1.55, 701.7a-b).
 
 The affected player chooses from their own hand. This action commits only when
 replacement effects have been checked and none applies; replacement handling
@@ -177,4 +177,3 @@ def discard_one_from_hand_with_replacement_window(
     if completed_decision.status is not DecisionStatus.LEGAL:
         return ReplacementAwareDiscardResult(completed_decision, None, replacement_window)
     return ReplacementAwareDiscardResult(discard.decision, discard, completed_window)
-"
