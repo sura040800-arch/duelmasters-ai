@@ -45,8 +45,7 @@ class TurnStartTriggerOrderTests(unittest.TestCase):
             self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
             q = result.queue
             updated = tuple(
-                PendingTrigger(t.trigger_id, t.controller_id, t.source_card_id,
-                               t.rule_reference, TriggerStatus.RESOLVED)
+                t.with_status(TriggerStatus.RESOLVED)
                 if t.trigger_id == trigger_id else t
                 for t in q.triggers
             )
@@ -117,6 +116,21 @@ class TurnStartTriggerOrderTests(unittest.TestCase):
         )
         self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
         self.assertEqual(result.queue.triggers[0].icon_ability_snapshots, (icon,))
+
+    def test_turn_start_status_transition_preserves_icon_snapshot(self):
+        icon = IconAbilitySnapshot("icon-1", "icon-source", "カードを1枚引く。")
+        pending = PendingTrigger(
+            "with-icon", "active", "source-with-icon", "501.2",
+            icon_ability_snapshots=(icon,),
+        )
+        queue = TriggerQueue().add(pending)
+        declared = self.declare(queue, "with-icon")
+        self.assertEqual(declared.decision.status, DecisionStatus.LEGAL)
+        resolved = tuple(
+            t.with_status(TriggerStatus.RESOLVED) if t.trigger_id == "with-icon" else t
+            for t in declared.queue.triggers
+        )
+        self.assertEqual(resolved[0].icon_ability_snapshots, (icon,))
 
     def test_invalid_player_identity_stops(self):
         result = declare_turn_start_trigger(
