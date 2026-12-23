@@ -2,7 +2,7 @@ import unittest
 
 from duelmasters_ai.game.card_definition import AbilityDefinition, AbilityKind
 from duelmasters_ai.rules.status import DecisionStatus
-from duelmasters_ai.rules.triggers import TriggerQueue
+from duelmasters_ai.rules.triggers import IconAbilitySnapshot, TriggerQueue
 from duelmasters_ai.rules.battle_zone_entry_triggers import (
     BattleZoneEntryEvent,
     BattleZoneEntryTriggerCandidate,
@@ -92,6 +92,49 @@ class BattleZoneEntryTriggerTests(unittest.TestCase):
     def test_non_triggered_ability_is_rejected(self):
         result = self.collect((self.candidate(ability=self.ability(AbilityKind.STATIC)),))
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
+
+    def test_icon_ability_content_is_snapshotted_at_trigger_time(self):
+        icon = IconAbilitySnapshot("icon-a", "icon-source", "カードを1枚引く。")
+        result = self.collect((self.candidate(
+            icon_abilities_required=True,
+            icon_abilities_verified=True,
+            icon_ability_snapshots=(icon,),
+        ),))
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.queue.triggers[0].icon_ability_snapshots, (icon,))
+
+    def test_required_but_unverified_icon_abilities_fail_closed(self):
+        result = self.collect((self.candidate(
+            icon_abilities_required=True,
+            icon_abilities_verified=False,
+        ),))
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.queue.triggers, ())
+
+    def test_required_icon_abilities_cannot_be_empty(self):
+        result = self.collect((self.candidate(
+            icon_abilities_required=True,
+            icon_abilities_verified=True,
+            icon_ability_snapshots=(),
+        ),))
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.queue.triggers, ())
+
+    def test_icon_snapshot_survives_trigger_declaration_and_resolution(self):
+        icon = IconAbilitySnapshot("icon-a", "icon-source", "カードを1枚引く。")
+        result = self.collect((self.candidate(
+            icon_abilities_required=True,
+            icon_abilities_verified=True,
+            icon_ability_snapshots=(icon,),
+        ),))
+        trigger_id = result.added_trigger_ids[0]
+        queue, decision = result.queue.declare(trigger_id, declaring_player_id="p1")
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(queue.triggers[0].icon_ability_snapshots, (icon,))
+        queue, decision = queue.mark_resolved(trigger_id)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(queue.triggers[0].icon_ability_snapshots, (icon,))
 
     def test_duplicate_candidate_does_not_partially_mutate_queue(self):
         candidate = self.candidate()

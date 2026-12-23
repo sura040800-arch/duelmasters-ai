@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from duelmasters_ai.game.card_definition import AbilityDefinition, AbilityKind
 from .status import DecisionStatus, RuleDecision
-from .triggers import PendingTrigger, TriggerQueue
+from .triggers import IconAbilitySnapshot, PendingTrigger, TriggerQueue
 
 SOURCE = (
     "総合ゲームルール Ver.1.55: 603.3 / 603.5a / 603.5b; "
@@ -40,6 +40,9 @@ class BattleZoneEntryTriggerCandidate:
     ability_active_after_entry: bool
     trigger_condition_verified: bool
     trigger_condition_matched: bool
+    icon_abilities_required: bool = False
+    icon_abilities_verified: bool = False
+    icon_ability_snapshots: tuple[IconAbilitySnapshot, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -119,6 +122,19 @@ def collect_battle_zone_entry_triggers(
         if not candidate.trigger_condition_matched:
             continue
 
+        if type(candidate.icon_abilities_required) is not bool or type(candidate.icon_abilities_verified) is not bool:
+            return stop("アイコン能力の確認フラグが不正です")
+        if not isinstance(candidate.icon_ability_snapshots, tuple) or any(
+            not isinstance(item, IconAbilitySnapshot)
+            for item in candidate.icon_ability_snapshots
+        ):
+            return stop("アイコン能力スナップショットの形式が不正です")
+        if candidate.icon_abilities_required:
+            if not candidate.icon_abilities_verified or not candidate.icon_ability_snapshots:
+                return stop("603.3aのアイコン能力内容を誘発時点で確定できていません")
+        elif candidate.icon_ability_snapshots:
+            return stop("アイコン能力を伴わない候補にスナップショットが指定されています")
+
         trigger_id = (
             f"zone-entry:{event.event_id}:"
             f"{candidate.source_card_instance_id}:{ability.ability_id}"
@@ -133,6 +149,7 @@ def collect_battle_zone_entry_triggers(
             controller_id=candidate.controller_id,
             source_card_id=candidate.source_card_instance_id,
             rule_reference=SOURCE,
+            icon_ability_snapshots=candidate.icon_ability_snapshots,
         ))
 
     updated = queue
