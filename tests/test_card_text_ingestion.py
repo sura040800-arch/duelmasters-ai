@@ -31,15 +31,15 @@ class PrintedTextIngestionTests(unittest.TestCase):
         self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
         self.assertIsNone(ability)
 
-    def test_promotes_only_explicitly_verified_kind(self):
+    def test_caller_boolean_cannot_claim_official_source_verification(self):
         record = ingest_printed_text(self.face).records[0]
         decision, ability = promote_verified_ability(
             record, official_kind=AbilityKind.STATIC,
             official_source_checked=True, ability_id="a1",
         )
-        self.assertEqual(decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(ability.printed_text, "ブロッカー")
-        self.assertEqual(ability.kind, AbilityKind.STATIC)
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(ability)
+        self.assertIn("信頼境界が未実装", decision.reason)
 
     def test_missing_text_is_unknown(self):
         face = CardFaceDefinition("f", "name", ("クリーチャー",))
