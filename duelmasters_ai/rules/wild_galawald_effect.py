@@ -13,6 +13,7 @@ from duelmasters_ai.game.state import GameState
 from .discard_action import (DiscardResult, discard_one_from_own_hand,
                              discard_one_from_hand_with_replacement_window)
 from .replacement_effects import ReplacementEventStatus, ReplacementWindow
+from .replacement_application import apply_verified_zone_replacement
 from .draw_process import DrawPhase, DrawProcess
 from .status import DecisionStatus, RuleDecision
 from .triggers import PendingTrigger, TriggerQueue, TriggerStatus
@@ -282,6 +283,49 @@ def resume_wild_galawald_after_replaced_discard(
         updated, game_state, replacement_window,
     )
 
+
+
+def apply_wild_galawald_discard_replacement(
+    resolution: WildGalawaldResolution,
+    game_state: GameState,
+    *,
+    replacement_window: ReplacementWindow,
+    replacement_id: str,
+    selected_card_instance_id: str,
+    hand_zone_id: str,
+    outcome_kind: str,
+    resulting_event_description: str,
+    replacement_outcome_verified: bool,
+    destination_zone_id: str | None = None,
+    destination_tapped: bool = False,
+) -> WildGalawaldStepResult:
+    """Commit a verified replacement outcome, then resume the 'then' clause."""
+    if (not isinstance(resolution, WildGalawaldResolution)
+            or resolution.phase is not WildGalawaldPhase.OPPONENT_DISCARD):
+        return _step_unknown(resolution, game_state, "相手の手札を捨てる段階ではありません")
+    applied = apply_verified_zone_replacement(
+        game_state,
+        replacement_window=replacement_window,
+        replacement_id=replacement_id,
+        player_id=resolution.opponent_id,
+        card_instance_id=selected_card_instance_id,
+        source_zone_id=hand_zone_id,
+        outcome_kind=outcome_kind,
+        resulting_event_description=resulting_event_description,
+        replacement_outcome_verified=replacement_outcome_verified,
+        destination_zone_id=destination_zone_id,
+        destination_tapped=destination_tapped,
+    )
+    if applied.decision.status is not DecisionStatus.LEGAL:
+        return WildGalawaldStepResult(
+            applied.decision, resolution, game_state, replacement_window,
+        )
+    return resume_wild_galawald_after_replaced_discard(
+        resolution, applied.game_state,
+        replacement_window=applied.replacement_window,
+        selected_card_instance_id=selected_card_instance_id,
+        replacement_resolution_verified=True,
+    )
 
 def choose_wild_galawald_optional_draw(
     resolution: WildGalawaldResolution, *, choose_to_draw: bool,

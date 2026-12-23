@@ -11,7 +11,7 @@ from duelmasters_ai.rules.wild_galawald_effect import (
     resolve_wild_galawald_untap, resolve_wild_galawald_discard,
     choose_wild_galawald_optional_draw, finish_wild_galawald_draw,
     complete_wild_galawald_trigger, resolve_wild_galawald_discard_with_replacement_window,
-    resume_wild_galawald_after_replaced_discard,
+    resume_wild_galawald_after_replaced_discard, apply_wild_galawald_discard_replacement,
 )
 
 
@@ -319,6 +319,66 @@ class WildGalawaldEffectTests(unittest.TestCase):
         )
         self.assertEqual(wrong_card.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(wrong_card.resolution.phase, WildGalawaldPhase.OPPONENT_DISCARD)
+
+
+    def test_verified_replacement_commit_moves_card_then_resumes_optional_draw(self):
+        untapped = resolve_wild_galawald_untap(
+            self.resolution, self.state, battle_zone_id="battle",
+            source_controller_verified=True,
+        )
+        deck_state = GameState(
+            untapped.game_state.players,
+            (*untapped.game_state.zones, ZoneState("p2-deck", (), "p2")),
+            "p1",
+        )
+        window = ReplacementWindow(
+            "p1", "p2", ReplacementEvent("discard-h1", "h1", "hand-to-graveyard discard")
+        )
+        decision, window = window.register_candidate(
+            "replace-h1", "p1", "replacement-source",
+            applicability_verified=True, applicability_reference="officially verified replacement",
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        result = apply_wild_galawald_discard_replacement(
+            untapped.resolution, deck_state,
+            replacement_window=window, replacement_id="replace-h1",
+            selected_card_instance_id="h1", hand_zone_id="p2-hand",
+            outcome_kind="move",
+            resulting_event_description="card moved to its owner's deck instead of being discarded",
+            replacement_outcome_verified=True, destination_zone_id="p2-deck",
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.resolution.phase, WildGalawaldPhase.OPTIONAL_DRAW)
+        self.assertFalse(result.resolution.discard_result.actually_discarded)
+        self.assertEqual(result.replacement_window.event.status.value, "replaced")
+        self.assertEqual(result.replacement_window.event.applied_replacement_id, "replace-h1")
+        self.assertFalse(next(z for z in result.game_state.zones if z.zone_id == "p2-hand").cards)
+        self.assertEqual(next(z for z in result.game_state.zones if z.zone_id == "p2-deck").cards[0].instance_id, "h1")
+
+    def test_failed_verified_replacement_commit_does_not_advance_wild_galawald(self):
+        untapped = resolve_wild_galawald_untap(
+            self.resolution, self.state, battle_zone_id="battle",
+            source_controller_verified=True,
+        )
+        window = ReplacementWindow(
+            "p1", "p2", ReplacementEvent("discard-h1", "h1", "hand-to-graveyard discard")
+        )
+        _, window = window.register_candidate(
+            "replace-h1", "p1", "replacement-source",
+            applicability_verified=True, applicability_reference="officially verified replacement",
+        )
+        result = apply_wild_galawald_discard_replacement(
+            untapped.resolution, untapped.game_state,
+            replacement_window=window, replacement_id="replace-h1",
+            selected_card_instance_id="h1", hand_zone_id="p2-hand",
+            outcome_kind="move",
+            resulting_event_description="card moved to deck instead of being discarded",
+            replacement_outcome_verified=True, destination_zone_id="missing-zone",
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.resolution.phase, WildGalawaldPhase.OPPONENT_DISCARD)
+        self.assertEqual(result.game_state, untapped.game_state)
+        self.assertEqual(result.replacement_window, window)
 
 
 if __name__ == "__main__":
