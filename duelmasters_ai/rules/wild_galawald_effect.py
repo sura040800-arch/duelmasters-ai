@@ -10,7 +10,9 @@ from dataclasses import dataclass, replace
 from enum import Enum
 
 from duelmasters_ai.game.state import GameState
-from .discard_action import (DiscardResult, discard_one_from_own_hand,\n                             discard_one_from_hand_with_replacement_window)\nfrom .replacement_effects import ReplacementWindow
+from .discard_action import (DiscardResult, discard_one_from_own_hand,
+                             discard_one_from_hand_with_replacement_window)
+from .replacement_effects import ReplacementWindow
 from .draw_process import DrawPhase, DrawProcess
 from .status import DecisionStatus, RuleDecision
 from .triggers import PendingTrigger, TriggerQueue, TriggerStatus
