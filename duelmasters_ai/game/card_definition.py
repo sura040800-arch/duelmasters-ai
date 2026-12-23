@@ -217,6 +217,8 @@ class CardCatalog:
                 errors.append(f"instance_id が重複しています: {instance.instance_id}")
             else:
                 seen_instance_ids.add(instance.instance_id)
+            if not isinstance(instance.owner_id, str) or not instance.owner_id.strip():
+                errors.append(f"instances[{index}]: owner_id が空または不正です")
             if not isinstance(instance.card_definition_id, str) or not instance.card_definition_id.strip():
                 errors.append(f"instances[{index}]: card_definition_id が空または不正です")
             elif instance.card_definition_id not in known:
