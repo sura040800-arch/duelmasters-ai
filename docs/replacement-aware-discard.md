@@ -11,3 +11,20 @@ Official basis: Duel Masters Comprehensive Game Rules Ver.1.55, rules 606.2 and 
 - The existing lower-level discard action remains available for callers that have independently verified no replacement applies.
 
 This is a narrow integration step, not general replacement-effect discovery or automatic resolution.
+
+
+## Wild Galawald: continuing after a replaced discard
+
+`resume_wild_galawald_after_replaced_discard` resumes only after the shared replacement resolver has:
+1. marked the exact selected-card event as `REPLACED`,
+2. recorded the applied replacement and its resulting-event description, and
+3. applied the replacement outcome to the game state, which is then structurally checked and required to contain the physical card exactly once.
+
+The original discard is recorded as not having occurred (Comprehensive Rules 609.4). The function does not count the card as discarded or claim a discard-trigger event. It nevertheless advances Wild Galawald to its following optional-draw instruction because the official ruling change 31661 says that when the later instruction does not explicitly refer to the result of the earlier action, it can still be resolved after that action is replaced. The ruling's examples include a discard followed by a draw count that does not refer to the discarded cards.
+
+Official references:
+- [Official ruling change 31661](https://dm.takaratomy.co.jp/rule/rulechange/31661/) (especially the “変更にならない例２” section).
+- [Official Q&A 39663](https://dm.takaratomy.co.jp/rule/qa/39663/) (a discard replaced by a hand-retention effect still permits the following instruction in that card's text).
+- [Comprehensive Rules Ver.1.55, rule 609.4](https://dm.takaratomy.co.jp/img/dm_rule_20261214.pdf).
+
+This resumes the effect sequence; it does not itself apply the replacement effect or mutate the card's zone.
