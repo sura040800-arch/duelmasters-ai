@@ -167,6 +167,7 @@ class CardCatalog:
             definitions = self.definitions
 
         definition_ids: list[str] = []
+        known_faces_by_definition: dict[str, set[str]] = {}
         for definition in definitions:
             if not isinstance(definition, CardDefinition):
                 errors.append("definitions に CardDefinition 以外の要素があります")
@@ -174,6 +175,17 @@ class CardCatalog:
             errors.extend(definition.validate())
             if isinstance(definition.card_definition_id, str) and definition.card_definition_id.strip():
                 definition_ids.append(definition.card_definition_id)
+                face_ids = known_faces_by_definition.setdefault(
+                    definition.card_definition_id, set()
+                )
+                if isinstance(definition.faces, tuple):
+                    face_ids.update(
+                        face.face_id
+                        for face in definition.faces
+                        if isinstance(face, CardFaceDefinition)
+                        and isinstance(face.face_id, str)
+                        and face.face_id.strip()
+                    )
         if len(definition_ids) != len(set(definition_ids)):
             errors.append("card_definition_id が重複しています")
         known = set(definition_ids)
@@ -211,5 +223,17 @@ class CardCatalog:
                 errors.append(
                     f"instances[{index}]: card_definition_id がカタログにありません"
                 )
+            elif instance.current_face_id is not None:
+                if (
+                    not isinstance(instance.current_face_id, str)
+                    or not instance.current_face_id.strip()
+                ):
+                    errors.append(f"instances[{index}]: current_face_id が空または不正です")
+                elif instance.current_face_id not in known_faces_by_definition.get(
+                    instance.card_definition_id, set()
+                ):
+                    errors.append(
+                        f"instances[{index}]: current_face_id がカード定義にありません"
+                    )
             index += 1
         return tuple(errors)
