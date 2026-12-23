@@ -10,7 +10,8 @@ from duelmasters_ai.rules.wild_galawald_effect import (
     WildGalawaldPhase, begin_wild_galawald_resolution,
     resolve_wild_galawald_untap, resolve_wild_galawald_discard,
     choose_wild_galawald_optional_draw, finish_wild_galawald_draw,
-    complete_wild_galawald_trigger, resolve_wild_galawald_discard_with_replacement_window,\n    resume_wild_galawald_after_replaced_discard,
+    complete_wild_galawald_trigger, resolve_wild_galawald_discard_with_replacement_window,
+    resume_wild_galawald_after_replaced_discard,
 )
 
 
