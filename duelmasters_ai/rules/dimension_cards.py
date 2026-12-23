@@ -26,27 +26,22 @@ def _has_valid_game_state(game_state) -> bool:
         return False
 
 
-def _is_verified_dimension_cell_face(cell_face: CardFaceDefinition) -> bool:
-    """Validate face identity independently from execution legality."""
-    try:
-        return (
-            isinstance(cell_face, CardFaceDefinition)
-            and isinstance(cell_face.card_types, tuple)
-            and DIMENSION_CELL in cell_face.card_types
-            and not cell_face.validate()
-        )
-    except (AttributeError, TypeError, ValueError):
-        return False
-
-
 def evaluate_dimension_cell_standalone_execution(
     *,
     cell_face: CardFaceDefinition,
 ) -> RuleDecision:
-    """823.1b: a verified Dimension Cell cannot be executed by itself."""
-    if not _is_verified_dimension_cell_face(cell_face):
-        return RuleDecision(DecisionStatus.UNKNOWN, "ディメンジョン・セル面であることを確認できません", SOURCE)
-    return RuleDecision(DecisionStatus.ILLEGAL, "総合ルール823.1bにより、ディメンジョン・セル単独では実行できません", SOURCE)
+    """Apply 823.1b only after an official-source identity can be established.
+
+    CardFaceDefinition currently stores printed data but has no trusted source
+    provenance. A marker/type match is forgeable input, not proof that the face
+    is an official Dimension Cell. Until the official ingestion boundary can
+    bind an immutable verified record to this face, fail closed.
+    """
+    return RuleDecision(
+        DecisionStatus.UNKNOWN,
+        "公式カード情報に由来するディメンジョン・セル面の本人性を検証できません",
+        SOURCE,
+    )
 
 
 @dataclass(frozen=True)
@@ -60,12 +55,18 @@ class DimensionCellCharacteristics:
 def project_dimension_cell_characteristics(
     *, cell_face: CardFaceDefinition,
 ) -> tuple[RuleDecision, DimensionCellCharacteristics | None]:
-    """Read-only projection; does not imply that the Cell can be executed."""
-    if not _is_verified_dimension_cell_face(cell_face):
-        return RuleDecision(DecisionStatus.UNKNOWN, "ディメンジョン・セル面であることを確認できません", SOURCE), None
+    """Project 823.1b facts only after trusted official provenance exists.
+
+    The current card-definition model has no such provenance field or trusted
+    issuer, so a structurally valid or marker-only face must remain UNKNOWN.
+    """
     return (
-        RuleDecision(DecisionStatus.LEGAL, "823.1bで明記された特性のみ投影しました。他の特性は未判定です", SOURCE),
-        DimensionCellCharacteristics(),
+        RuleDecision(
+            DecisionStatus.UNKNOWN,
+            "公式カード情報に由来するディメンジョン・セル面の本人性を検証できません",
+            SOURCE,
+        ),
+        None,
     )
 
 
