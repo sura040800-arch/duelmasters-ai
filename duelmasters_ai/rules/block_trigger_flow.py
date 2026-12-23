@@ -1,4 +1,4 @@
-"""Block-event trigger ordering from Comprehensive Game Rules Ver.1.54, 507.3d-g.
+"""Block-event trigger ordering from Comprehensive Game Rules Ver.1.55, 507.3d-g.
 
 This module orders caller-detected triggers. It does not discover or execute them.
 """
@@ -7,7 +7,7 @@ from enum import Enum
 
 from .status import DecisionStatus, RuleDecision
 
-SOURCE = "総合ゲームルール Ver.1.54 507.3d-g"
+SOURCE = "総合ゲームルール Ver.1.55 507.3d-g"
 
 
 class BlockTriggerPhase(str, Enum):
