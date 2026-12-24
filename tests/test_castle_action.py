@@ -2,7 +2,7 @@ import unittest
 
 from duelmasters_ai.game import (
     CardCatalog, CardDefinition, CardFaceDefinition, CardInstance,
-    CastleFortification, GameState, PlayerState, ZoneState,
+    CastleFortification, GameState, PlayerState, ZoneKind, ZoneState,
 )
 from duelmasters_ai.rules.castle_action import (
     fortify_castle, resolve_fortified_shield_departure,
@@ -28,10 +28,10 @@ class CastleActionTests(unittest.TestCase):
         self.state = GameState(
             self.players,
             (
-                ZoneState("hand-p1", (self.castle1, self.castle2), "p1"),
-                ZoneState("shields-p1", (self.shield,), "p1"),
-                ZoneState("hand-out", (), "p1"),
-                ZoneState("graveyard-p1", (), "p1"),
+                ZoneState("hand-p1", (self.castle1, self.castle2), "p1", ZoneKind.HAND),
+                ZoneState("shields-p1", (self.shield,), "p1", ZoneKind.SHIELD),
+                ZoneState("hand-out", (), "p1", ZoneKind.HAND),
+                ZoneState("graveyard-p1", (), "p1", ZoneKind.GRAVEYARD),
             ),
             "p1",
         )
@@ -57,6 +57,30 @@ class CastleActionTests(unittest.TestCase):
         self.assertEqual(tuple(c.instance_id for c in shields.cards),
                          ("shield-1", "castle-1"))
 
+    def test_fortify_requires_verified_hand_and_shield_zone_kinds(self):
+        wrong_hand = GameState(
+            self.players,
+            (
+                ZoneState("hand-p1", (self.castle1, self.castle2), "p1", ZoneKind.DECK),
+                ZoneState("shields-p1", (self.shield,), "p1", ZoneKind.SHIELD),
+                ZoneState("hand-out", (), "p1", ZoneKind.HAND),
+                ZoneState("graveyard-p1", (), "p1", ZoneKind.GRAVEYARD),
+            ),
+            "p1",
+        )
+        wrong_shield = GameState(
+            self.players,
+            (
+                ZoneState("hand-p1", (self.castle1, self.castle2), "p1", ZoneKind.HAND),
+                ZoneState("shields-p1", (self.shield,), "p1", ZoneKind.HAND),
+                ZoneState("hand-out", (), "p1", ZoneKind.HAND),
+                ZoneState("graveyard-p1", (), "p1", ZoneKind.GRAVEYARD),
+            ),
+            "p1",
+        )
+        self.assertEqual(self.fortify(wrong_hand).decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(self.fortify(wrong_shield).decision.status, DecisionStatus.UNKNOWN)
+
     def test_multiple_castles_can_fortify_the_same_shield(self):
         first = self.fortify()
         second = self.fortify(first.game_state, castle_id="castle-2")
@@ -78,8 +102,8 @@ class CastleActionTests(unittest.TestCase):
         state = GameState(
             self.players,
             (
-                ZoneState("hand-p1", (self.castle1,), "p1"),
-                ZoneState("shields-p1", (), "p1"),
+                ZoneState("hand-p1", (self.castle1,), "p1", ZoneKind.HAND),
+                ZoneState("shields-p1", (), "p1", ZoneKind.SHIELD),
                 ZoneState("hand-out", (), "p1"),
                 ZoneState("graveyard-p1", (), "p1"),
             ),
@@ -123,6 +147,50 @@ class CastleActionTests(unittest.TestCase):
         self.assertEqual(tuple(c.instance_id for c in hand.cards), ("shield-1",))
         self.assertEqual(tuple(c.instance_id for c in graveyard.cards), ("castle-1",))
         self.assertEqual(resolved.game_state.castle_fortifications, ())
+
+    def test_shield_departure_requires_verified_source_destination_and_graveyard_kinds(self):
+        fortified = self.fortify().game_state
+        wrong_source = GameState(
+            self.players,
+            tuple(
+                ZoneState(z.zone_id, z.cards, z.owner_id,
+                          ZoneKind.HAND if z.zone_id == "shields-p1" else z.kind)
+                for z in fortified.zones
+            ),
+            "p1",
+            castle_fortifications=fortified.castle_fortifications,
+        )
+        wrong_destination = GameState(
+            self.players,
+            tuple(
+                ZoneState(z.zone_id, z.cards, z.owner_id,
+                          None if z.zone_id == "hand-out" else z.kind)
+                for z in fortified.zones
+            ),
+            "p1",
+            castle_fortifications=fortified.castle_fortifications,
+        )
+        wrong_graveyard = GameState(
+            self.players,
+            tuple(
+                ZoneState(z.zone_id, z.cards, z.owner_id,
+                          ZoneKind.HAND if z.zone_id == "graveyard-p1" else z.kind)
+                for z in fortified.zones
+            ),
+            "p1",
+            castle_fortifications=fortified.castle_fortifications,
+        )
+        kwargs = dict(
+            shield_instance_id="shield-1", shield_zone_id="shields-p1",
+            shield_destination_zone_id="hand-out", graveyard_zone_id="graveyard-p1",
+            shield_departure_committed=True, shield_trigger_window_completed=True,
+        )
+        self.assertEqual(resolve_fortified_shield_departure(
+            wrong_source, **kwargs).decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(resolve_fortified_shield_departure(
+            wrong_destination, **kwargs).decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(resolve_fortified_shield_departure(
+            wrong_graveyard, **kwargs).decision.status, DecisionStatus.UNKNOWN)
 
     def test_all_castles_on_departing_shield_move_to_graveyard(self):
         first = self.fortify()
