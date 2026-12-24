@@ -1,0 +1,30 @@
+name: Fetch official Dimension Card page snapshots
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/fetch-official-dimension-snapshots.yml"
+      - "data/official_cards/dimension_card_quaon_gerdo.json"
+      - "duelmasters_ai/rules/official_card_snapshot.py"
+      - "scripts/fetch_official_dimension_pages.py"
+
+permissions:
+  contents: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch exact official print pages
+        run: python scripts/fetch_official_dimension_pages.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: official-dimension-card-html-snapshots
+          path: artifacts/official_dimension_cards/
+          if-no-files-found: error
+          retention-days: 7
