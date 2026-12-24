@@ -47,6 +47,18 @@ def tap_declared_attacker(
     zone = zones.get(battle_zone_id)
     if zone is None or zone.owner_id != player_id:
         return stop(DecisionStatus.UNKNOWN, "自分のバトルゾーンを特定できません")
+    # A physical component of a multi-card Element is not independently
+    # attackable. Until the composition-aware tap procedure is implemented
+    # against verified rules, do not silently tap only one component.
+    memberships = tuple(
+        composition for composition in game_state.compositions
+        if declaration.attacker_id in composition.component_instance_ids
+    )
+    if memberships:
+        return stop(
+            DecisionStatus.UNKNOWN,
+            "複数カード構成エレメントの攻撃タップ処理は未実装です。構成カード1枚だけをタップする誤処理を防ぐため停止しました",
+        )
     matches = [c for c in zone.cards if c.instance_id == declaration.attacker_id]
     if len(matches) != 1:
         return stop(DecisionStatus.ILLEGAL, "選択した攻撃クリーチャーが自分のバトルゾーンにいません")
