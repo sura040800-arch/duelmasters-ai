@@ -89,3 +89,115 @@ def tap_declared_attacker(
         RuleDecision(DecisionStatus.LEGAL, "選択した攻撃クリーチャーをタップしました", SOURCE),
         updated,
     )
+
+
+
+def tap_declared_quaon_gerdo_attacker(
+    game_state: "GameState",
+    declaration: AttackDeclaration,
+    *,
+    player_id: str,
+    battle_zone_id: str,
+    attacker_eligibility_verified: bool,
+) -> AttackTapResult:
+    """Tap the verified four-card Quaon Gerdo Element as one attacking creature.
+
+    The declaration identifies the Element by composition_id, not by choosing
+    one physical component. All four component cards are tapped atomically;
+    a missing, partial, malformed, or already-tapped composition is rejected.
+    """
+    from duelmasters_ai.game.state import GameState, ZoneKind
+    from duelmasters_ai.rules.dimension_cards import (
+        QUAON_GERDO_COMBINED_FACE,
+        QUAON_GERDO_COMPONENT_PRINTINGS,
+    )
+
+    source = SOURCE + " / 総合ゲームルール Ver.1.55 109.2c・823.2a"
+
+    def stop(status, reason):
+        return AttackTapResult(RuleDecision(status, reason, source), game_state)
+
+    if not isinstance(game_state, GameState) or game_state.validate_structure():
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しています")
+    if declaration.phase is not AttackPhase.DECLARE_TARGET or not declaration.attacker_id:
+        return stop(DecisionStatus.UNKNOWN, "攻撃クリーチャーの選択が完了していません")
+    if not attacker_eligibility_verified:
+        return stop(DecisionStatus.UNKNOWN, "召喚酔い・攻撃制限・能力を含む攻撃可能条件が未確認です")
+    if player_id != game_state.active_player_id:
+        return stop(DecisionStatus.ILLEGAL, "ターンプレイヤー以外は攻撃宣言できません")
+    if not isinstance(battle_zone_id, str) or not battle_zone_id.strip():
+        return stop(DecisionStatus.UNKNOWN, "バトルゾーンIDを特定できません")
+
+    compositions = tuple(
+        item for item in game_state.compositions
+        if item.composition_id == declaration.attacker_id
+    )
+    if len(compositions) != 1:
+        return stop(DecisionStatus.UNKNOWN, "攻撃宣言の対象が一意なクゥオーン・ゲルド構成ではありません")
+    composition = compositions[0]
+    if (
+        composition.structure_kind != "dimension_super_creature"
+        or composition.effective_face_id != QUAON_GERDO_COMBINED_FACE
+        or composition.controller_id != player_id
+        or len(composition.component_instance_ids) != 4
+        or len(set(composition.component_instance_ids)) != 4
+    ):
+        return stop(DecisionStatus.UNKNOWN, "4枚構成のクゥオーン・ゲルドとして確認できません")
+
+    zones = tuple(zone for zone in game_state.zones if zone.zone_id == battle_zone_id)
+    if len(zones) != 1 or zones[0].kind is not ZoneKind.BATTLE:
+        return stop(DecisionStatus.UNKNOWN, "指定ゾーンが公式のバトルゾーンであると確認できません")
+    battle = zones[0]
+    if battle.owner_id not in (None, player_id):
+        return stop(DecisionStatus.ILLEGAL, "自分がコントロールするバトルゾーンではありません")
+    cards_by_id = {card.instance_id: card for card in battle.cards}
+    if not set(composition.component_instance_ids).issubset(cards_by_id):
+        return stop(DecisionStatus.UNKNOWN, "合体構成の全物理カードが同じバトルゾーンにありません")
+
+    family_by_printing = {
+        printing_id: base_id
+        for base_id, _name, alternates in QUAON_GERDO_COMPONENT_PRINTINGS
+        for printing_id in (base_id, *alternates)
+    }
+    component_cards = tuple(
+        cards_by_id[instance_id] for instance_id in composition.component_instance_ids
+    )
+    families = tuple(
+        family_by_printing.get(card.card_definition_id) for card in component_cards
+    )
+    if (
+        any(family is None for family in families)
+        or len(set(families)) != 4
+    ):
+        return stop(DecisionStatus.UNKNOWN, "公式指定4種類の物理カードが1枚ずつ揃っていません")
+    if any(card.owner_id != player_id for card in component_cards):
+        return stop(DecisionStatus.UNKNOWN, "合体構成カードの所有者を確認できません")
+    if any(card.tapped for card in component_cards):
+        return stop(DecisionStatus.ILLEGAL, "合体エレメントは既にタップされています")
+
+    tapped_by_id = {
+        card.instance_id: replace(card, tapped=True)
+        for card in component_cards
+    }
+    updated_battle = replace(
+        battle,
+        cards=tuple(tapped_by_id.get(card.instance_id, card) for card in battle.cards),
+    )
+    updated = replace(
+        game_state,
+        zones=tuple(
+            updated_battle if zone.zone_id == battle_zone_id else zone
+            for zone in game_state.zones
+        ),
+        revision=game_state.revision + 1,
+    )
+    if updated.validate_structure():
+        return stop(DecisionStatus.UNKNOWN, "合体クリーチャーの攻撃タップ後に状態不整合が発生しました")
+    return AttackTapResult(
+        RuleDecision(
+            DecisionStatus.LEGAL,
+            "4枚構成のクゥオーン・ゲルドを1体のエレメントとして攻撃宣言し、構成する4枚を同時にタップしました",
+            source,
+        ),
+        updated,
+    )
