@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
 from duelmasters_ai.game.card_definition import CardFaceDefinition
 from duelmasters_ai.rules.dimension_cards import (
     DimensionAssemblyRecipe, DimensionComponent, validate_dimension_assembly,
@@ -26,9 +26,9 @@ class QuaonGerdoOfficialRecipeTests(unittest.TestCase):
                         CardInstance(instance_id, component.card_definition_id, "p1")
                         for instance_id, component in zip(self.card_ids, recipe.components)
                     ),
-                    "p1",
+                    "p1", ZoneKind.GRAVEYARD,
                 ),
-                ZoneState("p2-graveyard", (), "p2"),
+                ZoneState("p2-graveyard", (), "p2", ZoneKind.GRAVEYARD),
             ),
             "p1",
         )
@@ -59,7 +59,7 @@ class QuaonGerdoOfficialRecipeTests(unittest.TestCase):
                         CardInstance(instance_id, card_id, "p1")
                         for instance_id, card_id in zip(self.card_ids, alternate_ids)
                     ),
-                    "p1",
+                    "p1", ZoneKind.GRAVEYARD,
                 ),
                 self.state.zones[1],
             ),
@@ -134,6 +134,19 @@ class QuaonGerdoOfficialRecipeTests(unittest.TestCase):
         self.assertEqual(self.state.revision, 0)
         self.assertEqual(len(self.state.zones[0].cards), 4)
 
+
+    def test_assembly_rejects_unverified_source_zone_kind(self):
+        state = GameState(
+            self.state.players,
+            (ZoneState(self.graveyard_id, self.state.zones[0].cards, "p1"), self.state.zones[1]),
+            "p1",
+        )
+        result = validate_quaon_gerdo_assembly(
+            state, player_id="p1", graveyard_zone_id=self.graveyard_id,
+            selected_instance_ids=self.card_ids,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
     def test_missing_or_wrong_component_is_not_a_valid_recipe(self):
         result = validate_quaon_gerdo_assembly(
             self.state,
@@ -195,7 +208,7 @@ class DimensionAssemblyValidationTests(unittest.TestCase):
         )
         state = GameState(
             (PlayerState("p1"),),
-            (ZoneState("cell-zone", (CardInstance("a", "cell-a", "p1"),), "p1"),),
+            (ZoneState("cell-zone", (CardInstance("a", "cell-a", "p1"),), "p1", ZoneKind.GRAVEYARD),),
             "p1",
         )
         result = validate_dimension_assembly(
@@ -216,8 +229,8 @@ class DimensionAssemblyValidationTests(unittest.TestCase):
                 ZoneState("cell-zone", (
                     CardInstance("a", "cell-a", "p1"),
                     CardInstance("b", "cell-b", "p1"),
-                ), "p1"),
-                ZoneState("other-zone", (CardInstance("c", "cell-c", "p1"),), "p1"),
+                ), "p1", ZoneKind.GRAVEYARD),
+                ZoneState("other-zone", (CardInstance("c", "cell-c", "p1"),), "p1", ZoneKind.DECK),
             ),
             "p1",
         )
@@ -369,16 +382,16 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
                         CardInstance(iid, definition, "p1")
                         for iid, definition in zip(self.component_ids, self.definitions)
                     ),
-                    None,
+                    None, ZoneKind.BATTLE,
                 ),
                 ZoneState(
                     "p1-graveyard",
                     tuple(CardInstance("g" + str(i), "grave-" + str(i), "p1")
                           for i in range(4)),
-                    "p1",
+                    "p1", ZoneKind.GRAVEYARD,
                 ),
-                ZoneState("p1-deck", (), "p1"),
-                ZoneState("p2-graveyard", (), "p2"),
+                ZoneState("p1-deck", (), "p1", ZoneKind.DECK),
+                ZoneState("p2-graveyard", (), "p2", ZoneKind.GRAVEYARD),
             ),
             "p1",
         )
