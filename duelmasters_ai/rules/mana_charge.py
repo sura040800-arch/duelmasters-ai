@@ -4,9 +4,9 @@ Official Comprehensive Game Rules Ver.1.54: 503.1-503.2, 105.1-105.4a,
 106.2a-106.2b. This handles only the ordinary hand-to-mana charge.
 Replacement effects and card-specific instructions must be checked externally.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from duelmasters_ai.game.state import GameState, ZoneState
+from duelmasters_ai.game.state import GameState
 from .status import DecisionStatus, RuleDecision
 
 
@@ -66,21 +66,15 @@ def perform_mana_charge(
         return result(DecisionStatus.ILLEGAL, "選択したカードが手札に1枚存在しません")
 
     card = matches[0]
-    moved_card = type(card)(
-        instance_id=card.instance_id,
-        card_definition_id=card.card_definition_id,
-        owner_id=card.owner_id,
-        tapped=is_multicolor_card,
+    moved_card = replace(card, tapped=is_multicolor_card)
+    new_hand = replace(
+        hand, cards=tuple(item for item in hand.cards if item.instance_id != card_instance_id)
     )
-    new_hand = ZoneState(hand.zone_id,
-                         tuple(item for item in hand.cards if item.instance_id != card_instance_id),
-                         hand.owner_id)
-    new_mana = ZoneState(mana.zone_id, mana.cards + (moved_card,), mana.owner_id)
+    new_mana = replace(mana, cards=mana.cards + (moved_card,))
     new_zones = tuple(new_hand if z.zone_id == hand_zone_id else
                       new_mana if z.zone_id == mana_zone_id else z
                       for z in game_state.zones)
-    updated = GameState(game_state.players, new_zones,
-                        game_state.active_player_id, game_state.revision + 1)
+    updated = replace(game_state, zones=new_zones, revision=game_state.revision + 1)
     updated_errors = updated.validate_structure()
     if updated_errors:
         return result(DecisionStatus.UNKNOWN, "移動後のゲーム状態が不整合: " + "; ".join(updated_errors))
