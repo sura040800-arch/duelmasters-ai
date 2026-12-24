@@ -50,7 +50,7 @@ def pay_mana_cost(
     exceed the reduced numeric cost, all required colors are still paid and
     the excess mana is lost, per 112.2b.
     """
-    from duelmasters_ai.game.state import GameState, ZoneState
+    from duelmasters_ai.game.state import GameState, ZoneKind
 
     source = "総合ゲームルール Ver.1.55 105.3-105.4a, 107.2, 112.2a-112.2c"
 
@@ -80,6 +80,8 @@ def pay_mana_cost(
     mana = zones.get(mana_zone_id)
     if mana is None:
         return stop(DecisionStatus.UNKNOWN, "マナゾーンを特定できません")
+    if mana.kind is not ZoneKind.MANA:
+        return stop(DecisionStatus.UNKNOWN, "指定ゾーンが公式のマナゾーンであると確認できません")
     if mana.owner_id != player_id:
         return stop(DecisionStatus.ILLEGAL, "自分のマナゾーンではありません")
 
