@@ -196,6 +196,48 @@ class CardResolutionTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, state)
 
+    def test_unverified_zone_identity_fails_closed(self):
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState("stack", (CardInstance("c1", "def1", "p1"),), "p1"),
+                self.state.zones[1],
+                self.state.zones[2],
+            ),
+            "p1",
+        )
+        result = move_resolved_card(
+            state, player_id="p1", card_instance_id="c1",
+            source_zone_id="stack", destination_zone_id="graveyard",
+            resolution_complete=True, destination_rule_checked=True,
+            movement_authorization_checked=True, movement_authorized=True,
+            destination_tapped=False,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
+    def test_abyss_card_cannot_move_to_another_zone(self):
+        from duelmasters_ai.game import ZoneKind
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState("abyss", (CardInstance("c1", "def1", "p1"),), "p1",
+                          kind=ZoneKind.ABYSS),
+                self.state.zones[1],
+                self.state.zones[2],
+            ),
+            "p1",
+        )
+        result = move_resolved_card(
+            state, player_id="p1", card_instance_id="c1",
+            source_zone_id="abyss", destination_zone_id="graveyard",
+            resolution_complete=True, destination_rule_checked=True,
+            movement_authorization_checked=True, movement_authorized=True,
+            destination_tapped=False,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.game_state, state)
+
     def test_missing_source_card_is_rejected(self):
         result = self.move(card_instance_id="missing")
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
