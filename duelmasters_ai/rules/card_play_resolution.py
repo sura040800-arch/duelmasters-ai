@@ -7,7 +7,7 @@ interpret card text, replacement effects, triggers, or special card types.
 from dataclasses import dataclass
 from typing import Literal
 
-from duelmasters_ai.game.state import ZoneKind
+from duelmasters_ai.game.state import GameState, ZoneKind
 from .card_resolution import CardMoveResult, move_resolved_card
 from .status import DecisionStatus, RuleDecision
 
@@ -53,7 +53,13 @@ def resolve_basic_card_play(
     if not movement_authorized:
         return stop(DecisionStatus.ILLEGAL, "カード移動の権限がありません")
 
-    zones = {zone.zone_id: zone for zone in game_state.zones} if hasattr(game_state, "zones") else {}
+    if any(not isinstance(value, str) or not value.strip() for value in (
+        player_id, card_instance_id, source_zone_id, battle_zone_id, graveyard_zone_id,
+    )):
+        return stop(DecisionStatus.UNKNOWN, "プレイヤー・カード・ゾーン識別子が不正です")
+    if not isinstance(game_state, GameState) or game_state.validate_structure():
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しています")
+    zones = {zone.zone_id: zone for zone in game_state.zones}
     source_zone = zones.get(source_zone_id)
     if source_zone is None or source_zone.kind is None:
         return stop(DecisionStatus.UNKNOWN, "カードの移動元ゾーン種別が未確認です")
