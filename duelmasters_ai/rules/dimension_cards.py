@@ -638,6 +638,9 @@ def plan_quaon_gerdo_leave_replacement(
         event_kind,
         tuple(selected_graveyard_instance_ids),
         deck_zone_id,
+        battle_zone_id,
+        graveyard_zone_id,
+        game_state.revision,
     )
 
 
