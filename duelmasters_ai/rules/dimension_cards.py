@@ -5,6 +5,7 @@ the observed source-zone locations. It does not pay costs, move cards, execute
 the resulting card, or infer missing card text/rulings.
 """
 from dataclasses import dataclass, replace
+from random import SystemRandom
 
 from .status import DecisionStatus, RuleDecision
 from ..game.card_definition import AbilityDefinition, CardCatalog, CardDefinition, CardFaceDefinition
@@ -527,6 +528,9 @@ class QuaonGerdoLeaveReplacementPlan:
     event_kind: str | None = None
     graveyard_card_instance_ids: tuple[str, ...] = ()
     deck_zone_id: str | None = None
+    battle_zone_id: str | None = None
+    graveyard_zone_id: str | None = None
+    state_revision: int | None = None
 
 
 def plan_quaon_gerdo_leave_replacement(
