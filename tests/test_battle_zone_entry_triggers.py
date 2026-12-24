@@ -1,12 +1,13 @@
 import unittest
 
-from duelmasters_ai.game.card_definition import AbilityDefinition, AbilityKind
+from duelmasters_ai.game.card_definition import AbilityDefinition, AbilityKind, CardDefinition, CardFaceDefinition
 from duelmasters_ai.rules.status import DecisionStatus
 from duelmasters_ai.rules.triggers import IconAbilitySnapshot, TriggerQueue
 from duelmasters_ai.rules.battle_zone_entry_triggers import (
     BattleZoneEntryEvent,
     BattleZoneEntryTriggerCandidate,
     collect_battle_zone_entry_triggers,
+    discover_effective_face_triggered_abilities,
 )
 
 
@@ -44,6 +45,30 @@ class BattleZoneEntryTriggerTests(unittest.TestCase):
             candidates=candidates,
             candidate_scan_complete=kwargs.get("scan_complete", True),
         )
+
+    def test_discovery_reads_triggered_abilities_from_effective_face_only(self):
+        definition = CardDefinition(
+            "dimension-card",
+            (
+                CardFaceDefinition("spell-face", "Dimension Spell", ("呪文",), printed_text="唱える。"),
+                CardFaceDefinition("combined-face", "Quaon Gerdo", ("クリーチャー",), printed_text="出た時、カードを1枚引く。"),
+            ),
+            (
+                AbilityDefinition("spell-ability", "spell-face", AbilityKind.TRIGGERED, "唱えた時、カードを1枚引く。"),
+                AbilityDefinition("combined-ability", "combined-face", AbilityKind.TRIGGERED, "出た時、カードを1枚引く。"),
+                AbilityDefinition("combined-static", "combined-face", AbilityKind.STATIC, "このクリーチャーはブロックされない。"),
+            ),
+            is_twin_pact=True,
+        )
+        result = discover_effective_face_triggered_abilities(card_definition=definition, effective_face_id="combined-face")
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(tuple(x.ability_id for x in result.abilities), ("combined-ability",))
+
+    def test_discovery_rejects_unknown_effective_face(self):
+        definition = CardDefinition("dimension-card", (CardFaceDefinition("spell-face", "Dimension Spell", ("呪文",)),), ())
+        result = discover_effective_face_triggered_abilities(card_definition=definition, effective_face_id="missing-face")
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.abilities, ())
 
     def test_verified_matching_candidate_is_queued(self):
         result = self.collect((self.candidate(),))
