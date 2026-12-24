@@ -5,6 +5,7 @@ how an effect resolves, or what the official zone/step ordering is.
 Those decisions belong to versioned, verified rules modules.
 """
 from dataclasses import dataclass
+from enum import Enum
 
 
 @dataclass(frozen=True)
@@ -92,11 +93,29 @@ class PlayerState:
     player_id: str
 
 
+class ZoneKind(str, Enum):
+    """Official game-zone identity from Comprehensive Rules Ver.1.55, section 4."""
+
+    DECK = "deck"
+    HAND = "hand"
+    BATTLE = "battle"
+    GRAVEYARD = "graveyard"
+    MANA = "mana"
+    SHIELD = "shield"
+    SUPER_DIMENSION = "super_dimension"
+    SUPER_GR = "super_gr"
+    PENDING = "pending"
+    ABYSS = "abyss"
+
+
 @dataclass(frozen=True)
 class ZoneState:
     zone_id: str
     cards: tuple[CardInstance, ...] = ()
     owner_id: str | None = None
+    # None means the zone identity has not been verified; rules actions must
+    # fail closed rather than infer it from zone_id.
+    kind: ZoneKind | None = None
 
 
 @dataclass(frozen=True)
@@ -153,6 +172,8 @@ class GameState:
                 errors.append("zone_id が空または不正です")
             else:
                 zone_ids.append(zone.zone_id)
+            if zone.kind is not None and not isinstance(zone.kind, ZoneKind):
+                errors.append("zone kind が不正です。公式ゾーン種別を指定してください")
             if zone.owner_id is not None and (
                 not isinstance(zone.owner_id, str) or zone.owner_id not in set(player_ids)
             ):
