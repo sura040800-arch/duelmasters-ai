@@ -88,8 +88,7 @@ def execute_normal_draw(
     new_zones = tuple(new_deck if z.zone_id == deck_zone_id else
                       new_hand if z.zone_id == hand_zone_id else z
                       for z in game_state.zones)
-    updated = type(game_state)(game_state.players, new_zones,
-                               game_state.active_player_id, game_state.revision + 1)
+    updated = replace(game_state, zones=new_zones, revision=game_state.revision + 1)
     if updated.validate_structure():
         return stop(DecisionStatus.UNKNOWN, "ドロー後のゲーム状態が不整合です")
     return DrawActionResult(
