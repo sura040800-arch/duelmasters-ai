@@ -517,6 +517,20 @@ class QuaonGerdoAtomicSummonTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, self.state)
 
+    def test_malformed_mana_facts_fail_closed_without_exception(self):
+        args = dict(self.args)
+        args["mana_sources"] = (ManaSourceFacts("dark-mana", ("闇",), "untapped"),)
+        result = execute_quaon_gerdo_assembly(self.state, **args)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
+    def test_malformed_selected_mana_ids_fail_closed_without_exception(self):
+        result = execute_quaon_gerdo_assembly(
+            self.state, **dict(self.args, selected_mana_card_ids=("dark-mana", None))
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
     def test_wrong_battle_zone_kind_prevents_payment_and_entry(self):
         wrong_state = GameState(
             self.state.players,
