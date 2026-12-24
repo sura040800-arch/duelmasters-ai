@@ -7,7 +7,7 @@ trigger conditions have already been verified.
 """
 from dataclasses import dataclass
 
-from duelmasters_ai.game.card_definition import AbilityDefinition, AbilityKind
+from duelmasters_ai.game.card_definition import AbilityDefinition, AbilityKind, CardDefinition
 from .status import DecisionStatus, RuleDecision
 from .triggers import IconAbilitySnapshot, PendingTrigger, TriggerQueue
 
@@ -49,6 +49,59 @@ class BattleZoneEntryTriggerCandidate:
     source_element_id: str | None = None
     source_element_face_id: str | None = None
     source_element_identity_verified: bool = False
+
+
+@dataclass(frozen=True)
+class EffectiveFaceTriggerAbilityDiscovery:
+    """Catalog-derived abilities on one explicitly verified effective face.
+
+    This discovers printed ability definitions only. It does not interpret
+    text, determine whether an ability is active, or decide whether its
+    trigger condition matched the current event.
+    """
+    abilities: tuple[AbilityDefinition, ...]
+    decision: RuleDecision
+
+
+def discover_effective_face_triggered_abilities(
+    *,
+    card_definition: CardDefinition,
+    effective_face_id: str,
+) -> EffectiveFaceTriggerAbilityDiscovery:
+    """Enumerate triggered abilities belonging to the effective face only.
+
+    For a Dimension Super Creature, callers must pass the official combined
+    face definition. Spell-side faces are never merged into this result.
+    """
+    source = "総合ゲームルール Ver.1.55: 823.2a / 603.5a"
+    def stop(reason: str) -> EffectiveFaceTriggerAbilityDiscovery:
+        return EffectiveFaceTriggerAbilityDiscovery(
+            (), RuleDecision(DecisionStatus.UNKNOWN, reason, source)
+        )
+
+    if not isinstance(card_definition, CardDefinition) or card_definition.validate():
+        return stop("カード定義または能力一覧を検証できません")
+    if not isinstance(effective_face_id, str) or not effective_face_id.strip():
+        return stop("現在の有効カード面を特定できません")
+    matching_faces = tuple(
+        face for face in card_definition.faces
+        if face.face_id == effective_face_id
+    )
+    if len(matching_faces) != 1:
+        return stop("カード定義内に指定された有効面が一意に存在しません")
+    abilities = tuple(
+        ability for ability in card_definition.abilities
+        if ability.source_face_id == effective_face_id
+        and ability.kind is AbilityKind.TRIGGERED
+    )
+    return EffectiveFaceTriggerAbilityDiscovery(
+        abilities,
+        RuleDecision(
+            DecisionStatus.LEGAL,
+            f"有効面に属する誘発型能力を{len(abilities)}件抽出しました。誘発条件の判定は未実施です",
+            source,
+        ),
+    )
 
 
 @dataclass(frozen=True)
