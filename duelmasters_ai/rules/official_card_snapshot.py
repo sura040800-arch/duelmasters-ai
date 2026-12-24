@@ -160,8 +160,8 @@ class _OfficialCardDetailHTMLParser(HTMLParser):
                         self.buffer = []
                         break
         elif self.current is not None and self.capture == "skills" and tag in ("li", "br"):
-            if self.buffer and self.buffer[-1] != "\\n":
-                self.buffer.append("\\n")
+            if self.buffer and self.buffer[-1] != "\n":
+                self.buffer.append("\n")
 
         if tag not in _VOID_TAGS:
             self.stack.append(tag)
@@ -173,7 +173,7 @@ class _OfficialCardDetailHTMLParser(HTMLParser):
             and len(self.stack) == self.capture_depth
             and self.stack[-1] == tag
         ):
-            value = "".join(self.buffer).replace("\\xa0", " ").strip()
+            value = "".join(self.buffer).replace("\xa0", " ").strip()
             if self.capture == "heading":
                 self.current["heading"] = value
             else:
@@ -267,7 +267,7 @@ def parse_official_card_page(snapshot: OfficialCardPageSnapshot) -> tuple[Offici
 
 
 def _normalize_official_rules_text(value: str) -> str:
-    value = re.sub(r"\\s*\\[dd01\\]\\s*", "[dd01]", value)
+    value = re.sub(r"\s*\[dd01\]\s*", "[dd01]", value)
     return " ".join(value.split())
 
 
