@@ -4,7 +4,7 @@ Official Comprehensive Game Rules Ver.1.54: 503.1-503.2, 105.1-105.4a,
 106.2a-106.2b. This handles only the ordinary hand-to-mana charge.
 Replacement effects and card-specific instructions must be checked externally.
 """
-from dataclasses import dataclass, replace, replace
+from dataclasses import dataclass, replace
 
 from duelmasters_ai.game.state import GameState
 from .status import DecisionStatus, RuleDecision
