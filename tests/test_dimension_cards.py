@@ -483,6 +483,16 @@ class QuaonGerdoAtomicSummonTests(unittest.TestCase):
         self.assertEqual(result.game_state.revision, self.state.revision + 2)
         self.assertEqual(len(self.state.zones[0].cards), 4)
 
+    def test_successful_summon_emits_single_verified_entry_event_for_combined_element(self):
+        result = execute_quaon_gerdo_assembly(self.state, **self.args)
+        event = result.battle_zone_entry_event
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertIsNotNone(event)
+        self.assertTrue(event.movement_verified)
+        self.assertEqual(event.battle_zone_id, "battle")
+        self.assertEqual(event.entered_card_instance_ids, self.component_ids)
+        self.assertEqual(event.event_id, f"dimension-entry:quaon-live-1:{result.game_state.revision}")
+
     def test_selected_component_order_is_preserved_in_battle_zone_and_composition(self):
         selected = tuple(reversed(self.component_ids))
         result = execute_quaon_gerdo_assembly(
