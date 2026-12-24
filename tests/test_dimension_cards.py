@@ -483,6 +483,23 @@ class QuaonGerdoAtomicSummonTests(unittest.TestCase):
         self.assertEqual(result.game_state.revision, self.state.revision + 2)
         self.assertEqual(len(self.state.zones[0].cards), 4)
 
+    def test_selected_component_order_is_preserved_in_battle_zone_and_composition(self):
+        selected = tuple(reversed(self.component_ids))
+        result = execute_quaon_gerdo_assembly(
+            self.state,
+            **dict(self.args, selected_component_instance_ids=selected),
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        zones = {zone.zone_id: zone for zone in result.game_state.zones}
+        self.assertEqual(
+            tuple(card.instance_id for card in zones["battle"].cards),
+            selected,
+        )
+        self.assertEqual(
+            result.game_state.compositions[0].component_instance_ids,
+            selected,
+        )
+
     def test_insufficient_mana_rolls_back_everything(self):
         args = dict(self.args)
         args["mana_sources"] = (ManaSourceFacts("dark-mana", ("闇",), True),)
