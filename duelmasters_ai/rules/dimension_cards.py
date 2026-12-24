@@ -7,7 +7,7 @@ the resulting card, or infer missing card text/rulings.
 from dataclasses import dataclass, replace
 
 from .status import DecisionStatus, RuleDecision
-from ..game.card_definition import CardFaceDefinition
+from ..game.card_definition import AbilityDefinition, CardCatalog, CardDefinition, CardFaceDefinition
 from ..game.state import CardComposition, GameState, ZoneKind
 
 SOURCE = "総合ゲームルール Ver.1.55 823.1-823.2a"
@@ -727,4 +727,116 @@ def validate_dimension_assembly(
         recipe.combined_face_id,
         recipe.effective_cost,
         recipe.required_civilizations,
+    )
+
+
+
+@dataclass(frozen=True)
+class QuaonGerdoEffectiveAbilityResult:
+    """Abilities discovered from the verified combined-face catalog record."""
+    abilities: tuple[AbilityDefinition, ...]
+    decision: RuleDecision
+
+
+def discover_quaon_gerdo_effective_triggered_abilities(
+    game_state,
+    *,
+    catalog: CardCatalog,
+    composition_id: str,
+    battle_zone_id: str,
+) -> QuaonGerdoEffectiveAbilityResult:
+    """Resolve the one effective face for a live Quaon Gerdo composition.
+
+    This is deliberately catalog- and state-specific. It verifies that the
+    four official physical component printings form one registered Element
+    in the stated Battle Zone, then delegates face-local ability discovery.
+    It does not infer trigger conditions, ability activity, or event matches.
+    """
+    from .battle_zone_entry_triggers import discover_effective_face_triggered_abilities
+
+    source = QUAON_GERDO_SOURCE + " / 総合ゲームルール Ver.1.55 823.2a / 603.5a"
+
+    def stop(reason: str) -> QuaonGerdoEffectiveAbilityResult:
+        return QuaonGerdoEffectiveAbilityResult(
+            (), RuleDecision(DecisionStatus.UNKNOWN, reason, source)
+        )
+
+    if not isinstance(game_state, GameState) or game_state.validate_structure():
+        return stop("ゲーム状態の構造を検証できません")
+    if not isinstance(catalog, CardCatalog) or not isinstance(catalog.definitions, tuple):
+        return stop("公式カード定義カタログを検証できません")
+    if not all(isinstance(value, str) and value.strip()
+               for value in (composition_id, battle_zone_id)):
+        return stop("構成IDまたはバトルゾーンIDが不正です")
+
+    compositions = tuple(
+        item for item in game_state.compositions
+        if item.composition_id == composition_id
+    )
+    if len(compositions) != 1:
+        return stop("対象の合体構成が一意に存在しません")
+    composition = compositions[0]
+    if (
+        composition.structure_kind != "dimension_super_creature"
+        or composition.effective_face_id != QUAON_GERDO_COMBINED_FACE
+        or composition.controller_id is None
+        or len(composition.component_instance_ids) != 4
+        or set(composition.component_instance_ids) != {
+            # Exact physical instances are checked below; the definition IDs
+            # are the four official component families, not four triggers.
+            card_id for card_id in composition.component_instance_ids
+        }
+    ):
+        return stop("境界主クゥオーン・ゲルドの合体構成として確認できません")
+
+    zones = tuple(zone for zone in game_state.zones if zone.zone_id == battle_zone_id)
+    if len(zones) != 1 or zones[0].kind is not ZoneKind.BATTLE:
+        return stop("指定されたバトルゾーンを確認できません")
+    cards_by_id = {
+        card.instance_id: card
+        for zone in game_state.zones
+        for card in zone.cards
+    }
+    component_cards = tuple(
+        cards_by_id.get(instance_id)
+        for instance_id in composition.component_instance_ids
+    )
+    if any(card is None for card in component_cards):
+        return stop("合体を構成する物理カードが存在しません")
+    battle_ids = {card.instance_id for card in zones[0].cards}
+    if not set(composition.component_instance_ids).issubset(battle_ids):
+        return stop("合体構成の全物理カードがバトルゾーンにありません")
+    accepted_component_ids = set(QUAON_GERDO_COMPONENT_DEFINITIONS)
+    accepted_component_ids.update(
+        alternate for _base, _name, alternates in QUAON_GERDO_COMPONENT_PRINTINGS
+        for alternate in alternates
+    )
+    if any(card.card_definition_id not in accepted_component_ids
+           for card in component_cards):
+        return stop("合体素材のカード定義が公式4種と一致しません")
+
+    definitions = tuple(
+        item for item in catalog.definitions
+        if isinstance(item, CardDefinition)
+        and item.card_definition_id == QUAON_GERDO_COMBINED_DEFINITION
+    )
+    if len(definitions) != 1 or catalog.validate_instances(()) :
+        return stop("合体後カードの公式カタログ定義が一意かつ有効ではありません")
+    definition = definitions[0]
+    if definition.validate():
+        return stop("合体後カード定義の検証に失敗しました")
+
+    discovered = discover_effective_face_triggered_abilities(
+        card_definition=definition,
+        effective_face_id=QUAON_GERDO_COMBINED_FACE,
+    )
+    if discovered.decision.status is not DecisionStatus.LEGAL:
+        return stop(discovered.decision.reason)
+    return QuaonGerdoEffectiveAbilityResult(
+        discovered.abilities,
+        RuleDecision(
+            DecisionStatus.LEGAL,
+            f"検証済みの1体の合体エレメントから誘発型能力を{len(discovered.abilities)}件抽出しました。条件判定・待機登録は未実施です",
+            source,
+        ),
     )
