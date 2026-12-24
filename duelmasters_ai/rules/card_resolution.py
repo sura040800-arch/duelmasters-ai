@@ -279,3 +279,206 @@ def move_three_cards_to_deck_bottom_simultaneously(
         RuleDecision(DecisionStatus.LEGAL, "確認済みの3枚を同時に移動し、指定順で山札の下へ置きました", source),
         updated,
     )
+
+
+@dataclass(frozen=True)
+class ComposedElementBottomDeckResult:
+    decision: RuleDecision
+    game_state: "GameState"
+
+
+def move_composed_element_and_two_cards_to_deck_bottom(
+    game_state: "GameState",
+    *,
+    player_id: str,
+    composition_id: str,
+    representative_element_instance_id: str,
+    battle_zone_id: str,
+    hand_card_instance_id: str,
+    hand_zone_id: str,
+    mana_card_instance_id: str,
+    mana_zone_id: str,
+    deck_zone_id: str,
+    bottom_order_card_instance_ids: tuple[str, ...],
+    resolution_complete: bool,
+    destination_rule_checked: bool,
+    movement_authorization_checked: bool,
+    movement_authorized: bool,
+    replacement_effects_checked: bool,
+    no_replacement_applies: bool,
+    zone_identities_checked: bool,
+) -> ComposedElementBottomDeckResult:
+    """Atomically move every card of one selected Element plus hand/mana cards.
+
+    Rule 316.3 applies an Element selection to all cards composing it;
+    400.7 moves all cards simultaneously; 401.4 lets the owner choose
+    the order of all cards placed on the same deck bottom. This function
+    performs only the final atomic state transition after caller-verified
+    resolution, movement permission, and replacement-effect checks.
+    """
+    from duelmasters_ai.game.state import GameState
+
+    source_rule = (
+        "総合ゲームルール Ver.1.55 316.3・400.7・401.4"
+    )
+
+    def stop(status, reason):
+        return ComposedElementBottomDeckResult(
+            RuleDecision(status, reason, source_rule), game_state
+        )
+
+    flags = (
+        resolution_complete, destination_rule_checked,
+        movement_authorization_checked, movement_authorized,
+        replacement_effects_checked, no_replacement_applies,
+        zone_identities_checked,
+    )
+    if any(type(flag) is not bool for flag in flags):
+        return stop(DecisionStatus.UNKNOWN, "解決・移動権限・置換効果・ゾーン確認値が不正です")
+    if not resolution_complete:
+        return stop(DecisionStatus.ILLEGAL, "能力解決が完了していません")
+    if not destination_rule_checked or not movement_authorization_checked or not zone_identities_checked:
+        return stop(DecisionStatus.UNKNOWN, "移動先・移動権限・ゾーン種別の確認が未完了です")
+    if not movement_authorized:
+        return stop(DecisionStatus.ILLEGAL, "カード移動が許可されていません")
+    if not replacement_effects_checked or not no_replacement_applies:
+        return stop(DecisionStatus.UNKNOWN, "置換効果が適用される、または適用有無を確定できません")
+    if not all(isinstance(value, str) and value.strip() for value in (
+        player_id, composition_id, representative_element_instance_id,
+        battle_zone_id, hand_card_instance_id, hand_zone_id,
+        mana_card_instance_id, mana_zone_id, deck_zone_id,
+    )):
+        return stop(DecisionStatus.UNKNOWN, "プレイヤー・構成・カード・ゾーンIDを特定できません")
+    if len({battle_zone_id, hand_zone_id, mana_zone_id, deck_zone_id}) != 4:
+        return stop(DecisionStatus.UNKNOWN, "移動元と移動先のゾーンIDが重複しています")
+    if hand_card_instance_id == mana_card_instance_id:
+        return stop(DecisionStatus.ILLEGAL, "手札とマナから異なるカードを選ぶ必要があります")
+    if not isinstance(game_state, GameState):
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態を検証できません")
+    if game_state.validate_structure():
+        return stop(DecisionStatus.UNKNOWN, "移動前のゲーム状態が不整合です")
+
+    zones = {zone.zone_id: zone for zone in game_state.zones}
+    battle = zones.get(battle_zone_id)
+    hand = zones.get(hand_zone_id)
+    mana = zones.get(mana_zone_id)
+    deck = zones.get(deck_zone_id)
+    if any(zone is None for zone in (battle, hand, mana, deck)):
+        return stop(DecisionStatus.UNKNOWN, "必要なゾーンが存在しません")
+    if (
+        battle.kind is not ZoneKind.BATTLE
+        or hand.kind is not ZoneKind.HAND
+        or mana.kind is not ZoneKind.MANA
+        or deck.kind is not ZoneKind.DECK
+    ):
+        return stop(DecisionStatus.UNKNOWN, "移動元・移動先の公式ゾーン種別が一致しません")
+    if (
+        battle.owner_id not in (None, player_id)
+        or hand.owner_id != player_id
+        or mana.owner_id != player_id
+        or deck.owner_id != player_id
+    ):
+        return stop(DecisionStatus.ILLEGAL, "選択カードと山札の所有者が一致しません")
+
+    compositions = tuple(
+        item for item in game_state.compositions
+        if item.composition_id == composition_id
+    )
+    if len(compositions) != 1:
+        return stop(DecisionStatus.UNKNOWN, "選択されたエレメント構成を一意に確認できません")
+    composition = compositions[0]
+    if (
+        composition.structure_kind != "dimension_super_creature"
+        or composition.controller_id != player_id
+        or representative_element_instance_id not in composition.component_instance_ids
+        or not composition.component_instance_ids
+        or len(composition.component_instance_ids) != len(set(composition.component_instance_ids))
+    ):
+        return stop(DecisionStatus.UNKNOWN, "選択された複数カードエレメントの構成・コントローラーが不正です")
+
+    element_ids = composition.component_instance_ids
+    all_ids = element_ids + (hand_card_instance_id, mana_card_instance_id)
+    if len(all_ids) != len(set(all_ids)):
+        return stop(DecisionStatus.ILLEGAL, "エレメント・手札・マナの選択カードが重複しています")
+    if (
+        not isinstance(bottom_order_card_instance_ids, tuple)
+        or any(not isinstance(value, str) or not value.strip()
+               for value in bottom_order_card_instance_ids)
+        or len(bottom_order_card_instance_ids) != len(all_ids)
+        or set(bottom_order_card_instance_ids) != set(all_ids)
+    ):
+        return stop(DecisionStatus.UNKNOWN, "山札下の順序に構成カード全てと手札・マナの2枚が必要です")
+
+    locations = {}
+    card_lookup = {}
+    for zone in game_state.zones:
+        for card in zone.cards:
+            locations[card.instance_id] = zone.zone_id
+            card_lookup[card.instance_id] = card
+
+    expected = (
+        *((instance_id, battle_zone_id) for instance_id in element_ids),
+        (hand_card_instance_id, hand_zone_id),
+        (mana_card_instance_id, mana_zone_id),
+    )
+    moved_cards = {}
+    for instance_id, expected_zone in expected:
+        card = card_lookup.get(instance_id)
+        if card is None or locations.get(instance_id) != expected_zone:
+            return stop(DecisionStatus.ILLEGAL, "移動対象カードが指定されたゾーンにありません")
+        if card.owner_id != player_id:
+            return stop(DecisionStatus.ILLEGAL, "移動対象カードの所有者が一致しません")
+        if card.current_face_id is not None:
+            return stop(DecisionStatus.UNKNOWN, "ゾーン移動時の現在面リセット規則を確認できないカードが含まれています")
+        moved_cards[instance_id] = replace(
+            card, tapped=False, physical_orientation="vertical"
+        )
+
+    selected = set(all_ids)
+    for relation in game_state.castle_fortifications:
+        if selected & {relation.castle_instance_id, relation.shield_instance_id}:
+            return stop(DecisionStatus.UNKNOWN, "城・要塞化シールド関係が含まれるため専用処理が必要です")
+    for relation in game_state.weapon_attachments:
+        if selected & {relation.weapon_instance_id, relation.host_instance_id}:
+            return stop(DecisionStatus.UNKNOWN, "ドラグハート・ウエポン装備関係が含まれるため専用処理が必要です")
+    for relation in game_state.aura_attachments:
+        if selected & {relation.aura_instance_id, relation.host_instance_id}:
+            return stop(DecisionStatus.UNKNOWN, "オーラ装着関係が含まれるため専用処理が必要です")
+    for relation in game_state.crossgear_attachments:
+        if selected & {relation.crossgear_instance_id, relation.host_instance_id}:
+            return stop(DecisionStatus.UNKNOWN, "クロスギア装着関係が含まれるため専用処理が必要です")
+
+    replacements = {}
+    for source_zone_id, moved_ids in (
+        (battle_zone_id, set(element_ids)),
+        (hand_zone_id, {hand_card_instance_id}),
+        (mana_zone_id, {mana_card_instance_id}),
+    ):
+        source_zone = zones[source_zone_id]
+        replacements[source_zone_id] = replace(
+            source_zone,
+            cards=tuple(card for card in source_zone.cards if card.instance_id not in moved_ids),
+        )
+    if any(card.instance_id in deck.cards for card in moved_cards.values()):
+        return stop(DecisionStatus.UNKNOWN, "山札に移動対象カードが既に存在しています")
+    ordered_cards = tuple(moved_cards[item] for item in bottom_order_card_instance_ids)
+    replacements[deck_zone_id] = replace(deck, cards=deck.cards + ordered_cards)
+    updated = replace(
+        game_state,
+        zones=tuple(replacements.get(zone.zone_id, zone) for zone in game_state.zones),
+        compositions=tuple(
+            item for item in game_state.compositions
+            if item.composition_id != composition_id
+        ),
+        revision=game_state.revision + 1,
+    )
+    if updated.validate_structure():
+        return stop(DecisionStatus.UNKNOWN, "複数カード同時移動後のゲーム状態が不整合です")
+    return ComposedElementBottomDeckResult(
+        RuleDecision(
+            DecisionStatus.LEGAL,
+            "構成エレメント全カードと手札・マナのカードを同時に山札下へ移動しました",
+            source_rule,
+        ),
+        updated,
+    )
