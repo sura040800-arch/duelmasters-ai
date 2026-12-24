@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState, TurnCursor, TurnStep
+from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneKind, ZoneState, TurnCursor, TurnStep
 from duelmasters_ai.rules import DecisionStatus
 from duelmasters_ai.rules.mana_payment import ManaSourceFacts
 from duelmasters_ai.rules.main_step_payment import execute_main_step_payment
@@ -16,7 +16,7 @@ class MainStepPaymentTests(unittest.TestCase):
                     CardInstance("m-light", "m1", "p1"),
                     CardInstance("m-water", "m2", "p1"),
                     CardInstance("m-fire", "m3", "p1"),
-                ), "p1"),
+                ), "p1", ZoneKind.MANA),
             ), "p1",
         )
         self.turn = TurnCursor(3, "p1", TurnStep.MAIN)
