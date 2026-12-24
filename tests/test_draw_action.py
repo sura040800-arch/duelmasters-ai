@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState, TurnCursor, TurnStep
+from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneKind, ZoneState, TurnCursor, TurnStep
 from duelmasters_ai.rules import DecisionStatus
 from duelmasters_ai.rules.draw_action import execute_normal_draw
 
@@ -13,8 +13,8 @@ class NormalDrawActionTests(unittest.TestCase):
                 ZoneState("deck-p1", (
                     CardInstance("top", "def-top", "p1"),
                     CardInstance("next", "def-next", "p1"),
-                ), "p1"),
-                ZoneState("hand-p1", (), "p1"),
+                ), "p1", ZoneKind.DECK),
+                ZoneState("hand-p1", (), "p1", ZoneKind.HAND),
             ),
             "p1",
         )
@@ -67,7 +67,7 @@ class NormalDrawActionTests(unittest.TestCase):
 
     def test_empty_deck_does_not_guess_loss_resolution(self):
         empty = GameState(self.state.players, (
-            ZoneState("deck-p1", (), "p1"), self.state.zones[1]),
+            ZoneState("deck-p1", (), "p1", ZoneKind.DECK), self.state.zones[1]),
             "p1")
         result = execute_normal_draw(empty, self.turn, **dict(self.args, top_card_instance_id=None))
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
