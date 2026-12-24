@@ -65,6 +65,19 @@ class NormalDrawActionTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, self.state)
 
+    def test_unverified_zone_kinds_stop_without_mutation(self):
+        unverified = GameState(
+            self.state.players,
+            (
+                ZoneState("deck-p1", self.state.zones[0].cards, "p1"),
+                self.state.zones[1],
+            ),
+            "p1",
+        )
+        result = execute_normal_draw(unverified, self.turn, **self.args)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, unverified)
+
     def test_empty_deck_does_not_guess_loss_resolution(self):
         empty = GameState(self.state.players, (
             ZoneState("deck-p1", (), "p1", ZoneKind.DECK), self.state.zones[1]),
