@@ -1,13 +1,11 @@
 """Fail-closed preflight for Quaon Gerdo's printed attack ability.
 
 The official card text asks the opponent to choose one of their Elements,
-one card in hand, and one card in mana, then put those three chosen objects
-on the bottom of their deck in any order. This module validates only a
-selection of three ordinary physical cards. It does not move or reorder them.
-The caller must separately verify the selected card's official Element card type
-using official card data. A battle-zone location alone is not sufficient.
-Multi-card compositions remain UNKNOWN until their Element-selection and
-departure handling are officially resolved and implemented.
+one card in hand, and one card in mana, then put the selected objects on the
+bottom of their deck in any order. Rule 316.3 makes every card composing a
+selected multi-card Element affected; rules 400.7 and 401.4 govern simultaneous
+movement and the owner's chosen bottom-deck order. This module validates the
+choices only; movement is handled separately and must remain atomic.
 """
 from dataclasses import dataclass
 
@@ -15,7 +13,7 @@ from .status import DecisionStatus, RuleDecision
 
 SOURCE = (
     "公式カード情報《境界主クゥオーン・ゲルド》攻撃時能力 "
-    "/ 総合ゲームルール Ver.1.55 316.1 / 公式Q&A 42987・45226"
+    "/ 総合ゲームルール Ver.1.55 316.3・400.7・401.4"
 )
 
 
@@ -26,6 +24,8 @@ class QuaonGerdoAttackPlan:
     selected_hand_instance_id: str | None = None
     selected_mana_instance_id: str | None = None
     bottom_deck_order: tuple[str, ...] = ()
+    selected_element_card_instance_ids: tuple[str, ...] = ()
+    bottom_deck_card_order: tuple[str, ...] = ()
 
 
 def plan_quaon_gerdo_attack_ability(
@@ -44,12 +44,15 @@ def plan_quaon_gerdo_attack_ability(
     official_card_text_checked: bool,
     zone_identities_checked: bool,
     selected_element_type_verified: bool,
+    selected_element_composition_id: str | None = None,
+    bottom_deck_order_card_instance_ids: tuple[str, ...] | None = None,
 ) -> QuaonGerdoAttackPlan:
     """Preflight opponent-chosen targets and their chosen bottom-deck order.
 
-    Only a single physical Element represented by one card is supported.
-    A component belonging to a multi-card composition returns UNKNOWN.
-    No cards are moved, shuffled, or reordered.
+    A composed Element is selected by its verified composition ID and
+    representative component ID. All its physical components are affected
+    under rule 316.3. The affected player supplies the exact order of every
+    physical card entering the deck under rule 401.4. No cards are moved here.
     """
     def stop(status: DecisionStatus, reason: str) -> QuaonGerdoAttackPlan:
         return QuaonGerdoAttackPlan(RuleDecision(status, reason, SOURCE))
@@ -116,24 +119,76 @@ def plan_quaon_gerdo_attack_ability(
         if card.owner_id != opponent_id:
             return stop(DecisionStatus.ILLEGAL, "選択カードは能力を受ける相手プレイヤー自身のカードである必要があります")
 
-    composition_members = {
-        member_id
-        for composition in game_state.compositions
-        for member_id in composition.component_instance_ids
-    }
-    if selected_element_instance_id in composition_members:
-        return stop(DecisionStatus.UNKNOWN, "複数カード構成エレメントの選択・離脱処理は未確定のため保留します")
+    memberships = tuple(
+        composition for composition in game_state.compositions
+        if selected_element_instance_id in composition.component_instance_ids
+    )
+    selected_element_ids = (selected_element_instance_id,)
+    if memberships:
+        if selected_element_composition_id is None:
+            return stop(DecisionStatus.UNKNOWN, "複数カード構成エレメントの選択には構成IDの明示が必要です")
+        if len(memberships) != 1 or memberships[0].composition_id != selected_element_composition_id:
+            return stop(DecisionStatus.UNKNOWN, "選択カードと構成IDの対応が一意ではありません")
+        composition = memberships[0]
+        if (
+            composition.structure_kind != "dimension_super_creature"
+            or composition.controller_id != opponent_id
+            or not isinstance(composition.component_instance_ids, tuple)
+            or not composition.component_instance_ids
+            or len(composition.component_instance_ids) != len(set(composition.component_instance_ids))
+        ):
+            return stop(DecisionStatus.UNKNOWN, "選択された複数カードエレメントの構成・コントローラーを検証できません")
+        if any(
+            locations.get(member_id) != battle_zone_id
+            or member_id not in cards
+            or cards[member_id].owner_id != opponent_id
+            for member_id in composition.component_instance_ids
+        ):
+            return stop(DecisionStatus.UNKNOWN, "選択エレメントの構成カード全てが相手のバトルゾーンにありません")
+        selected_element_ids = composition.component_instance_ids
+        expected_bottom_ids = set(selected_element_ids) | {
+            selected_hand_instance_id, selected_mana_instance_id,
+        }
+        if (
+            not isinstance(bottom_deck_order_card_instance_ids, tuple)
+            or any(not isinstance(value, str) or not value.strip()
+                   for value in bottom_deck_order_card_instance_ids)
+            or len(bottom_deck_order_card_instance_ids) != len(expected_bottom_ids)
+            or set(bottom_deck_order_card_instance_ids) != expected_bottom_ids
+        ):
+            return stop(DecisionStatus.UNKNOWN, "合体エレメント全構成カードと手札・マナの全カードを含む山札下順序が必要です")
+        resolved_bottom_order = bottom_deck_order_card_instance_ids
+    else:
+        if selected_element_composition_id is not None:
+            return stop(DecisionStatus.UNKNOWN, "指定された構成IDに対応する複数カードエレメントがありません")
+        if bottom_deck_order_card_instance_ids is not None:
+            if (
+                not isinstance(bottom_deck_order_card_instance_ids, tuple)
+                or len(bottom_deck_order_card_instance_ids) != 3
+                or set(bottom_deck_order_card_instance_ids) != set(ids)
+            ):
+                return stop(DecisionStatus.UNKNOWN, "通常エレメントの山札下順序が選択3枚と一致しません")
+            resolved_bottom_order = bottom_deck_order_card_instance_ids
+        else:
+            role_to_id = {
+                "element": selected_element_instance_id,
+                "hand": selected_hand_instance_id,
+                "mana": selected_mana_instance_id,
+            }
+            resolved_bottom_order = tuple(role_to_id[role] for role in bottom_deck_order)
 
     return QuaonGerdoAttackPlan(
         RuleDecision(
             DecisionStatus.LEGAL,
-            "相手が選ぶエレメント・手札・マナの3枚と山札下への順序を事前検証しました。カード移動・能力解決は未実装です",
+            "エレメント・手札・マナの選択と、山札下へ置く全物理カードの順序を検証しました。カード移動は別処理です",
             SOURCE,
         ),
         selected_element_instance_id,
         selected_hand_instance_id,
         selected_mana_instance_id,
         bottom_deck_order,
+        selected_element_ids,
+        resolved_bottom_order,
     )
 
 
@@ -163,6 +218,8 @@ def resolve_quaon_gerdo_attack_ability(
     destination_rule_checked: bool,
     replacement_effects_checked: bool,
     no_replacement_applies: bool,
+    selected_element_composition_id: str | None = None,
+    bottom_deck_order_card_instance_ids: tuple[str, ...] | None = None,
 ) -> QuaonGerdoAttackResolution:
     """Resolve the supported three-ordinary-card case atomically.
 
@@ -193,9 +250,16 @@ def resolve_quaon_gerdo_attack_ability(
         official_card_text_checked=official_card_text_checked,
         zone_identities_checked=zone_identities_checked,
         selected_element_type_verified=selected_element_type_verified,
+        selected_element_composition_id=selected_element_composition_id,
+        bottom_deck_order_card_instance_ids=bottom_deck_order_card_instance_ids,
     )
     if plan.decision.status is not DecisionStatus.LEGAL:
         return QuaonGerdoAttackResolution(plan.decision, game_state)
+    if len(plan.selected_element_card_instance_ids) != 1:
+        return stop(
+            DecisionStatus.UNKNOWN,
+            "複数カード構成エレメントの同時離脱・山札下移動処理は専用の原子的移動器に未接続です",
+        )
 
     role_to_id = {
         "element": selected_element_instance_id,
