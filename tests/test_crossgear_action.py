@@ -2,7 +2,7 @@ import unittest
 
 from duelmasters_ai.game import (
     CardCatalog, CardDefinition, CardFaceDefinition, CardInstance,
-    CrossgearAttachment, GameState, PlayerState, ZoneState,
+    CrossgearAttachment, GameState, PlayerState, ZoneKind, ZoneState,
 )
 from duelmasters_ai.rules.crossgear_action import cross_crossgear
 from duelmasters_ai.rules.status import DecisionStatus
@@ -15,7 +15,7 @@ class CrossgearActionTests(unittest.TestCase):
         self.host2 = CardInstance("host-2", "creature-def-2", "p1")
         self.state = GameState(
             (PlayerState("p1"), PlayerState("p2")),
-            (ZoneState("battle", (self.gear, self.host1, self.host2), "p1"),),
+            (ZoneState("battle", (self.gear, self.host1, self.host2), "p1", ZoneKind.BATTLE),),
             "p1",
         )
         self.catalog = CardCatalog((
@@ -49,6 +49,22 @@ class CrossgearActionTests(unittest.TestCase):
             (CrossgearAttachment("gear", "host-1"),),
         )
         self.assertTrue(result.game_state.zones[0].cards[0].tapped)
+
+    def test_cross_requires_verified_battle_zone_kind(self):
+        wrong = GameState(
+            self.state.players,
+            (ZoneState("battle", (self.gear, self.host1, self.host2), "p1", ZoneKind.HAND),),
+            "p1",
+        )
+        result = cross_crossgear(
+            wrong, card_catalog=self.catalog,
+            crossgear_instance_id="gear", host_instance_id="host-1",
+            battle_zone_id="battle", action_kind="normal",
+            timing_verified=True, normal_cost_payment_checked=True,
+            normal_cost_paid=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, wrong)
 
     def test_unchecked_normal_cost_fails_closed(self):
         result = self.normal(normal_cost_payment_checked=False)
@@ -87,7 +103,7 @@ class CrossgearActionTests(unittest.TestCase):
         ))
         state = GameState(
             self.state.players,
-            (ZoneState("battle", (self.gear, CardInstance("spell", "spell-def", "p1")), "p1"),),
+            (ZoneState("battle", (self.gear, CardInstance("spell", "spell-def", "p1")), "p1", ZoneKind.BATTLE),),
             "p1",
         )
         result = cross_crossgear(
