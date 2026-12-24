@@ -68,7 +68,7 @@ class MovementStatePreservationTests(unittest.TestCase):
         self.assertEqual(result.game_state.aura_attachments, self.state.aura_attachments)
         moved = next(card for zone in result.game_state.zones
                      for card in zone.cards if card.instance_id == "hand-card")
-        self.assertEqual(moved.physical_orientation, "horizontal")
+        self.assertEqual(moved.physical_orientation, "inverted")
         self.assertEqual(moved.current_face_id, "spell-face")
 
     def test_draw_preserves_unrelated_compositions_attachments_and_card_face(self):
