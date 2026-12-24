@@ -1,19 +1,19 @@
 import unittest
 
-from duelmasters_ai.game import (AuraAttachment, CardComposition, CardInstance, CastleFortification, CrossgearAttachment, GameState, PlayerState, WeaponAttachment, ZoneState)
+from duelmasters_ai.game import (AuraAttachment, CardComposition, CardInstance, CastleFortification, CrossgearAttachment, GameState, PlayerState, WeaponAttachment, ZoneKind, ZoneState)
 from duelmasters_ai.rules import DecisionStatus
 from duelmasters_ai.rules.mana_payment import ManaSourceFacts, pay_mana_cost
 
 
 class ManaPaymentTests(unittest.TestCase):
-    def make_state(self, specs):
+    def make_state(self, specs, mana_kind=ZoneKind.MANA):
         cards = tuple(CardInstance(cid, "def-" + cid, "p1", tapped)
                       for cid, tapped, _ in specs)
         facts = tuple(ManaSourceFacts(cid, civs, tapped)
                       for cid, tapped, civs in specs)
         state = GameState(
             (PlayerState("p1"), PlayerState("p2")),
-            (ZoneState("mana-p1", cards, "p1"),),
+            (ZoneState("mana-p1", cards, "p1", mana_kind),),
             "p1",
         )
         return state, facts
@@ -26,6 +26,31 @@ class ManaPaymentTests(unittest.TestCase):
             sources=facts, selected_card_ids=selected,
             assigned_civilizations=assigned, payment_effects_checked=True,
         ), state
+
+
+    def test_unverified_mana_zone_identity_fails_closed(self):
+        state, facts = self.make_state((("a", False, ("闇",)),), mana_kind=None)
+        result = pay_mana_cost(
+            state, player_id="p1", mana_zone_id="mana-p1",
+            required_civilizations=("闇",), effective_cost=1,
+            sources=facts, selected_card_ids=("a",),
+            assigned_civilizations=(("a", "闇"),),
+            payment_effects_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
+    def test_non_mana_zone_cannot_be_used_for_payment(self):
+        state, facts = self.make_state((("a", False, ("闇",)),), mana_kind=ZoneKind.GRAVEYARD)
+        result = pay_mana_cost(
+            state, player_id="p1", mana_zone_id="mana-p1",
+            required_civilizations=("闇",), effective_cost=1,
+            sources=facts, selected_card_ids=("a",),
+            assigned_civilizations=(("a", "闇"),),
+            payment_effects_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
 
     def test_basic_cost_and_civilization_payment(self):
         specs = (
@@ -70,8 +95,8 @@ class ManaPaymentTests(unittest.TestCase):
         state = GameState(
             (PlayerState("p1"), PlayerState("p2")),
             (
-                ZoneState("mana-p1", (mana_card,), "p1"),
-                ZoneState("battle", board_cards, None),
+                ZoneState("mana-p1", (mana_card,), "p1", ZoneKind.MANA),
+                ZoneState("battle", board_cards, None, ZoneKind.BATTLE),
             ),
             "p1",
             compositions=(composition,),
