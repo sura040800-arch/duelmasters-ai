@@ -2,7 +2,7 @@
 from dataclasses import dataclass, replace
 
 from duelmasters_ai.game.card_definition import CardCatalog
-from duelmasters_ai.game.state import CastleFortification, GameState
+from duelmasters_ai.game.state import CastleFortification, GameState, ZoneKind
 from .status import DecisionStatus, RuleDecision
 
 SOURCE = "総合ゲームルール Ver.1.55 304.1-304.3; 701.19a"
@@ -57,6 +57,8 @@ def fortify_castle(
     shields = zones.get(shield_zone_id)
     if hand is None or shields is None:
         return stop(DecisionStatus.UNKNOWN, "手札またはシールドゾーンを特定できません")
+    if hand.kind is not ZoneKind.HAND or shields.kind is not ZoneKind.SHIELD:
+        return stop(DecisionStatus.UNKNOWN, "要塞化には公式ゾーン種別 HAND から SHIELD への移動確認が必要です")
     castle_matches = [card for card in hand.cards if card.instance_id == castle_instance_id]
     shield_matches = [card for card in shields.cards if card.instance_id == shield_instance_id]
     if len(castle_matches) != 1:
@@ -149,6 +151,12 @@ def resolve_fortified_shield_departure(
     graveyard = zones.get(graveyard_zone_id)
     if source is None or destination is None or graveyard is None:
         return stop(DecisionStatus.UNKNOWN, "シールド/移動先/墓地ゾーンを特定できません")
+    if source.kind is not ZoneKind.SHIELD:
+        return stop(DecisionStatus.UNKNOWN, "移動元が公式ゾーン種別 SHIELD ではありません")
+    if destination.kind is None:
+        return stop(DecisionStatus.UNKNOWN, "シールドの移動先ゾーン種別が未確認です")
+    if graveyard.kind is not ZoneKind.GRAVEYARD:
+        return stop(DecisionStatus.UNKNOWN, "要塞化していた城の移動先が公式ゾーン種別 GRAVEYARD ではありません")
     if shield_destination_zone_id == graveyard_zone_id:
         destination = graveyard
     shields = [card for card in source.cards if card.instance_id == shield_instance_id]
