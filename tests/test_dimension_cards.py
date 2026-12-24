@@ -6,8 +6,10 @@ from duelmasters_ai.rules.dimension_cards import (
     DimensionAssemblyRecipe, DimensionComponent, validate_dimension_assembly,
     quaon_gerdo_assembly_recipe, validate_quaon_gerdo_assembly,
     register_quaon_gerdo_composition, plan_quaon_gerdo_leave_replacement,
+    execute_quaon_gerdo_assembly,
 )
 from duelmasters_ai.rules.status import DecisionStatus
+from duelmasters_ai.rules.mana_payment import ManaSourceFacts
 from duelmasters_ai.rules.card_resolution import move_resolved_card
 from duelmasters_ai.rules.dimension_cards import evaluate_dimension_cell_standalone_execution
 
@@ -411,6 +413,123 @@ class DimensionAssemblyValidationTests(unittest.TestCase):
                 self.assertIsNone(result.combined_card_definition_id)
 
 
+
+
+
+class QuaonGerdoAtomicSummonTests(unittest.TestCase):
+    def setUp(self):
+        self.component_ids = ("q1", "q2", "q3", "q4")
+        recipe = quaon_gerdo_assembly_recipe("graveyard")
+        self.state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState(
+                    "graveyard",
+                    tuple(
+                        CardInstance(instance_id, component.card_definition_id, "p1")
+                        for instance_id, component in zip(self.component_ids, recipe.components)
+                    ),
+                    "p1", ZoneKind.GRAVEYARD,
+                ),
+                ZoneState(
+                    "mana",
+                    (CardInstance("dark-mana", "dark-mana-def", "p1"),),
+                    "p1", ZoneKind.MANA,
+                ),
+                ZoneState("battle", (), None, ZoneKind.BATTLE),
+            ),
+            "p1",
+        )
+        self.args = dict(
+            player_id="p1",
+            composition_id="quaon-live-1",
+            graveyard_zone_id="graveyard",
+            mana_zone_id="mana",
+            battle_zone_id="battle",
+            selected_component_instance_ids=self.component_ids,
+            mana_sources=(ManaSourceFacts("dark-mana", ("闇",), False),),
+            selected_mana_card_ids=("dark-mana",),
+            assigned_civilizations=(("dark-mana", "闇"),),
+            effective_cost=1,
+            cost_modifiers_checked=True,
+            payment_effects_checked=True,
+            summon_legality_checked=True,
+            summon_permitted=True,
+            replacement_effects_checked=True,
+            no_replacement_applies=True,
+            combined_face_checked=True,
+            controller_verified=True,
+            enters_tapped_checked=True,
+            enters_tapped=False,
+        )
+
+    def test_atomic_payment_and_four_card_entry(self):
+        result = execute_quaon_gerdo_assembly(self.state, **self.args)
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.paid_mana_card_ids, ("dark-mana",))
+        self.assertEqual(result.entered_card_instance_ids, self.component_ids)
+        zones = {zone.zone_id: zone for zone in result.game_state.zones}
+        self.assertEqual(zones["graveyard"].cards, ())
+        self.assertEqual(
+            tuple(card.instance_id for card in zones["battle"].cards),
+            self.component_ids,
+        )
+        self.assertTrue(zones["mana"].cards[0].tapped)
+        self.assertEqual(len(result.game_state.compositions), 1)
+        composition = result.game_state.compositions[0]
+        self.assertEqual(composition.structure_kind, "dimension_super_creature")
+        self.assertEqual(composition.component_instance_ids, self.component_ids)
+        self.assertEqual(composition.effective_face_id, "combined")
+        self.assertEqual(result.game_state.revision, self.state.revision + 2)
+        self.assertEqual(len(self.state.zones[0].cards), 4)
+
+    def test_insufficient_mana_rolls_back_everything(self):
+        args = dict(self.args)
+        args["mana_sources"] = (ManaSourceFacts("dark-mana", ("闇",), True),)
+        tapped_state = GameState(
+            self.state.players,
+            (
+                self.state.zones[0],
+                ZoneState(
+                    "mana",
+                    (CardInstance("dark-mana", "dark-mana-def", "p1", True),),
+                    "p1", ZoneKind.MANA,
+                ),
+                self.state.zones[2],
+            ),
+            "p1",
+        )
+        result = execute_quaon_gerdo_assembly(tapped_state, **args)
+        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.game_state, tapped_state)
+
+    def test_unresolved_replacement_window_prevents_payment_and_entry(self):
+        result = execute_quaon_gerdo_assembly(
+            self.state, **dict(self.args, no_replacement_applies=False)
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
+    def test_unverified_summon_legality_prevents_payment_and_entry(self):
+        result = execute_quaon_gerdo_assembly(
+            self.state, **dict(self.args, summon_legality_checked=False)
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
+    def test_wrong_battle_zone_kind_prevents_payment_and_entry(self):
+        wrong_state = GameState(
+            self.state.players,
+            (
+                self.state.zones[0],
+                self.state.zones[1],
+                ZoneState("battle", (), None, ZoneKind.DECK),
+            ),
+            "p1",
+        )
+        result = execute_quaon_gerdo_assembly(wrong_state, **self.args)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, wrong_state)
 
 
 class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
