@@ -721,6 +721,27 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
         self.assertEqual(len(registered.game_state.zones[1].cards), 4)
         self.assertEqual(registered.game_state.zones[2].cards, ())
 
+    def test_single_component_departure_is_not_treated_as_creature_departure(self):
+        registered = self.register()
+        result = plan_quaon_gerdo_leave_replacement(
+            registered.game_state,
+            player_id="p1",
+            composition_id="quon-1",
+            battle_zone_id="battle",
+            event_kind="leave_battle_zone",
+            graveyard_zone_id="p1-graveyard",
+            deck_zone_id="p1-deck",
+            selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
+            leave_or_loss_event_confirmed=True,
+            printed_replacement_ability_checked=True,
+            battle_zone_identity_checked=True,
+            graveyard_zone_identity_checked=True,
+            deck_zone_identity_checked=True,
+            whole_element_departure_verified=False,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(registered.game_state.revision, 1)
+
     def test_leave_replacement_applies_shuffle_bottom_and_cancels_event(self):
         registered = self.register()
         plan = plan_quaon_gerdo_leave_replacement(
