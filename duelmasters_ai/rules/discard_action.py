@@ -7,6 +7,7 @@ treated as discarded.
 """
 from dataclasses import dataclass
 
+from duelmasters_ai.game.state import ZoneKind
 from .card_resolution import move_resolved_card
 from .replacement_effects import ReplacementEventStatus, ReplacementWindow
 from .status import DecisionStatus, RuleDecision
@@ -82,6 +83,8 @@ def discard_one_from_own_hand(
     graveyard = zones.get(graveyard_zone_id)
     if hand is None or graveyard is None:
         return stop(DecisionStatus.UNKNOWN, "手札または墓地ゾーンが存在しません")
+    if hand.kind is not ZoneKind.HAND or graveyard.kind is not ZoneKind.GRAVEYARD:
+        return stop(DecisionStatus.UNKNOWN, "手札から墓地への移動であることを公式ゾーン種別で確認できません")
     if hand.owner_id != affected_player_id or graveyard.owner_id != affected_player_id:
         return stop(DecisionStatus.ILLEGAL, "手札・墓地が影響を受けるプレイヤーのものではありません")
 
