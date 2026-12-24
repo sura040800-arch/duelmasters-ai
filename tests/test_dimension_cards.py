@@ -955,6 +955,30 @@ class QuaonGerdoEffectiveAbilityDiscoveryTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.abilities, ())
 
+    def test_duplicate_component_family_fails_closed(self):
+        cards = self.state.zones[0].cards
+        duplicated = GameState(
+            self.state.players,
+            (ZoneState(
+                "battle",
+                (
+                    cards[0],
+                    CardInstance("q2", "dm26rp4-SEC001", "p1"),
+                    cards[2],
+                    cards[3],
+                ),
+                None, ZoneKind.BATTLE,
+            ),),
+            "p1",
+            compositions=self.state.compositions,
+        )
+        result = discover_quaon_gerdo_effective_triggered_abilities(
+            duplicated, catalog=self.catalog,
+            composition_id="quaon-1", battle_zone_id="battle",
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.abilities, ())
+
     def test_component_outside_battle_zone_fails_closed(self):
         moved = GameState(
             self.state.players,
