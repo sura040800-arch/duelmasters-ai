@@ -5,7 +5,7 @@ This is deliberately separate from Dragon Escape, which is a replacement effect.
 from dataclasses import dataclass, replace
 
 from duelmasters_ai.game.card_definition import CardCatalog
-from duelmasters_ai.game.state import GameState
+from duelmasters_ai.game.state import GameState, ZoneKind
 from .status import DecisionStatus, RuleDecision
 
 SOURCE = "総合ゲームルール Ver.1.55 807.1a-807.3"
@@ -47,6 +47,8 @@ def transform_dragheart_by_dragonbreak(
     battle = next((z for z in game_state.zones if z.zone_id == battle_zone_id), None)
     if battle is None:
         return stop(DecisionStatus.UNKNOWN, "バトルゾーンを特定できません")
+    if battle.kind is not ZoneKind.BATTLE:
+        return stop(DecisionStatus.UNKNOWN, "指定ゾーンが公式のバトルゾーンであると確認できません")
     matches = [c for c in battle.cards if c.instance_id == card_instance_id]
     if len(matches) != 1:
         return stop(DecisionStatus.ILLEGAL, "対象ドラグハートが指定したバトルゾーンに存在しません")
