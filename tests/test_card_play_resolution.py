@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
 from duelmasters_ai.rules.card_play_resolution import resolve_basic_card_play
 from duelmasters_ai.rules.status import DecisionStatus
 
@@ -10,9 +10,9 @@ class BasicCardPlayResolutionTests(unittest.TestCase):
         self.state = GameState(
             (PlayerState("p1"), PlayerState("p2")),
             (
-                ZoneState("stack", (CardInstance("c1", "def1", "p1"),), "p1"),
-                ZoneState("battle", (), None),
-                ZoneState("graveyard", (), "p1"),
+                ZoneState("stack", (CardInstance("c1", "def1", "p1"),), "p1", kind=ZoneKind.HAND),
+                ZoneState("battle", (), None, kind=ZoneKind.BATTLE),
+                ZoneState("graveyard", (), "p1", kind=ZoneKind.GRAVEYARD),
             ),
             "p1",
         )
