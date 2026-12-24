@@ -157,7 +157,7 @@ class WeaponActionTests(unittest.TestCase):
     def test_attached_weapon_cannot_be_processed_as_single(self):
         state = GameState(self.state.players, (
             ZoneState("battle", (self.weapon, self.host), "p1", ZoneKind.BATTLE),
-            ZoneState("graveyard", (), ZoneKind.GRAVEYARD),
+            ZoneState("graveyard", (), "p1", ZoneKind.GRAVEYARD),
             ZoneState("superdim", (), "p1", ZoneKind.SUPER_DIMENSION),
         ), "p1", weapon_attachments=(WeaponAttachment("weapon", "host"),))
         result = resolve_single_weapon_state_based_action(
