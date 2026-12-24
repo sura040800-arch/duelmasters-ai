@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 
 from .status import DecisionStatus, RuleDecision
 from ..game.card_definition import CardFaceDefinition
-from ..game.state import CardComposition, GameState
+from ..game.state import CardComposition, GameState, ZoneKind
 
 SOURCE = "総合ゲームルール Ver.1.55 823.1-823.2a"
 
@@ -195,6 +195,8 @@ def validate_quaon_gerdo_assembly(
     graveyard = zones.get(graveyard_zone_id)
     if graveyard is None:
         return stop(DecisionStatus.UNKNOWN, "指定された墓地ゾーンが存在しません")
+    if graveyard.kind is not ZoneKind.GRAVEYARD:
+        return stop(DecisionStatus.UNKNOWN, "指定ゾーンが公式の墓地であると確認できません")
     if graveyard.owner_id != player_id:
         return stop(DecisionStatus.ILLEGAL, "合体素材は自分の墓地にある必要があります")
     recipe = quaon_gerdo_assembly_recipe(graveyard_zone_id)
@@ -261,6 +263,9 @@ def register_quaon_gerdo_composition(
         return stop(DecisionStatus.UNKNOWN, "ゲーム状態が不正または構造検査に失敗しました")
     if any(player.player_id == player_id for player in game_state.players) is False:
         return stop(DecisionStatus.UNKNOWN, "プレイヤーがゲーム状態に存在しません")
+    battle_zone = next((z for z in game_state.zones if z.zone_id == battle_zone_id), None)
+    if battle_zone is None or battle_zone.kind is not ZoneKind.BATTLE:
+        return stop(DecisionStatus.UNKNOWN, "指定ゾーンが公式のバトルゾーンであると確認できません")
     if any(item.composition_id == composition_id for item in game_state.compositions):
         return stop(DecisionStatus.UNKNOWN, "構成IDが既に登録されています")
     if any(set(component_instance_ids) & set(item.component_instance_ids)
@@ -385,6 +390,10 @@ def plan_quaon_gerdo_leave_replacement(
         return stop(DecisionStatus.UNKNOWN, "バトルゾーン・墓地・山札を確認できません")
     if len({battle_zone_id, graveyard_zone_id, deck_zone_id}) != 3:
         return stop(DecisionStatus.UNKNOWN, "バトルゾーン・墓地・山札のゾーンIDが重複しています")
+    if (battle.kind is not ZoneKind.BATTLE
+            or graveyard.kind is not ZoneKind.GRAVEYARD
+            or deck.kind is not ZoneKind.DECK):
+        return stop(DecisionStatus.UNKNOWN, "バトルゾーン・墓地・山札の公式ゾーン種別を確認できません")
     if graveyard.owner_id != player_id or deck.owner_id != player_id:
         return stop(DecisionStatus.ILLEGAL, "自分の墓地と自分の山札を指定する必要があります")
     battle_ids = {card.instance_id for card in battle.cards}
@@ -459,6 +468,10 @@ def validate_dimension_assembly(
             cards[card.instance_id] = card
     if any(instance_id not in cards for instance_id in selected_instance_ids):
         return stop(DecisionStatus.ILLEGAL, "選択したカードがゲーム状態に存在しません")
+    selected_zones = {locations[instance_id] for instance_id in selected_instance_ids}
+    zone_kinds = {zone.zone_id: zone.kind for zone in game_state.zones}
+    if any(zone_kinds.get(zone_id) is None for zone_id in selected_zones):
+        return stop(DecisionStatus.UNKNOWN, "構成カードの所在ゾーン種別が未確認です")
 
     # Match each selected physical card to exactly one verified component slot.
     # This supports official alternate-art IDs without treating arbitrary IDs as aliases.
