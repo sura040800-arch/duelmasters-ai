@@ -126,6 +126,96 @@ class QuaonGerdoAttackPreflightTests(unittest.TestCase):
         self.assertEqual(state.revision, 0)
 
 
+    def test_composed_element_selects_all_four_cards_and_validates_six_card_order(self):
+        from duelmasters_ai.rules.quaon_gerdo_attack import plan_quaon_gerdo_attack_ability
+
+        component_ids = ("q1", "q2", "q3", "q4")
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState(
+                    "battle",
+                    tuple(CardInstance(i, f"cell-{i}", "p2") for i in component_ids),
+                    None, kind=ZoneKind.BATTLE,
+                ),
+                self.state.zones[1],
+                self.state.zones[2],
+                self.state.zones[3],
+            ),
+            "p1",
+            compositions=(CardComposition(
+                "quaon-element", "dimension_super_creature", component_ids,
+                effective_face_id="quaon-combined", controller_id="p2",
+            ),),
+        )
+        result = plan_quaon_gerdo_attack_ability(
+            state,
+            opponent_id="p2",
+            battle_zone_id="battle",
+            hand_zone_id="p2-hand",
+            mana_zone_id="p2-mana",
+            deck_zone_id="p2-deck",
+            selected_element_instance_id="q1",
+            selected_hand_instance_id="hand",
+            selected_mana_instance_id="mana",
+            bottom_deck_order=("element", "hand", "mana"),
+            bottom_deck_order_card_instance_ids=("hand", "q3", "q1", "mana", "q4", "q2"),
+            selected_element_composition_id="quaon-element",
+            attack_trigger_confirmed=True,
+            official_card_text_checked=True,
+            zone_identities_checked=True,
+            selected_element_type_verified=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.selected_element_card_instance_ids, component_ids)
+        self.assertEqual(
+            result.bottom_deck_card_order,
+            ("hand", "q3", "q1", "mana", "q4", "q2"),
+        )
+        self.assertEqual(state.revision, 0)
+
+    def test_composed_element_requires_every_component_to_be_in_opponent_battle_zone(self):
+        component_ids = ("q1", "q2", "q3", "q4")
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState(
+                    "battle",
+                    tuple(CardInstance(i, f"cell-{i}", "p2") for i in component_ids[:3]),
+                    None, kind=ZoneKind.BATTLE,
+                ),
+                ZoneState("other", (CardInstance("q4", "cell-q4", "p2"),), "p2", ZoneKind.GRAVEYARD),
+                self.state.zones[1],
+                self.state.zones[2],
+                self.state.zones[3],
+            ),
+            "p1",
+            compositions=(CardComposition(
+                "quaon-element", "dimension_super_creature", component_ids,
+                effective_face_id="quaon-combined", controller_id="p2",
+            ),),
+        )
+        result = plan_quaon_gerdo_attack_ability(
+            state,
+            opponent_id="p2",
+            battle_zone_id="battle",
+            hand_zone_id="p2-hand",
+            mana_zone_id="p2-mana",
+            deck_zone_id="p2-deck",
+            selected_element_instance_id="q1",
+            selected_hand_instance_id="hand",
+            selected_mana_instance_id="mana",
+            bottom_deck_order=("element", "hand", "mana"),
+            bottom_deck_order_card_instance_ids=("q1", "q2", "q3", "q4", "hand", "mana"),
+            selected_element_composition_id="quaon-element",
+            attack_trigger_confirmed=True,
+            official_card_text_checked=True,
+            zone_identities_checked=True,
+            selected_element_type_verified=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(state.revision, 0)
+
     def test_resolver_moves_three_selected_cards_in_opponent_order(self):
         from duelmasters_ai.rules.quaon_gerdo_attack import resolve_quaon_gerdo_attack_ability
 
