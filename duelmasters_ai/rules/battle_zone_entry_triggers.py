@@ -47,6 +47,8 @@ class BattleZoneEntryTriggerCandidate:
     # If present, one candidate must represent the combined face, not each
     # physical component. The caller remains responsible for verifying it.
     source_element_id: str | None = None
+    source_element_face_id: str | None = None
+    source_element_identity_verified: bool = False
 
 
 @dataclass(frozen=True)
@@ -139,18 +141,30 @@ def collect_battle_zone_entry_triggers(
         elif candidate.icon_ability_snapshots:
             return stop("アイコン能力を伴わない候補にスナップショットが指定されています")
 
-        if candidate.source_element_id is not None and (
-            not isinstance(candidate.source_element_id, str)
-            or not candidate.source_element_id.strip()
-        ):
-            return stop("合体エレメントの発生源IDを検証できません")
+        composed_identity_supplied = any(value is not None for value in (
+            candidate.source_element_id, candidate.source_element_face_id,
+        ))
+        if composed_identity_supplied:
+            if (
+                not isinstance(candidate.source_element_id, str)
+                or not candidate.source_element_id.strip()
+                or not isinstance(candidate.source_element_face_id, str)
+                or not candidate.source_element_face_id.strip()
+                or type(candidate.source_element_identity_verified) is not bool
+                or not candidate.source_element_identity_verified
+            ):
+                return stop("合体エレメントの構成ID・有効面・実在性の確認が未完了です")
+            if ability.source_face_id != candidate.source_element_face_id:
+                return stop("誘発候補の能力面が合体エレメントの有効面と一致しません")
+        elif candidate.source_element_identity_verified is not False:
+            return stop("通常カード候補に合体エレメント確認フラグが指定されています")
         # A composed permanent has one effective source identity. This avoids
         # queuing a combined-face ability once for each physical component.
         # Repeated candidates for that same Element/ability collide below and
         # fail the whole collection atomically instead of double-triggering.
         effective_source_id = (
             candidate.source_element_id
-            if candidate.source_element_id is not None
+            if composed_identity_supplied
             else candidate.source_card_instance_id
         )
         trigger_id = (
