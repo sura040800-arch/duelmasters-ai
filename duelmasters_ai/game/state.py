@@ -104,7 +104,6 @@ class ZoneKind(str, Enum):
     SHIELD = "shield"
     SUPER_DIMENSION = "super_dimension"
     SUPER_GR = "super_gr"
-    PENDING = "pending"
     ABYSS = "abyss"
 
 
