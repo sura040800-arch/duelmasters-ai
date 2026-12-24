@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "record_kind": "reviewed_official_dimension_card_printing_index",
+  "checked_date": "2026-12-24",
+  "official_rules_version": "1.55",
+  "official_sources": [
+    "https://dm.takaratomy.co.jp/img/dm_rule_20261214.pdf",
+    "https://dm.takaratomy.co.jp/rule/qa/49932/",
+    "https://dm.takaratomy.co.jp/rule/qa/49933/"
+  ],
+  "physical_card_model": {
+    "description": "Each print ID is one physical Dimension Card with exactly two printed faces: Cell and Spell. The combined creature shown on the official detail page is a resulting virtual card view, not a third printed face of the physical card.",
+    "combined_result": {
+      "card_name": "境界主クゥオーン・ゲルド",
+      "card_type": "ディメンジョン・スーパー・クリーチャー",
+      "civilization": "闇",
+      "cost": 666,
+      "power": 666666,
+      "source_text": "自分の墓地に《久遠の本質の光芒》、《久遠の本質の湧水》、《久遠の本質の燎火》、《久遠の本質の霊脈》が揃っていれば、合体させ、[dd01]支払って《境界主クゥオーン・ゲルド》を召喚してもよい。"
+    },
+    "printings": [
+      {
+        "official_print_id": "dm26rp4-SEC001",
+        "printing_variant": "SEC",
+        "official_source_url": "https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SEC001",
+        "card_name": "久遠の本質の光芒",
+        "physical_card_name_rule": "spell_face_name_only",
+        "physical_faces": {
+          "cell": {
+            "card_type": "ディメンジョン・セル",
+            "civilization": "闇"
+          },
+          "spell": {
+            "card_type": "ディメンジョン呪文",
+            "civilization": "光",
+            "cost": 5,
+            "abilities": [
+              "S・トリガー",
+              "相手のクリーチャーをすべてタップする。"
+            ]
+          }
+        },
+        "illustrator": "Kutay"
+      },
+      {
+        "official_print_id": "dm26rp4-SPR002",
+        "printing_variant": "SPR",
+        "official_source_url": "https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SPR002",
+        "card_name": "久遠の本質の光芒",
+        "physical_card_name_rule": "spell_face_name_only",
+        "physical_faces": {
+          "cell": {
+            "card_type": "ディメンジョン・セル",
+            "civilization": "闇"
+          },
+          "spell": {
+            "card_type": "ディメンジョン呪文",
+            "civilization": "光",
+            "cost": 5,
+            "abilities": [
+              "S・トリガー",
+              "相手のクリーチャーをすべてタップする。"
+            ]
+          }
+        },
+        "illustrator": "douzen"
+      },
+      {
+        "official_print_id": "dm26rp4-SEC002",
+        "printing_variant": "SEC",
+        "official_source_url": "https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SEC002",
+        "card_name": "久遠の本質の湧水",
+        "physical_card_name_rule": "spell_face_name_only",
+        "physical_faces": {
+          "cell": {
+            "card_type": "ディメンジョン・セル",
+            "civilization": "闇"
+          },
+          "spell": {
+            "card_type": "ディメンジョン呪文",
+            "civilization": "水",
+            "cost": 2,
+            "abilities": [
+              "S・トリガー",
+              "カードを２枚引き、自分の手札を１枚捨てる。"
+            ]
+          }
+        },
+        "illustrator": "Kutay"
+      },
+      {
+        "official_print_id": "dm26rp4-SPR003",
+        "printing_variant": "SPR",
+        "official_source_url": "https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SPR003",
+        "card_name": "久遠の本質の湧水",
+        "physical_card_name_rule": "spell_face_name_only",
+        "physical_faces": {
+          "cell": {
+            "card_type": "ディメンジョン・セル",
+            "civilization": "闇"
+          },
+          "spell": {
+            "card_type": "ディメンジョン呪文",
+            "civilization": "水",
+            "cost": 2,
+            "abilities": [
+              "S・トリガー",
+              "カードを２枚引き、自分の手札を１枚捨てる。"
+            ]
+          }
+        },
+        "illustrator": "douzen"
+      },
+      {
+        "official_print_id": "dm26rp4-SEC003",
+        "printing_variant": "SEC",
+        "official_source_url": "https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SEC003",
+        "card_name": "久遠の本質の燎火",
+        "physical_card_name_rule": "spell_face_name_only",
+        "physical_faces": {
+          "cell": {
+            "card_type": "ディメンジョン・セル",
+            "civilization": "闇"
+          },
+          "spell": {
+            "card_type": "ディメンジョン呪文",
+            "civilization": "火",
+            "cost": 4,
+            "abilities": [
+              "S・トリガー",
+              "コストの合計が５以下になるように、相手のクリーチャーを２体まで選び、破壊する。"
+            ]
+          }
+        },
+        "illustrator": "Kutay"
+      },
+      {
+        "official_print_id": "dm26rp4-SPR004",
+        "printing_variant": "SPR",
+        "official_source_url": "https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SPR004",
+        "card_name": "久遠の本質の燎火",
+        "physical_card_name_rule": "spell_face_name_only",
+        "physical_faces": {
+          "cell": {
+            "card_type": "ディメンジョン・セル",
+            "civilization": "闇"
+          },
+          "spell": {
+            "card_type": "ディメンジョン呪文",
+            "civilization": "火",
+            "cost": 4,
+            "abilities": [
+              "S・トリガー",
+              "コストの合計が５以下になるように、相手のクリーチャーを２体まで選び、破壊する。"
+            ]
+          }
+        },
+        "illustrator": "douzen"
+      },
+      {
+        "official_print_id": "dm26rp4-SEC004",
+        "printing_variant": "SEC",
+        "official_source_url": "https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SEC004",
+        "card_name": "久遠の本質の霊脈",
+        "physical_card_name_rule": "spell_face_name_only",
+        "physical_faces": {
+          "cell": {
+            "card_type": "ディメンジョン・セル",
+            "civilization": "闇"
+          },
+          "spell": {
+            "card_type": "ディメンジョン呪文",
+            "civilization": "自然",
+            "cost": 3,
+            "abilities": [
+              "S・トリガー",
+              "自分の山札の上から２枚をタップしてマナゾーンに置く。その後、カードを１枚、自分のマナゾーンから墓地に置く。"
+            ]
+          }
+        },
+        "illustrator": "Kutay"
+      },
+      {
+        "official_print_id": "dm26rp4-SPR005",
+        "printing_variant": "SPR",
+        "official_source_url": "https://dm.takaratomy.co.jp/card/detail/?id=dm26rp4-SPR005",
+        "card_name": "久遠の本質の霊脈",
+        "physical_card_name_rule": "spell_face_name_only",
+        "physical_faces": {
+          "cell": {
+            "card_type": "ディメンジョン・セル",
+            "civilization": "闇"
+          },
+          "spell": {
+            "card_type": "ディメンジョン呪文",
+            "civilization": "自然",
+            "cost": 3,
+            "abilities": [
+              "S・トリガー",
+              "自分の山札の上から２枚をタップしてマナゾーンに置く。その後、カードを１枚、自分のマナゾーンから墓地に置く。"
+            ]
+          }
+        },
+        "illustrator": "douzen"
+      }
+    ]
+  },
+  "trust_boundary": {
+    "note": "This reviewed index is source documentation and a checked-in data record, not a cryptographic signature, live retrieval proof, or runtime authorization token. Do not promote a caller-created CardFaceDefinition or authorize a game action from this JSON alone.",
+    "runtime_effect": "none",
+    "required_next_steps": [
+      "retrieve the exact official page snapshot for each print ID",
+      "parse and compare both physical faces without loss",
+      "bind both faces to the same physical print ID",
+      "review the combined-result data and applicable official rules/Q&A separately",
+      "only then expose an explicitly reviewed catalog ingestion path"
+    ]
+  }
+}
