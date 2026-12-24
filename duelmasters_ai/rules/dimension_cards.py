@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from .status import DecisionStatus, RuleDecision
 from ..game.card_definition import CardFaceDefinition
 from ..game.state import CardComposition, GameState, ZoneKind
+from .battle_zone_entry_triggers import BattleZoneEntryEvent
 
 SOURCE = "総合ゲームルール Ver.1.55 823.1-823.2a"
 
