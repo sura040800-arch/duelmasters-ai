@@ -83,7 +83,7 @@ class QuaonGerdoOfficialRecipeTests(unittest.TestCase):
                         CardInstance(instance_id, card_id, "p1")
                         for instance_id, card_id in zip(self.card_ids, mixed_ids)
                     ),
-                    "p1",
+                    "p1", ZoneKind.GRAVEYARD,
                 ),
                 self.state.zones[1],
             ),
@@ -139,6 +139,37 @@ class QuaonGerdoOfficialRecipeTests(unittest.TestCase):
         state = GameState(
             self.state.players,
             (ZoneState(self.graveyard_id, self.state.zones[0].cards, "p1"), self.state.zones[1]),
+            "p1",
+        )
+        result = validate_quaon_gerdo_assembly(
+            state, player_id="p1", graveyard_zone_id=self.graveyard_id,
+            selected_instance_ids=self.card_ids,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
+
+    def test_assembly_rejects_zone_without_verified_graveyard_identity(self):
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState(self.graveyard_id, self.state.zones[0].cards, "p1"),
+                self.state.zones[1],
+            ),
+            "p1",
+        )
+        result = validate_quaon_gerdo_assembly(
+            state, player_id="p1", graveyard_zone_id=self.graveyard_id,
+            selected_instance_ids=self.card_ids,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
+    def test_assembly_rejects_wrong_zone_kind(self):
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState(self.graveyard_id, self.state.zones[0].cards, "p1", ZoneKind.DECK),
+                self.state.zones[1],
+            ),
             "p1",
         )
         result = validate_quaon_gerdo_assembly(
@@ -272,6 +303,22 @@ class DimensionAssemblyValidationTests(unittest.TestCase):
         )
         decision = evaluate_dimension_cell_standalone_execution(cell_face=non_cell)
         self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+
+
+    def test_general_assembly_rejects_unknown_source_zone_kind(self):
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState("cell-zone", self.state.zones[0].cards, "p1"),
+                self.state.zones[1],
+            ),
+            "p1",
+        )
+        result = validate_dimension_assembly(
+            state, recipe=self.recipe, selected_instance_ids=("a", "b"),
+            zone_requirements_checked=True, combined_definition_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
 
     def test_verified_recipe_and_matching_cards_produce_plan_only(self):
         result = self.validate()
@@ -441,6 +488,25 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
         result = self.register(battle_zone_identity_checked=False)
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, self.state)
+
+
+    def test_composition_registration_checks_actual_battle_zone_kind(self):
+        wrong_zone_state = GameState(
+            self.state.players,
+            (
+                ZoneState("battle", self.state.zones[0].cards, None, ZoneKind.DECK),
+                *self.state.zones[1:],
+            ),
+            "p1",
+        )
+        result = register_quaon_gerdo_composition(
+            wrong_zone_state, player_id="p1", composition_id="quon-1",
+            battle_zone_id="battle", component_instance_ids=self.component_ids,
+            summon_completed=True, combined_face_checked=True,
+            controller_verified=True, battle_zone_identity_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, wrong_zone_state)
 
     def test_wrong_component_or_zone_cannot_be_registered(self):
         result = self.register(component_instance_ids=("q1", "q2", "q3", "missing"))
