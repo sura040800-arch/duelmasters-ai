@@ -781,11 +781,7 @@ def discover_quaon_gerdo_effective_triggered_abilities(
         or composition.effective_face_id != QUAON_GERDO_COMBINED_FACE
         or composition.controller_id is None
         or len(composition.component_instance_ids) != 4
-        or set(composition.component_instance_ids) != {
-            # Exact physical instances are checked below; the definition IDs
-            # are the four official component families, not four triggers.
-            card_id for card_id in composition.component_instance_ids
-        }
+        or len(set(composition.component_instance_ids)) != 4
     ):
         return stop("境界主クゥオーン・ゲルドの合体構成として確認できません")
 
