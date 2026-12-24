@@ -104,9 +104,12 @@ def promote_verified_ability(
     official_source_checked: bool,
     ability_id: str,
 ) -> tuple[RuleDecision, AbilityDefinition | None]:
-    """Create a typed ability only after an explicit official-source check."""
-    from duelmasters_ai.game.card_definition import AbilityDefinition, AbilityKind as Kind
+    """Fail closed until official-source evidence is bound by a trusted ingestion boundary.
 
+    The boolean flag is retained for API compatibility, but caller-supplied
+    True is not evidence: it can be set without retrieving an official page,
+    matching the exact printed line, or reviewing the applicable ruling.
+    """
     if not isinstance(record, PrintedTextRecord):
         return RuleDecision(DecisionStatus.UNKNOWN, "入力が PrintedTextRecord ではありません", SOURCE), None
     record_errors = record.validate()
@@ -114,30 +117,11 @@ def promote_verified_ability(
         return RuleDecision(
             DecisionStatus.UNKNOWN, "印刷テキスト記録の検証失敗: " + " / ".join(record_errors), SOURCE
         ), None
-    if not isinstance(official_source_checked, bool) or not official_source_checked:
-        return (
-            RuleDecision(DecisionStatus.UNKNOWN, "公式カード情報・裁定の確認が未完了です", SOURCE),
-            None,
-        )
-    if not isinstance(official_kind, Kind) or official_kind is Kind.UNCLASSIFIED:
-        return (
-            RuleDecision(DecisionStatus.UNKNOWN, "公式情報に基づく能力種別が確定していません", SOURCE),
-            None,
-        )
-    if not isinstance(ability_id, str) or not ability_id.strip():
-        return RuleDecision(DecisionStatus.UNKNOWN, "ability_id がありません", SOURCE), None
-    ability = AbilityDefinition(
-        ability_id=ability_id,
-        source_face_id=record.face_id,
-        kind=official_kind,
-        printed_text=record.exact_text,
-        paragraph_index=record.paragraph_index,
+    return (
+        RuleDecision(
+            DecisionStatus.UNKNOWN,
+            "公式ソースの取得・原文照合・裁定レビューを結び付ける信頼境界が未実装です。能力は未分類のまま保持します",
+            SOURCE,
+        ),
+        None,
     )
-    errors = ability.validate()
-    if errors:
-        return RuleDecision(DecisionStatus.UNKNOWN, "能力データ検証失敗: " + " / ".join(errors), SOURCE), None
-    return RuleDecision(
-        DecisionStatus.LEGAL,
-        "公式情報の確認済み記録として能力を登録しました（効果の実行対応を意味しません）",
-        SOURCE,
-    ), ability
