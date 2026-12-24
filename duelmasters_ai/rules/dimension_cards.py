@@ -807,9 +807,32 @@ def discover_quaon_gerdo_effective_triggered_abilities(
         alternate for _base, _name, alternates in QUAON_GERDO_COMPONENT_PRINTINGS
         for alternate in alternates
     )
-    if any(card.card_definition_id not in accepted_component_ids
-           for card in component_cards):
-        return stop("合体素材のカード定義が公式4種と一致しません")
+    actual_component_definitions = tuple(
+        card.card_definition_id for card in component_cards
+    )
+    expected_component_definitions = set(QUAON_GERDO_COMPONENT_DEFINITIONS)
+    expected_component_definitions.update(
+        alternate for _base, _name, alternates in QUAON_GERDO_COMPONENT_PRINTINGS
+        for alternate in alternates
+    )
+    # Each of the four official component families must occur exactly once.
+    # Alternate-art printings map to their corresponding family, not a fifth type.
+    family_by_printing = {
+        printing_id: base_id
+        for base_id, _name, alternates in QUAON_GERDO_COMPONENT_PRINTINGS
+        for printing_id in (base_id, *alternates)
+    }
+    actual_families = tuple(
+        family_by_printing.get(printing_id)
+        for printing_id in actual_component_definitions
+    )
+    if (
+        any(printing_id not in expected_component_definitions
+            for printing_id in actual_component_definitions)
+        or len(set(actual_families)) != 4
+        or set(actual_families) != set(QUAON_GERDO_COMPONENT_DEFINITIONS)
+    ):
+        return stop("合体素材は公式指定の4種類を1枚ずつ満たしていません")
 
     definitions = tuple(
         item for item in catalog.definitions
