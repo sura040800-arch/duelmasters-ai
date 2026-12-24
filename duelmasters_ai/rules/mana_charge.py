@@ -1,12 +1,12 @@
 """Verified baseline mana-charge movement for the normal charge step.
 
-Official Comprehensive Game Rules Ver.1.54: 503.1-503.2, 105.1-105.4a,
+Official Comprehensive Game Rules Ver.1.55: 503.1-503.2, 105.1-105.4a,
 106.2a-106.2b. This handles only the ordinary hand-to-mana charge.
 Replacement effects and card-specific instructions must be checked externally.
 """
 from dataclasses import dataclass, replace
 
-from duelmasters_ai.game.state import GameState
+from duelmasters_ai.game.state import GameState, ZoneKind
 from .status import DecisionStatus, RuleDecision
 
 
@@ -37,7 +37,7 @@ def perform_mana_charge(
     def result(status, reason):
         return ManaChargeResult(
             RuleDecision(status, reason,
-                         "総合ゲームルール Ver.1.54 503.1-503.2, 105.1-105.4a, 106.2"),
+                         "総合ゲームルール Ver.1.55 503.1-503.2, 105.1-105.4a, 106.2"),
             game_state,
         )
 
@@ -57,6 +57,8 @@ def perform_mana_charge(
     hand, mana = zones.get(hand_zone_id), zones.get(mana_zone_id)
     if hand is None or mana is None:
         return result(DecisionStatus.UNKNOWN, "手札またはマナゾーンを特定できません")
+    if hand.kind is not ZoneKind.HAND or mana.kind is not ZoneKind.MANA:
+        return result(DecisionStatus.UNKNOWN, "移動元が手札、移動先がマナゾーンであることを公式ゾーン種別で確認できません")
     if hand.owner_id != player_id or mana.owner_id != player_id:
         return result(DecisionStatus.ILLEGAL, "自分の手札から自分のマナゾーンへのチャージではありません")
     if hand_zone_id == mana_zone_id:
@@ -66,7 +68,7 @@ def perform_mana_charge(
         return result(DecisionStatus.ILLEGAL, "選択したカードが手札に1枚存在しません")
 
     card = matches[0]
-    moved_card = replace(card, tapped=is_multicolor_card)
+    moved_card = replace(card, tapped=is_multicolor_card, physical_orientation="inverted")
     new_hand = replace(
         hand, cards=tuple(item for item in hand.cards if item.instance_id != card_instance_id)
     )
@@ -81,6 +83,6 @@ def perform_mana_charge(
     return ManaChargeResult(
         RuleDecision(DecisionStatus.LEGAL,
                      "手札からマナゾーンへ1枚移動。多色カードはタップ状態、単色・無色カードはアンタップ状態で配置",
-                     "総合ゲームルール Ver.1.54 503.1-503.2, 105.1-105.4a, 106.2"),
+                     "総合ゲームルール Ver.1.55 503.1-503.2, 105.1-105.4a, 106.2"),
         updated,
     )
