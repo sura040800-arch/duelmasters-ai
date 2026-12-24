@@ -553,8 +553,8 @@ def plan_quaon_gerdo_leave_replacement(
 
     The card text allows its controller to put four cards from their Graveyard
     on the bottom of their deck, shuffled, instead of the creature leaving or
-    that player losing. This function only validates the choice and locations;
-    it does not apply the replacement, shuffle, move cards, or prevent the event.
+    that player losing. The resulting plan is bound to this exact state revision
+    and can be committed by apply_quaon_gerdo_leave_replacement.
     """
     source = SOURCE + " / 公式カード記載《境界主クゥオーン・ゲルド》離脱・敗北置換能力"
 
@@ -631,7 +631,7 @@ def plan_quaon_gerdo_leave_replacement(
     return QuaonGerdoLeaveReplacementPlan(
         RuleDecision(
             DecisionStatus.LEGAL,
-            "公式記載の4枚墓地シャッフル・山札下送り置換を選ぶための事前検証が完了しました。置換の実行自体は未実装です",
+            "公式記載の4枚墓地シャッフル・山札下送り置換の事前検証が完了しました",
             source,
         ),
         composition_id,
