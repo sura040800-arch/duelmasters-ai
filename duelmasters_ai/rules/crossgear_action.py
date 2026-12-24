@@ -3,7 +3,7 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from duelmasters_ai.game.card_definition import CardCatalog
-from duelmasters_ai.game.state import CrossgearAttachment, GameState
+from duelmasters_ai.game.state import CrossgearAttachment, GameState, ZoneKind
 from .status import DecisionStatus, RuleDecision
 
 SOURCE = "総合ゲームルール Ver.1.55 303.3-303.4a"
@@ -66,6 +66,8 @@ def cross_crossgear(
     battle = next((zone for zone in game_state.zones if zone.zone_id == battle_zone_id), None)
     if battle is None:
         return stop(DecisionStatus.UNKNOWN, "バトルゾーンを特定できません")
+    if battle.kind is not ZoneKind.BATTLE:
+        return stop(DecisionStatus.UNKNOWN, "クロスには公式ゾーン種別 BATTLE の確認が必要です")
     cards = {card.instance_id: card for zone in game_state.zones for card in zone.cards}
     gear = cards.get(crossgear_instance_id)
     host = cards.get(host_instance_id)
