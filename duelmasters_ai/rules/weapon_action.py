@@ -2,7 +2,7 @@
 from dataclasses import dataclass, replace
 
 from duelmasters_ai.game.card_definition import CardCatalog
-from duelmasters_ai.game.state import GameState, WeaponAttachment, ZoneState
+from duelmasters_ai.game.state import GameState, WeaponAttachment, ZoneKind, ZoneState
 from .status import DecisionStatus, RuleDecision
 
 SOURCE = "総合ゲームルール Ver.1.55 305.1-305.3; 807.4b"
@@ -38,6 +38,8 @@ def attach_dragheart_weapon(game_state: GameState, *, card_catalog: CardCatalog,
     battle = next((z for z in game_state.zones if z.zone_id == battle_zone_id), None)
     if battle is None:
         return stop(DecisionStatus.UNKNOWN, "バトルゾーンを特定できません")
+    if battle.kind is not ZoneKind.BATTLE:
+        return stop(DecisionStatus.UNKNOWN, "装備には公式ゾーン種別 BATTLE の確認が必要です")
     cards = {c.instance_id: c for z in game_state.zones for c in z.cards}
     weapon, host = cards.get(weapon_instance_id), cards.get(host_instance_id)
     if weapon is None or host is None:
@@ -98,6 +100,8 @@ def detach_weapon_after_host_departure(
     battle = next((z for z in game_state.zones if z.zone_id == battle_zone_id), None)
     if battle is None:
         return stop(DecisionStatus.UNKNOWN, "バトルゾーンを特定できません")
+    if battle.kind is not ZoneKind.BATTLE:
+        return stop(DecisionStatus.UNKNOWN, "装備解除には公式ゾーン種別 BATTLE の確認が必要です")
     if any(c.instance_id == host_instance_id for c in battle.cards):
         return stop(DecisionStatus.UNKNOWN, "装備先がまだバトルゾーンに存在します")
     weapon = next((c for c in battle.cards if c.instance_id == weapon_instance_id), None)
@@ -142,6 +146,8 @@ def resolve_single_weapon_state_based_action(
     battle, graveyard, superdim = (zones.get(battle_zone_id), zones.get(graveyard_zone_id), zones.get(super_dimension_zone_id))
     if battle is None or graveyard is None or superdim is None:
         return stop(DecisionStatus.UNKNOWN, "バトル・墓地・超次元ゾーンを特定できません")
+    if battle.kind is not ZoneKind.BATTLE or graveyard.kind is not ZoneKind.GRAVEYARD or superdim.kind is not ZoneKind.SUPER_DIMENSION:
+        return stop(DecisionStatus.UNKNOWN, "単独ウエポン処理には BATTLE・GRAVEYARD・SUPER_DIMENSION の公式ゾーン種別確認が必要です")
     matches = [c for c in battle.cards if c.instance_id == weapon_instance_id]
     if len(matches) != 1:
         return stop(DecisionStatus.ILLEGAL, "ウエポンが指定したバトルゾーンに存在しません")
