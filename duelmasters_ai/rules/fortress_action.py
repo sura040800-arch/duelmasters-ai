@@ -2,7 +2,7 @@
 from dataclasses import dataclass, replace
 
 from duelmasters_ai.game.card_definition import CardCatalog
-from duelmasters_ai.game.state import GameState
+from duelmasters_ai.game.state import GameState, ZoneKind
 from .status import DecisionStatus, RuleDecision
 
 SOURCE = "総合ゲームルール Ver.1.55 306.1-306.3; 807.4"
@@ -36,6 +36,8 @@ def deploy_dragheart_fortress(game_state: GameState, *, card_catalog: CardCatalo
     source, battle = zones.get(super_dimension_zone_id), zones.get(battle_zone_id)
     if source is None or battle is None:
         return stop(DecisionStatus.UNKNOWN, "超次元ゾーンまたはバトルゾーンを特定できません")
+    if source.kind is not ZoneKind.SUPER_DIMENSION or battle.kind is not ZoneKind.BATTLE:
+        return stop(DecisionStatus.UNKNOWN, "ドラグハート配置には公式ゾーン種別 SUPER_DIMENSION から BATTLE への移動確認が必要です")
     matches = [c for c in source.cards if c.instance_id == fortress_instance_id]
     if len(matches) != 1:
         return stop(DecisionStatus.ILLEGAL, "フォートレスが持ち主の超次元ゾーンに存在しません")
