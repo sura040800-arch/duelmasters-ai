@@ -65,6 +65,19 @@ class NormalDrawActionTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, self.state)
 
+    def test_wrong_zone_kinds_stop_without_mutation(self):
+        wrong_kinds = GameState(
+            self.state.players,
+            (
+                ZoneState("deck-p1", self.state.zones[0].cards, "p1", ZoneKind.HAND),
+                ZoneState("hand-p1", (), "p1", ZoneKind.DECK),
+            ),
+            "p1",
+        )
+        result = execute_normal_draw(wrong_kinds, self.turn, **self.args)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, wrong_kinds)
+
     def test_unverified_zone_kinds_stop_without_mutation(self):
         unverified = GameState(
             self.state.players,
