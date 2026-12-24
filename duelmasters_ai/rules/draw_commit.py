@@ -35,7 +35,7 @@ def commit_processed_draw_to_hand(
     top_card_instance_id: str,
 ) -> DrawCommitResult:
     """Move exactly the verified top card to hand after draw triggers finish."""
-    from duelmasters_ai.game.state import GameState
+    from duelmasters_ai.game.state import GameState, ZoneKind
 
     def stop(status, reason):
         return DrawCommitResult(RuleDecision(status, reason, SOURCE), game_state, draw_process)
