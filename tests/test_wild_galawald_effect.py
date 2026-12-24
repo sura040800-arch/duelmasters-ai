@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
 from duelmasters_ai.rules.discard_action import DiscardResult
 from duelmasters_ai.rules.draw_process import DrawPhase, DrawProcess
 from duelmasters_ai.rules.status import DecisionStatus, RuleDecision
@@ -20,9 +20,9 @@ class WildGalawaldEffectTests(unittest.TestCase):
         self.state = GameState(
             (PlayerState("p1"), PlayerState("p2")),
             (
-                ZoneState("battle", (CardInstance("wild", "wild-galawald", "p1", True),), None),
-                ZoneState("p2-hand", (CardInstance("h1", "c1", "p2"),), "p2"),
-                ZoneState("p2-grave", (), "p2"),
+                ZoneState("battle", (CardInstance("wild", "wild-galawald", "p1", True),), None, kind=ZoneKind.BATTLE),
+                ZoneState("p2-hand", (CardInstance("h1", "c1", "p2"),), "p2", kind=ZoneKind.HAND),
+                ZoneState("p2-grave", (), "p2", kind=ZoneKind.GRAVEYARD),
             ),
             "p1",
         )
@@ -69,7 +69,7 @@ class WildGalawaldEffectTests(unittest.TestCase):
         again = resolve_wild_galawald_untap(
             self.resolution, GameState(
                 self.state.players,
-                (ZoneState("battle", (CardInstance("wild", "wild-galawald", "p1", False),), None),
+                (ZoneState("battle", (CardInstance("wild", "wild-galawald", "p1", False),), None, kind=ZoneKind.BATTLE),
                  *self.state.zones[1:]),
                 "p1",
             ), battle_zone_id="battle", source_controller_verified=True,
@@ -103,8 +103,8 @@ class WildGalawaldEffectTests(unittest.TestCase):
         )
         empty_state = GameState(
             self.state.players,
-            (untapped.game_state.zones[0], ZoneState("p2-hand", (), "p2"),
-             ZoneState("p2-grave", (), "p2")),
+            (untapped.game_state.zones[0], ZoneState("p2-hand", (), "p2", kind=ZoneKind.HAND),
+             ZoneState("p2-grave", (), "p2", kind=ZoneKind.GRAVEYARD)),
             "p1",
         )
         discarded = resolve_wild_galawald_discard(
@@ -234,8 +234,8 @@ class WildGalawaldEffectTests(unittest.TestCase):
         )
         empty_state = GameState(
             self.state.players,
-            (untapped.game_state.zones[0], ZoneState("p2-hand", (), "p2"),
-             ZoneState("p2-grave", (), "p2")),
+            (untapped.game_state.zones[0], ZoneState("p2-hand", (), "p2", kind=ZoneKind.HAND),
+             ZoneState("p2-grave", (), "p2", kind=ZoneKind.GRAVEYARD)),
             "p1",
         )
         result = resolve_wild_galawald_discard_with_replacement_window(
@@ -328,7 +328,7 @@ class WildGalawaldEffectTests(unittest.TestCase):
         )
         deck_state = GameState(
             untapped.game_state.players,
-            (*untapped.game_state.zones, ZoneState("p2-deck", (), "p2")),
+            (*untapped.game_state.zones, ZoneState("p2-deck", (), "p2", kind=ZoneKind.DECK)),
             "p1",
         )
         window = ReplacementWindow(
