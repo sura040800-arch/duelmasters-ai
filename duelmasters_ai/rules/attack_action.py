@@ -63,8 +63,14 @@ def tap_declared_attacker(
     )
     updated_zones = tuple(updated_zone if z.zone_id == battle_zone_id else z
                           for z in game_state.zones)
-    updated = GameState(game_state.players, updated_zones,
-                        game_state.active_player_id, game_state.revision + 1)
+    # Preserve composition and attachment state when committing an attack.
+    # Reconstructing GameState positionally here silently discarded every
+    # state extension added after revision.
+    updated = replace(
+        game_state,
+        zones=updated_zones,
+        revision=game_state.revision + 1,
+    )
     if updated.validate_structure():
         return stop(DecisionStatus.UNKNOWN, "攻撃宣言後のゲーム状態が不整合です")
     return AttackTapResult(
