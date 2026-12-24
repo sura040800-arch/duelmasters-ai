@@ -2,12 +2,16 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from duelmasters_ai.rules.official_card_snapshot import fetch_official_card_snapshot
 
 
-ROOT = Path(__file__).resolve().parents[1]
 INDEX = ROOT / "data" / "official_cards" / "dimension_card_quaon_gerdo.json"
 OUTPUT = ROOT / "artifacts" / "official_dimension_cards"
 
