@@ -458,12 +458,18 @@ def execute_quaon_gerdo_assembly(
     if paid_graveyard is None or paid_battle is None:
         return stop(DecisionStatus.UNKNOWN, "支払い後に墓地またはバトルゾーンを確認できません")
     selected = set(selected_component_instance_ids)
-    moving_cards = tuple(
-        replace(card, tapped=enters_tapped)
-        for card in paid_graveyard.cards if card.instance_id in selected
-    )
-    if len(moving_cards) != 4:
+    cards_after_payment = {
+        card.instance_id: card for card in paid_graveyard.cards
+    }
+    if not selected.issubset(cards_after_payment):
         return stop(DecisionStatus.UNKNOWN, "支払い後に4枚すべての合体素材を再確認できません")
+    # Keep the physical zone order aligned with the composition's declared
+    # component order. Selection order is the stable order used by all
+    # composition-aware rules helpers.
+    moving_cards = tuple(
+        replace(cards_after_payment[instance_id], tapped=enters_tapped)
+        for instance_id in selected_component_instance_ids
+    )
 
     new_graveyard = replace(
         paid_graveyard,
