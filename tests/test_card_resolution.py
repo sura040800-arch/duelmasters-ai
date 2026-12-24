@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import AuraAttachment, CardComposition, CardInstance, CrossgearAttachment, WeaponAttachment, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import AuraAttachment, CardComposition, CardInstance, CrossgearAttachment, WeaponAttachment, GameState, PlayerState, ZoneKind, ZoneState
 from duelmasters_ai.rules.card_resolution import move_resolved_card
 from duelmasters_ai.rules.status import DecisionStatus
 
@@ -10,9 +10,9 @@ class CardResolutionTests(unittest.TestCase):
         self.state = GameState(
             (PlayerState("p1"), PlayerState("p2")),
             (
-                ZoneState("stack", (CardInstance("c1", "def1", "p1"),), "p1"),
-                ZoneState("battle", (), None),
-                ZoneState("graveyard", (), "p1"),
+                ZoneState("stack", (CardInstance("c1", "def1", "p1"),), "p1", kind=ZoneKind.HAND),
+                ZoneState("battle", (), None, kind=ZoneKind.BATTLE),
+                ZoneState("graveyard", (), "p1", kind=ZoneKind.GRAVEYARD),
             ),
             "p1",
         )
@@ -63,9 +63,9 @@ class CardResolutionTests(unittest.TestCase):
             self.state.players,
             (
                 ZoneState("stack", (CardInstance("c1", "def1", "p1"),
-                                    CardInstance("aura", "aura-def", "p1")), "p1"),
-                ZoneState("battle", (), None),
-                ZoneState("graveyard", (), "p1"),
+                                    CardInstance("aura", "aura-def", "p1")), "p1", kind=ZoneKind.HAND),
+                ZoneState("battle", (), None, kind=ZoneKind.BATTLE),
+                ZoneState("graveyard", (), "p1", kind=ZoneKind.GRAVEYARD),
             ),
             "p1", aura_attachments=(AuraAttachment("aura", "c1", 0),),
         )
@@ -102,9 +102,9 @@ class CardResolutionTests(unittest.TestCase):
                                     CardInstance("host", "host-def", "p1"),
                                     CardInstance("aura", "aura-def", "p1"),
                                     CardInstance("weapon", "weapon-def", "p1"),
-                                    CardInstance("weapon-host", "host-def", "p1")), "p1"),
-                ZoneState("battle", (), None),
-                ZoneState("graveyard", (), "p1"),
+                                    CardInstance("weapon-host", "host-def", "p1")), "p1", kind=ZoneKind.HAND),
+                ZoneState("battle", (), None, kind=ZoneKind.BATTLE),
+                ZoneState("graveyard", (), "p1", kind=ZoneKind.GRAVEYARD),
             ),
             "p1",
             compositions=(CardComposition("unrelated", "other", ("host",)),),
@@ -129,8 +129,8 @@ class CardResolutionTests(unittest.TestCase):
         state = GameState(
             self.state.players,
             (
-                ZoneState("battle", (host, gear), "p1"),
-                ZoneState("graveyard", (), "p1"),
+                ZoneState("battle", (host, gear), "p1", kind=ZoneKind.BATTLE),
+                ZoneState("graveyard", (), "p1", kind=ZoneKind.GRAVEYARD),
             ),
             "p1",
             crossgear_attachments=(CrossgearAttachment("gear", "host"),),
@@ -156,8 +156,8 @@ class CardResolutionTests(unittest.TestCase):
         state = GameState(
             self.state.players,
             (
-                ZoneState("battle", (host, gear), "p1"),
-                ZoneState("graveyard", (), "p1"),
+                ZoneState("battle", (host, gear), "p1", kind=ZoneKind.BATTLE),
+                ZoneState("graveyard", (), "p1", kind=ZoneKind.GRAVEYARD),
             ),
             "p1",
             crossgear_attachments=(CrossgearAttachment("gear", "host"),),
@@ -182,8 +182,8 @@ class CardResolutionTests(unittest.TestCase):
         host = CardInstance("host", "creature-def", "p1")
         state = GameState(
             self.state.players,
-            (ZoneState("battle", (weapon, host), "p1"),
-             ZoneState("graveyard", (), "p1")),
+            (ZoneState("battle", (weapon, host), "p1", kind=ZoneKind.BATTLE),
+             ZoneState("graveyard", (), "p1", kind=ZoneKind.GRAVEYARD)),
             "p1", weapon_attachments=(WeaponAttachment("weapon", "host"),),
         )
         result = move_resolved_card(
@@ -207,10 +207,10 @@ class CardResolutionTests(unittest.TestCase):
         state = GameState(
             (PlayerState("p1"), PlayerState("p2")),
             (
-                ZoneState("battle", (CardInstance("element", "creature", "p2"),), None),
-                ZoneState("hand", (CardInstance("hand", "spell", "p2"),), "p2"),
-                ZoneState("mana", (CardInstance("mana", "card", "p2", tapped=True, physical_orientation="inverted"),), "p2"),
-                ZoneState("deck", (CardInstance("top", "card", "p2"),), "p2"),
+                ZoneState("battle", (CardInstance("element", "creature", "p2"),), None, kind=ZoneKind.BATTLE),
+                ZoneState("hand", (CardInstance("hand", "spell", "p2"),), "p2", kind=ZoneKind.HAND),
+                ZoneState("mana", (CardInstance("mana", "card", "p2", tapped=True, physical_orientation="inverted"),), "p2", kind=ZoneKind.MANA),
+                ZoneState("deck", (CardInstance("top", "card", "p2"),), "p2", kind=ZoneKind.DECK),
             ),
             "p1",
         )
@@ -240,10 +240,10 @@ class CardResolutionTests(unittest.TestCase):
         state = GameState(
             (PlayerState("p1"), PlayerState("p2")),
             (
-                ZoneState("battle", (CardInstance("element", "creature", "p2"),), None),
-                ZoneState("hand", (CardInstance("hand", "spell", "p2"),), "p2"),
-                ZoneState("mana", (CardInstance("mana", "card", "p2"),), "p2"),
-                ZoneState("deck", (), "p2"),
+                ZoneState("battle", (CardInstance("element", "creature", "p2"),), None, kind=ZoneKind.BATTLE),
+                ZoneState("hand", (CardInstance("hand", "spell", "p2"),), "p2", kind=ZoneKind.HAND),
+                ZoneState("mana", (CardInstance("mana", "card", "p2"),), "p2", kind=ZoneKind.MANA),
+                ZoneState("deck", (), "p2", kind=ZoneKind.DECK),
             ), "p1",
         )
         result = move_three_cards_to_deck_bottom_simultaneously(
@@ -267,10 +267,10 @@ class CardResolutionTests(unittest.TestCase):
             (PlayerState("p1"), PlayerState("p2")),
             (
                 ZoneState("battle", (CardInstance("element", "creature", "p2"),
-                                      CardInstance("gear", "crossgear", "p2")), None),
-                ZoneState("hand", (CardInstance("hand", "spell", "p2"),), "p2"),
-                ZoneState("mana", (CardInstance("mana", "card", "p2"),), "p2"),
-                ZoneState("deck", (), "p2"),
+                                      CardInstance("gear", "crossgear", "p2")), None, kind=ZoneKind.BATTLE),
+                ZoneState("hand", (CardInstance("hand", "spell", "p2"),), "p2", kind=ZoneKind.HAND),
+                ZoneState("mana", (CardInstance("mana", "card", "p2"),), "p2", kind=ZoneKind.MANA),
+                ZoneState("deck", (), "p2", kind=ZoneKind.DECK),
             ), "p1",
             crossgear_attachments=(CrossgearAttachment("gear", "element"),),
         )
@@ -294,10 +294,10 @@ class CardResolutionTests(unittest.TestCase):
         state = GameState(
             (PlayerState("p1"), PlayerState("p2")),
             (
-                ZoneState("battle", (CardInstance("element", "creature", "p2"),), None),
-                ZoneState("hand", (CardInstance("hand", "spell", "p2"),), "p2"),
-                ZoneState("mana", (CardInstance("mana", "card", "p2", current_face_id="alt"),), "p2"),
-                ZoneState("deck", (), "p2"),
+                ZoneState("battle", (CardInstance("element", "creature", "p2"),), None, kind=ZoneKind.BATTLE),
+                ZoneState("hand", (CardInstance("hand", "spell", "p2"),), "p2", kind=ZoneKind.HAND),
+                ZoneState("mana", (CardInstance("mana", "card", "p2", current_face_id="alt"),), "p2", kind=ZoneKind.MANA),
+                ZoneState("deck", (), "p2", kind=ZoneKind.DECK),
             ), "p1",
         )
         result = move_three_cards_to_deck_bottom_simultaneously(
@@ -361,10 +361,10 @@ class CardResolutionTests(unittest.TestCase):
         state = GameState(
             (PlayerState("p1"), PlayerState("p2")),
             (
-                ZoneState("battle", (CardInstance("element", "creature", "p2"),), None),
-                ZoneState("hand", (CardInstance("hand", "spell", "p2"),), "p2"),
-                ZoneState("mana", (CardInstance("mana", "card", "p2"),), "p2"),
-                ZoneState("deck", (), "p2"),
+                ZoneState("battle", (CardInstance("element", "creature", "p2"),), None, kind=ZoneKind.BATTLE),
+                ZoneState("hand", (CardInstance("hand", "spell", "p2"),), "p2", kind=ZoneKind.HAND),
+                ZoneState("mana", (CardInstance("mana", "card", "p2"),), "p2", kind=ZoneKind.MANA),
+                ZoneState("deck", (), "p2", kind=ZoneKind.DECK),
             ), "p1",
         )
         defaults = dict(
