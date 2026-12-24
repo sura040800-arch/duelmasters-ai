@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
 from duelmasters_ai.rules import DecisionStatus
 from duelmasters_ai.rules.mana_charge import perform_mana_charge
 
@@ -11,10 +11,10 @@ class ManaChargeMovementTests(unittest.TestCase):
         self.state = GameState(
             players=(PlayerState("p1"), PlayerState("p2")),
             zones=(
-                ZoneState("hand-p1", (self.card,), "p1"),
-                ZoneState("mana-p1", (), "p1"),
-                ZoneState("hand-p2", (), "p2"),
-                ZoneState("mana-p2", (), "p2"),
+                ZoneState("hand-p1", (self.card,), "p1", ZoneKind.HAND),
+                ZoneState("mana-p1", (), "p1", ZoneKind.MANA),
+                ZoneState("hand-p2", (), "p2", ZoneKind.HAND),
+                ZoneState("mana-p2", (), "p2", ZoneKind.MANA),
             ),
             active_player_id="p1",
         )
