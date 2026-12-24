@@ -107,7 +107,7 @@ class QuaonGerdoOfficialRecipeTests(unittest.TestCase):
                         CardInstance(instance_id, card_id, "p1")
                         for instance_id, card_id in zip(self.card_ids, duplicate_ids)
                     ),
-                    "p1",
+                    "p1", ZoneKind.GRAVEYARD,
                 ),
                 self.state.zones[1],
             ),
