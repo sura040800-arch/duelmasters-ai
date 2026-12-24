@@ -1,4 +1,4 @@
-"""Shield-break sequencing from Comprehensive Game Rules Ver.1.54, 509.1-509.5.
+"""Shield-break sequencing from Comprehensive Game Rules Ver.1.55, 509.1-509.5.
 
 All card abilities, shield identities, and trigger declarations are supplied as verified facts.
 """
@@ -7,7 +7,7 @@ from enum import Enum
 
 from .status import DecisionStatus, RuleDecision
 
-SOURCE = "総合ゲームルール Ver.1.54 509.1-509.5"
+SOURCE = "総合ゲームルール Ver.1.55 509.1-509.5"
 
 
 class ShieldBreakPhase(str, Enum):
@@ -65,6 +65,50 @@ class ShieldBreakFlow:
                                self.shield_count_at_start, chosen_break_count,
                                tuple(shield_ids), 0), _legal(
             "ブレイク数と対象シールドを確定しました")
+
+    def choose_quaon_gerdo_world_breaker(
+        self,
+        *,
+        shield_ids: tuple[str, ...],
+        shield_list_verified: bool,
+        world_breaker_text_verified: bool,
+        world_breaker_selected: bool,
+        competing_breaker_choice_resolved: bool,
+    ):
+        """Select every current opposing shield for Quaon Gerdo's World Breaker.
+
+        The caller must verify the printed keyword and that World Breaker is
+        the selected breaker ability under 509.2c. The exact current shield
+        identities are required; no guessed count or partial selection is
+        accepted.
+        """
+        if self.phase is not ShieldBreakPhase.CHOOSE_SHIELDS:
+            return self, _unknown("ワールド・ブレイカーを選択する段階ではありません")
+        flags = (
+            shield_list_verified,
+            world_breaker_text_verified,
+            world_breaker_selected,
+            competing_breaker_choice_resolved,
+        )
+        if any(type(flag) is not bool for flag in flags) or not all(flags):
+            return self, _unknown(
+                "公式ワールド・ブレイカー能力、選択状態、他のブレイカー能力との選択、シールド一覧の確認が完了していません"
+            )
+        if (
+            not isinstance(shield_ids, tuple)
+            or any(not isinstance(value, str) or not value.strip() for value in shield_ids)
+            or len(shield_ids) != self.shield_count_at_start
+            or len(set(shield_ids)) != len(shield_ids)
+        ):
+            return self, _unknown(
+                "ワールド・ブレイカーでは相手の現在のシールド全てを一意に指定する必要があります"
+            )
+        return self.choose_breaker(
+            breaker_abilities_verified=True,
+            chosen_break_count=self.shield_count_at_start,
+            shield_ids=shield_ids,
+            shield_selection_verified=True,
+        )
 
     def collect_pre_break_triggers(self, *, detection_complete: bool, count: int):
         if self.phase is not ShieldBreakPhase.PRE_BREAK_TRIGGERS:
