@@ -2,7 +2,7 @@
 
 This is an integration boundary for the ordinary mana-charge action only.
 It checks the turn cursor and active player, then delegates the actual
-immutable zone move to the Ver.1.54 baseline implementation. It does not
+immutable zone move to the Ver.1.55 baseline implementation. It does not
 infer replacement effects, card identity, or civilization classification.
 """
 from __future__ import annotations
@@ -42,7 +42,7 @@ def execute_mana_charge_action(
     from duelmasters_ai.game.turn import TurnStep
     from .mana_charge import perform_mana_charge
 
-    source = "総合ゲームルール Ver.1.54 500.1, 503.1-503.2"
+    source = "総合ゲームルール Ver.1.55 500.1, 503.1-503.2"
 
     def stop(status: DecisionStatus, reason: str) -> ManaChargeActionResult:
         return ManaChargeActionResult(RuleDecision(status, reason, source),
