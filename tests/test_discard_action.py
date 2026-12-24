@@ -101,6 +101,20 @@ class DiscardActionTests(unittest.TestCase):
         result = self.discard(state=empty, selected_card_instance_id="h1")
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
 
+    def test_wrong_zone_kinds_are_rejected(self):
+        wrong = GameState(
+            self.state.players,
+            (
+                ZoneState("p2-hand", self.state.zones[0].cards, "p2",
+                          kind=ZoneKind.DECK),
+                ZoneState("p2-grave", (), "p2", kind=ZoneKind.HAND),
+            ),
+            "p1",
+        )
+        result = self.discard(state=wrong)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, wrong)
+
     def test_invalid_zone_ownership_is_rejected(self):
         bad = GameState(
             self.state.players,
