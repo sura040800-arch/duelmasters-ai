@@ -704,6 +704,7 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
             composition_id="quon-1",
             battle_zone_id="battle",
             event_kind="leave_battle_zone",
+            whole_element_departure_verified=True,
             graveyard_zone_id="p1-graveyard",
             deck_zone_id="p1-deck",
             selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
@@ -728,6 +729,7 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
             composition_id="quon-1",
             battle_zone_id="battle",
             event_kind="leave_battle_zone",
+            whole_element_departure_verified=True,
             graveyard_zone_id="p1-graveyard",
             deck_zone_id="p1-deck",
             selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
@@ -808,6 +810,7 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
             composition_id="quon-1",
             battle_zone_id="battle",
             event_kind="leave_battle_zone",
+            whole_element_departure_verified=True,
             graveyard_zone_id="p1-graveyard",
             deck_zone_id="p1-deck",
             selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
@@ -827,6 +830,7 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
             composition_id="quon-1",
             battle_zone_id="battle",
             event_kind="leave_battle_zone",
+            whole_element_departure_verified=True,
             graveyard_zone_id="p2-graveyard",
             deck_zone_id="p1-deck",
             selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
@@ -846,6 +850,7 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
             composition_id="quon-1",
             battle_zone_id="battle",
             event_kind="leave_battle_zone",
+            whole_element_departure_verified=True,
             graveyard_zone_id="p1-graveyard",
             deck_zone_id="p1-deck",
             selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
@@ -883,7 +888,7 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
         registered = self.register()
         base = dict(
             player_id="p1", composition_id="quon-1", battle_zone_id="battle",
-            event_kind="leave_battle_zone", graveyard_zone_id="p1-graveyard",
+            event_kind="leave_battle_zone", whole_element_departure_verified=True, graveyard_zone_id="p1-graveyard",
             deck_zone_id="p1-deck",
             selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
             leave_or_loss_event_confirmed=True,
@@ -921,7 +926,7 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
     def test_replacement_rejects_missing_or_wrong_game_state_without_exception(self):
         args = dict(
             player_id="p1", composition_id="quon-1", battle_zone_id="battle",
-            event_kind="leave_battle_zone", graveyard_zone_id="p1-graveyard",
+            event_kind="leave_battle_zone", whole_element_departure_verified=True, graveyard_zone_id="p1-graveyard",
             deck_zone_id="p1-deck",
             selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
             leave_or_loss_event_confirmed=True,
