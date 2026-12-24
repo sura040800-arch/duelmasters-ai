@@ -75,6 +75,28 @@ class ManaChargeMovementTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, unverified)
 
+    def test_wrong_zone_kinds_stop_without_mutation(self):
+        wrong_kinds = GameState(
+            players=self.state.players,
+            zones=(
+                ZoneState("hand-p1", (self.card,), "p1", ZoneKind.DECK),
+                ZoneState("mana-p1", (), "p1", ZoneKind.HAND),
+            ),
+            active_player_id="p1",
+        )
+        result = perform_mana_charge(
+            wrong_kinds, **self.args, is_multicolor_card=False
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, wrong_kinds)
+
+    def test_non_boolean_multicolor_fact_fails_closed(self):
+        result = perform_mana_charge(
+            self.state, **self.args, is_multicolor_card="false"
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
     def test_card_must_exist_in_hand(self):
         args = dict(self.args, card_instance_id="missing")
         result = perform_mana_charge(self.state, **args, is_multicolor_card=False)
