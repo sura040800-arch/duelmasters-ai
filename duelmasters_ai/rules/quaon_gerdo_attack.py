@@ -97,6 +97,14 @@ def plan_quaon_gerdo_attack_ability(
     deck = zones.get(deck_zone_id)
     if any(zone is None for zone in (battle, hand, mana, deck)):
         return stop(DecisionStatus.UNKNOWN, "必要なゾーンがゲーム状態に存在しません")
+    from duelmasters_ai.game.state import ZoneKind
+    if (
+        battle.kind is not ZoneKind.BATTLE
+        or hand.kind is not ZoneKind.HAND
+        or mana.kind is not ZoneKind.MANA
+        or deck.kind is not ZoneKind.DECK
+    ):
+        return stop(DecisionStatus.UNKNOWN, "バトルゾーン・手札・マナゾーン・山札の公式ゾーン種別が一致しません")
     if hand.owner_id != opponent_id or mana.owner_id != opponent_id or deck.owner_id != opponent_id:
         return stop(DecisionStatus.ILLEGAL, "相手自身の手札・マナゾーン・山札を指定する必要があります")
 
