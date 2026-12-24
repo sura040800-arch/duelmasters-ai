@@ -139,7 +139,10 @@ class BattleZoneEntryTriggerTests(unittest.TestCase):
     def test_composed_element_ability_uses_one_effective_source_identity(self):
         candidate = self.candidate(
             source_card_instance_id="component-a",
+            ability=AbilityDefinition("ability-1", "quaon-gerdo-combined", AbilityKind.TRIGGERED, "出た時、カードを1枚引く。"),
             source_element_id="quaon-composition-1",
+            source_element_face_id="quaon-gerdo-combined",
+            source_element_identity_verified=True,
         )
         event = self.event(entered_card_instance_ids=(
             "component-a", "component-b", "component-c", "component-d",
@@ -157,7 +160,10 @@ class BattleZoneEntryTriggerTests(unittest.TestCase):
         candidates = tuple(
             self.candidate(
                 source_card_instance_id=component_id,
+                ability=AbilityDefinition("ability-1", "quaon-gerdo-combined", AbilityKind.TRIGGERED, "出た時、カードを1枚引く。"),
                 source_element_id="quaon-composition-1",
+                source_element_face_id="quaon-gerdo-combined",
+                source_element_identity_verified=True,
             )
             for component_id in ("component-a", "component-b", "component-c", "component-d")
         )
@@ -167,6 +173,22 @@ class BattleZoneEntryTriggerTests(unittest.TestCase):
         result = self.collect(candidates, event=event)
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.queue.triggers, ())
+
+    def test_composed_source_requires_verified_identity_and_effective_face(self):
+        base = dict(
+            ability=AbilityDefinition("ability-1", "quaon-gerdo-combined", AbilityKind.TRIGGERED, "出た時、カードを1枚引く。"),
+            source_card_instance_id="component-a",
+            source_element_id="quaon-composition-1",
+            source_element_face_id="quaon-gerdo-combined",
+        )
+        for changes in (
+            {"source_element_identity_verified": False},
+            {"source_element_face_id": "dimension-spell-face", "source_element_identity_verified": True},
+        ):
+            candidate = self.candidate(**{**base, **changes})
+            result = self.collect((candidate,))
+            self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+            self.assertEqual(result.queue.triggers, ())
 
     def test_duplicate_candidate_does_not_partially_mutate_queue(self):
         candidate = self.candidate()
