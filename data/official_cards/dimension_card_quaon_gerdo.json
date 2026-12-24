@@ -16,7 +16,15 @@
       "civilization": "闇",
       "cost": 666,
       "power": 666666,
-      "source_text": "自分の墓地に《久遠の本質の光芒》、《久遠の本質の湧水》、《久遠の本質の燎火》、《久遠の本質の霊脈》が揃っていれば、合体させ、[dd01]支払って《境界主クゥオーン・ゲルド》を召喚してもよい。"
+      "source_text": "自分の墓地に《久遠の本質の光芒》、《久遠の本質の湧水》、《久遠の本質の燎火》、《久遠の本質の霊脈》が揃っていれば、合体させ、[dd01]支払って《境界主クゥオーン・ゲルド》を召喚してもよい。",
+      "tribe_display": "???",
+      "abilities": [
+        "自分の墓地に《久遠の本質の光芒》、《久遠の本質の湧水》、《久遠の本質の燎火》、《久遠の本質の霊脈》が揃っていれば、合体させ、[dd01]支払って《境界主クゥオーン・ゲルド》を召喚してもよい。",
+        "ワールド・ブレイカー",
+        "このクリーチャーは、出たターンに相手プレイヤーを攻撃できる。",
+        "このクリーチャーが攻撃する時、相手は、自身のエレメントを１つと、手札とマナゾーンにある自身のカードを１枚ずつ選び、それらを好きな順序で山札の下に置く。",
+        "このクリーチャーが離れる時または自分がゲームに負ける時、かわりに自分の墓地にあるカードを４枚、シャッフルして山札の下に置いてもよい。"
+      ]
     },
     "printings": [
       {
@@ -40,7 +48,9 @@
             ]
           }
         },
-        "illustrator": "Kutay"
+        "illustrator": "Kutay",
+        "official_page_catalog_number": "㊙1/㊙24",
+        "official_page_rarity_label": "SPR"
       },
       {
         "official_print_id": "dm26rp4-SPR002",
@@ -63,7 +73,9 @@
             ]
           }
         },
-        "illustrator": "douzen"
+        "illustrator": "douzen",
+        "official_page_catalog_number": "SPR2/SPR5",
+        "official_page_rarity_label": "SPR"
       },
       {
         "official_print_id": "dm26rp4-SEC002",
@@ -86,7 +98,9 @@
             ]
           }
         },
-        "illustrator": "Kutay"
+        "illustrator": "Kutay",
+        "official_page_catalog_number": "㊙2/㊙24",
+        "official_page_rarity_label": "SPR"
       },
       {
         "official_print_id": "dm26rp4-SPR003",
@@ -109,7 +123,9 @@
             ]
           }
         },
-        "illustrator": "douzen"
+        "illustrator": "douzen",
+        "official_page_catalog_number": "SPR3/SPR5",
+        "official_page_rarity_label": "SPR"
       },
       {
         "official_print_id": "dm26rp4-SEC003",
@@ -132,7 +148,9 @@
             ]
           }
         },
-        "illustrator": "Kutay"
+        "illustrator": "Kutay",
+        "official_page_catalog_number": "㊙3/㊙24",
+        "official_page_rarity_label": "SPR"
       },
       {
         "official_print_id": "dm26rp4-SPR004",
@@ -155,7 +173,9 @@
             ]
           }
         },
-        "illustrator": "douzen"
+        "illustrator": "douzen",
+        "official_page_catalog_number": "SPR4/SPR5",
+        "official_page_rarity_label": "SPR"
       },
       {
         "official_print_id": "dm26rp4-SEC004",
@@ -178,7 +198,9 @@
             ]
           }
         },
-        "illustrator": "Kutay"
+        "illustrator": "Kutay",
+        "official_page_catalog_number": "㊙4/㊙24",
+        "official_page_rarity_label": "SPR"
       },
       {
         "official_print_id": "dm26rp4-SPR005",
@@ -201,9 +223,12 @@
             ]
           }
         },
-        "illustrator": "douzen"
+        "illustrator": "douzen",
+        "official_page_catalog_number": "SPR5/SPR5",
+        "official_page_rarity_label": "SPR"
       }
-    ]
+    ],
+    "source_page_interpretation": "各公式詳細ページの見出しはSEC印刷を㊙n/㊙24、SPR印刷をSPRn/SPR5として区別する。一方、詳細欄の「レアリティ」表示はSEC印刷ページでもSPRとなっているため、SEC/SPRの印刷区分はレアリティ欄から推定せず、公式印刷IDと見出しの収録番号で照合する。"
   },
   "trust_boundary": {
     "note": "This reviewed index is source documentation and a checked-in data record, not a cryptographic signature, live retrieval proof, or runtime authorization token. Do not promote a caller-created CardFaceDefinition or authorize a game action from this JSON alone.",
