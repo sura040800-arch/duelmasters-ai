@@ -197,3 +197,44 @@ def _legal(reason):
 
 def _unknown(reason):
     return RuleDecision(DecisionStatus.UNKNOWN, reason, SOURCE)
+
+
+def prepare_quaon_gerdo_shield_break(
+    *,
+    attack_target_unchanged: bool,
+    defender_shield_ids: tuple[str, ...],
+    shield_list_verified: bool,
+    world_breaker_text_verified: bool,
+    world_breaker_selected: bool,
+    competing_breaker_choice_resolved: bool,
+) -> tuple[ShieldBreakFlow, RuleDecision]:
+    """Connect Quaon Gerdo's direct-attack check to its World Breaker selection.
+
+    The current verified shield identities determine the count. With zero
+    shields, the ordinary direct-attack win path is returned. Otherwise,
+    every shield must be selected for the World Breaker break.
+    """
+    if (
+        not isinstance(defender_shield_ids, tuple)
+        or any(not isinstance(value, str) or not value.strip()
+               for value in defender_shield_ids)
+        or len(defender_shield_ids) != len(set(defender_shield_ids))
+    ):
+        return ShieldBreakFlow(), _unknown("相手のシールド一覧が不正または重複しています")
+
+    flow, decision = ShieldBreakFlow().check_direct_attack(
+        attack_target_unchanged=attack_target_unchanged,
+        defender_shield_count_verified=shield_list_verified,
+        defender_shield_count=len(defender_shield_ids),
+    )
+    if decision.status is not DecisionStatus.LEGAL:
+        return flow, decision
+    if flow.phase is ShieldBreakPhase.DIRECT_ATTACK_WIN:
+        return flow, decision
+    return flow.choose_quaon_gerdo_world_breaker(
+        shield_ids=defender_shield_ids,
+        shield_list_verified=shield_list_verified,
+        world_breaker_text_verified=world_breaker_text_verified,
+        world_breaker_selected=world_breaker_selected,
+        competing_breaker_choice_resolved=competing_breaker_choice_resolved,
+    )
