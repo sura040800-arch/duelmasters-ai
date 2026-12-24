@@ -40,9 +40,10 @@ def execute_normal_draw(
     """Resolve the ordinary draw step, or the official first-player skip."""
     from dataclasses import replace
     from duelmasters_ai.game.turn import TurnStep
+    from duelmasters_ai.game.state import ZoneKind
     from .status import RuleDecision
 
-    source = "総合ゲームルール Ver.1.54 500.1, 500.6, 502.1, 114.1-114.6a"
+    source = "総合ゲームルール Ver.1.55 500.1, 500.6, 502.1, 114.1-114.6a"
 
     def stop(status: DecisionStatus, reason: str) -> DrawActionResult:
         return DrawActionResult(RuleDecision(status, reason, source), game_state, 0)
@@ -73,6 +74,8 @@ def execute_normal_draw(
     deck, hand = zones.get(deck_zone_id), zones.get(hand_zone_id)
     if deck is None or hand is None:
         return stop(DecisionStatus.UNKNOWN, "山札または手札ゾーンを特定できません")
+    if deck.kind is not ZoneKind.DECK or hand.kind is not ZoneKind.HAND:
+        return stop(DecisionStatus.UNKNOWN, "移動元が山札、移動先が手札であることを公式ゾーン種別で確認できません")
     if deck.owner_id != player_id or hand.owner_id != player_id:
         return stop(DecisionStatus.ILLEGAL, "自分の山札から自分の手札へのドローではありません")
     if deck_zone_id == hand_zone_id:
