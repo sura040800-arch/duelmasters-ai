@@ -1,7 +1,9 @@
 """Dimension Card characteristic views grounded in Ver.1.55 823 and official Q&A 49932-49933.
 
-These projections expose card types, civilizations, and the officially defined standalone card name. They do not
-authorize execution, infer costs/names/tribes, pay mana, or assemble cards.
+These public helpers currently fail closed. CardFaceDefinition validates only
+shape; it does not prove that a face came from an authoritative Takara Tomy
+card record or bind both faces to one physical card. Until that provenance
+boundary exists, marker-only synthetic faces must not drive game characteristics.
 """
 from .card_definition import CardFaceDefinition
 from .static_continuous_effects import ElementCharacteristics
@@ -62,25 +64,8 @@ def project_dimension_card_in_zone(
     spell_face: CardFaceDefinition,
     cell_face: CardFaceDefinition,
 ) -> ElementCharacteristics | None:
-    """Q&A 49932: as a card in a zone, expose both spell and cell characteristics.
-
-    The official Q&A explicitly confirms that a Dimension Card in the graveyard
-    counts as a spell and has the cell-side civilization too (e.g. Fire).
-    Only types/civilizations are projected here; ambiguous characteristics such
-    as cost, name, and tribes are deliberately not guessed.
-    """
-    if not _valid_face(spell_face) or not _valid_face(cell_face):
-        return None
-    if spell_face.face_id == cell_face.face_id:
-        return None
-    if DIMENSION_SPELL not in spell_face.card_types or DIMENSION_CELL not in cell_face.card_types:
-        return None
-    return _projection(
-        instance_id,
-        zone_id,
-        card_types=tuple(dict.fromkeys(spell_face.card_types + cell_face.card_types)),
-        civilizations=tuple(dict.fromkeys(spell_face.civilizations + cell_face.civilizations)),
-    )
+    """Q&A 49932 facts are known, but supplied face identity is not trusted."""
+    return None
 
 
 def project_dimension_card_name(
@@ -88,14 +73,8 @@ def project_dimension_card_name(
     spell_face: CardFaceDefinition,
     cell_face: CardFaceDefinition,
 ) -> str | None:
-    """Q&A 49933: a standalone Dimension Card is named by its Spell side only."""
-    if not _valid_face(spell_face) or not _valid_face(cell_face):
-        return None
-    if DIMENSION_SPELL not in spell_face.card_types or DIMENSION_CELL not in cell_face.card_types:
-        return None
-    if spell_face.face_id == cell_face.face_id:
-        return None
-    return spell_face.name
+    """Q&A 49933 names the Spell side; identity provenance is still required."""
+    return None
 
 
 def project_dimension_spell_face(
@@ -104,14 +83,8 @@ def project_dimension_spell_face(
     *,
     spell_face: CardFaceDefinition,
 ) -> ElementCharacteristics | None:
-    """823.1a: when treated as the Dimension Spell, use spell-face traits only."""
-    if not _valid_face(spell_face) or DIMENSION_SPELL not in spell_face.card_types:
-        return None
-    return _projection(
-        instance_id, zone_id,
-        card_types=spell_face.card_types,
-        civilizations=spell_face.civilizations,
-    )
+    """823.1a projection awaits trusted official face provenance."""
+    return None
 
 
 def project_dimension_combined_face(
@@ -120,11 +93,5 @@ def project_dimension_combined_face(
     *,
     combined_face: CardFaceDefinition,
 ) -> ElementCharacteristics | None:
-    """823.2a: the assembled card has only the combined face's characteristics."""
-    if not _valid_face(combined_face):
-        return None
-    return _projection(
-        instance_id, zone_id,
-        card_types=combined_face.card_types,
-        civilizations=combined_face.civilizations,
-    )
+    """823.2a projection awaits trusted official combined-face provenance."""
+    return None
