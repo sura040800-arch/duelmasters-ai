@@ -1,6 +1,6 @@
 """Game-state data structures."""
 
-from .state import AuraAttachment, CardComposition, CardInstance, CardLink, CastleFortification, CrossgearAttachment, WeaponAttachment, GameState, PlayerState, ZoneState
+from .state import AuraAttachment, CardComposition, CardInstance, CardLink, CastleFortification, CrossgearAttachment, WeaponAttachment, GameState, PlayerState, ZoneKind, ZoneState
 from .card_definition import AbilityDefinition, AbilityKind, CardCatalog, CardDefinition, CardFaceDefinition
 from .dimension_card_characteristics import (project_dimension_card_in_zone, project_dimension_card_name, project_dimension_spell_face, project_dimension_combined_face)
 from .tamaseed_creature_characteristics import (BoardElementSnapshot, JashinTeioConditionResult, evaluate_jashin_teio_creature_condition, project_tamaseed_creature_characteristics, project_tamaseed_static_characteristics)
@@ -11,7 +11,7 @@ from .static_continuous_effects import (CharacteristicCheckTiming, ElementCharac
 from .turn import TURN_STEP_ORDER, TurnCursor, TurnStep
 
 __all__ = [
-    "AuraAttachment", "CardComposition", "CardInstance", "CardLink", "CastleFortification", "CrossgearAttachment", "WeaponAttachment", "GameState", "PlayerState", "ZoneState",
+    "AuraAttachment", "CardComposition", "CardInstance", "CardLink", "CastleFortification", "CrossgearAttachment", "WeaponAttachment", "GameState", "PlayerState", "ZoneKind", "ZoneState",
     "AbilityDefinition", "AbilityKind", "CardCatalog", "CardDefinition", "CardFaceDefinition",
     "BoardElementSnapshot", "JashinTeioConditionResult", "evaluate_jashin_teio_creature_condition", "project_tamaseed_creature_characteristics", "project_tamaseed_static_characteristics",
     "project_dimension_card_in_zone", "project_dimension_card_name", "project_dimension_spell_face", "project_dimension_combined_face",
