@@ -170,8 +170,8 @@ def tap_declared_quaon_gerdo_attacker(
         or len(set(families)) != 4
     ):
         return stop(DecisionStatus.UNKNOWN, "公式指定4種類の物理カードが1枚ずつ揃っていません")
-    if any(card.owner_id != player_id for card in component_cards):
-        return stop(DecisionStatus.UNKNOWN, "合体構成カードの所有者を確認できません")
+    # Physical ownership is not the same as current control; the verified
+    # composition.controller_id is the attack controller for this Element.
     if any(card.tapped for card in component_cards):
         return stop(DecisionStatus.ILLEGAL, "合体エレメントは既にタップされています")
 
