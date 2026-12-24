@@ -53,7 +53,7 @@ def main() -> None:
         })
 
     (OUTPUT / "manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n",
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     print(f"Fetched and matched {len(manifest)} official print pages (24 card-information blocks).")
