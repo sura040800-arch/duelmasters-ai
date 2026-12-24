@@ -144,7 +144,7 @@ class WeaponActionTests(unittest.TestCase):
     def test_single_weapon_with_replacement_effect_fails_closed(self):
         state = GameState(self.state.players, (
             ZoneState("battle", (self.weapon,), ZoneKind.BATTLE),
-            ZoneState("graveyard", (), ZoneKind.GRAVEYARD),
+            ZoneState("graveyard", (), "p1", ZoneKind.GRAVEYARD),
             ZoneState("superdim", (), "p1", ZoneKind.SUPER_DIMENSION),
         ), "p1")
         result = resolve_single_weapon_state_based_action(
@@ -158,7 +158,7 @@ class WeaponActionTests(unittest.TestCase):
         state = GameState(self.state.players, (
             ZoneState("battle", (self.weapon, self.host), "p1", ZoneKind.BATTLE),
             ZoneState("graveyard", (), ZoneKind.GRAVEYARD),
-            ZoneState("superdim", (), ZoneKind.SUPER_DIMENSION),
+            ZoneState("superdim", (), "p1", ZoneKind.SUPER_DIMENSION),
         ), "p1", weapon_attachments=(WeaponAttachment("weapon", "host"),))
         result = resolve_single_weapon_state_based_action(
             state, weapon_instance_id="weapon", battle_zone_id="battle",
