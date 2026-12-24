@@ -9,6 +9,7 @@ from duelmasters_ai.rules.dimension_cards import (
     DimensionAssemblyRecipe, DimensionComponent, validate_dimension_assembly,
     quaon_gerdo_assembly_recipe, validate_quaon_gerdo_assembly,
     register_quaon_gerdo_composition, plan_quaon_gerdo_leave_replacement,
+    apply_quaon_gerdo_leave_replacement,
     execute_quaon_gerdo_assembly,
     discover_quaon_gerdo_effective_triggered_abilities,
     QUAON_GERDO_COMBINED_DEFINITION, QUAON_GERDO_COMBINED_FACE,
@@ -718,6 +719,67 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
         self.assertEqual(registered.game_state.revision, 1)
         self.assertEqual(len(registered.game_state.zones[1].cards), 4)
         self.assertEqual(registered.game_state.zones[2].cards, ())
+
+    def test_leave_replacement_applies_shuffle_bottom_and_cancels_event(self):
+        registered = self.register()
+        plan = plan_quaon_gerdo_leave_replacement(
+            registered.game_state,
+            player_id="p1",
+            composition_id="quon-1",
+            battle_zone_id="battle",
+            event_kind="leave_battle_zone",
+            graveyard_zone_id="p1-graveyard",
+            deck_zone_id="p1-deck",
+            selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
+            leave_or_loss_event_confirmed=True,
+            printed_replacement_ability_checked=True,
+            battle_zone_identity_checked=True,
+            graveyard_zone_identity_checked=True,
+            deck_zone_identity_checked=True,
+        )
+        result = apply_quaon_gerdo_leave_replacement(
+            registered.game_state, plan=plan,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertTrue(result.event_replaced)
+        self.assertEqual(set(result.shuffled_card_instance_ids), {"g0", "g1", "g2", "g3"})
+        self.assertEqual(
+            tuple(card.instance_id for card in result.game_state.zones[2].cards[-4:]),
+            result.shuffled_card_instance_ids,
+        )
+        self.assertEqual(result.game_state.zones[1].cards, ())
+        self.assertEqual(result.game_state.zones[0].cards, registered.game_state.zones[0].cards)
+        self.assertEqual(result.game_state.compositions, registered.game_state.compositions)
+        self.assertEqual(result.game_state.revision, registered.game_state.revision + 1)
+
+    def test_leave_replacement_rejects_stale_plan_without_mutation(self):
+        registered = self.register()
+        plan = plan_quaon_gerdo_leave_replacement(
+            registered.game_state,
+            player_id="p1",
+            composition_id="quon-1",
+            battle_zone_id="battle",
+            event_kind="player_loses_game",
+            graveyard_zone_id="p1-graveyard",
+            deck_zone_id="p1-deck",
+            selected_graveyard_instance_ids=("g0", "g1", "g2", "g3"),
+            leave_or_loss_event_confirmed=True,
+            printed_replacement_ability_checked=True,
+            battle_zone_identity_checked=True,
+            graveyard_zone_identity_checked=True,
+            deck_zone_identity_checked=True,
+        )
+        changed = GameState(
+            registered.game_state.players,
+            registered.game_state.zones,
+            registered.game_state.active_player_id,
+            revision=registered.game_state.revision + 1,
+            compositions=registered.game_state.compositions,
+        )
+        result = apply_quaon_gerdo_leave_replacement(changed, plan=plan)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, changed)
+        self.assertFalse(result.event_replaced)
 
     def test_leave_replacement_requires_four_distinct_cards_in_own_graveyard(self):
         registered = self.register()
