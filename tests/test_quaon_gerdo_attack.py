@@ -313,5 +313,110 @@ class QuaonGerdoAttackPreflightTests(unittest.TestCase):
         self.assertEqual(result.game_state, self.state)
 
 
+    def test_composed_element_resolution_moves_all_six_cards_atomically(self):
+        from duelmasters_ai.rules.quaon_gerdo_attack import resolve_quaon_gerdo_attack_ability
+
+        component_ids = ("q1", "q2", "q3", "q4")
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState(
+                    "battle",
+                    tuple(CardInstance(i, f"cell-{i}", "p2") for i in component_ids),
+                    None, kind=ZoneKind.BATTLE,
+                ),
+                self.state.zones[1],
+                self.state.zones[2],
+                ZoneState("p2-deck", (CardInstance("top", "card", "p2"),), "p2", kind=ZoneKind.DECK),
+            ),
+            "p1",
+            compositions=(CardComposition(
+                "quaon-element", "dimension_super_creature", component_ids,
+                effective_face_id="quaon-combined", controller_id="p2",
+            ),),
+        )
+        order = ("hand", "q3", "q1", "mana", "q4", "q2")
+        result = resolve_quaon_gerdo_attack_ability(
+            state,
+            opponent_id="p2",
+            battle_zone_id="battle",
+            hand_zone_id="p2-hand",
+            mana_zone_id="p2-mana",
+            deck_zone_id="p2-deck",
+            selected_element_instance_id="q1",
+            selected_hand_instance_id="hand",
+            selected_mana_instance_id="mana",
+            bottom_deck_order=("element", "hand", "mana"),
+            selected_element_composition_id="quaon-element",
+            bottom_deck_order_card_instance_ids=order,
+            attack_trigger_confirmed=True,
+            official_card_text_checked=True,
+            zone_identities_checked=True,
+            selected_element_type_verified=True,
+            effect_resolution_complete=True,
+            destination_rule_checked=True,
+            replacement_effects_checked=True,
+            no_replacement_applies=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        deck = next(z for z in result.game_state.zones if z.zone_id == "p2-deck")
+        self.assertEqual(
+            tuple(card.instance_id for card in deck.cards),
+            ("top",) + order,
+        )
+        self.assertEqual(result.game_state.compositions, ())
+        self.assertEqual(state.revision, 0)
+        self.assertEqual(result.game_state.revision, 1)
+        for zone_id in ("battle", "p2-hand", "p2-mana"):
+            zone = next(z for z in result.game_state.zones if z.zone_id == zone_id)
+            self.assertEqual(zone.cards, ())
+
+    def test_composed_element_resolution_stops_if_replacement_unknown(self):
+        from duelmasters_ai.rules.quaon_gerdo_attack import resolve_quaon_gerdo_attack_ability
+
+        component_ids = ("q1", "q2", "q3", "q4")
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState(
+                    "battle",
+                    tuple(CardInstance(i, f"cell-{i}", "p2") for i in component_ids),
+                    None, kind=ZoneKind.BATTLE,
+                ),
+                self.state.zones[1],
+                self.state.zones[2],
+                self.state.zones[3],
+            ),
+            "p1",
+            compositions=(CardComposition(
+                "quaon-element", "dimension_super_creature", component_ids,
+                effective_face_id="quaon-combined", controller_id="p2",
+            ),),
+        )
+        result = resolve_quaon_gerdo_attack_ability(
+            state,
+            opponent_id="p2",
+            battle_zone_id="battle",
+            hand_zone_id="p2-hand",
+            mana_zone_id="p2-mana",
+            deck_zone_id="p2-deck",
+            selected_element_instance_id="q1",
+            selected_hand_instance_id="hand",
+            selected_mana_instance_id="mana",
+            bottom_deck_order=("element", "hand", "mana"),
+            selected_element_composition_id="quaon-element",
+            bottom_deck_order_card_instance_ids=("q1", "q2", "q3", "q4", "hand", "mana"),
+            attack_trigger_confirmed=True,
+            official_card_text_checked=True,
+            zone_identities_checked=True,
+            selected_element_type_verified=True,
+            effect_resolution_complete=True,
+            destination_rule_checked=True,
+            replacement_effects_checked=False,
+            no_replacement_applies=False,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
 if __name__ == "__main__":
     unittest.main()
