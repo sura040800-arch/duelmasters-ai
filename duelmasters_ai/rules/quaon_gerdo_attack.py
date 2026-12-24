@@ -263,11 +263,33 @@ def resolve_quaon_gerdo_attack_ability(
     )
     if plan.decision.status is not DecisionStatus.LEGAL:
         return QuaonGerdoAttackResolution(plan.decision, game_state)
-    if len(plan.selected_element_card_instance_ids) != 1:
-        return stop(
-            DecisionStatus.UNKNOWN,
-            "複数カード構成エレメントの同時離脱・山札下移動処理は専用の原子的移動器に未接続です",
+    if len(plan.selected_element_card_instance_ids) > 1:
+        from .card_resolution import move_composed_element_and_two_cards_to_deck_bottom
+        moved_composition = move_composed_element_and_two_cards_to_deck_bottom(
+            game_state,
+            player_id=opponent_id,
+            composition_id=selected_element_composition_id,
+            representative_element_instance_id=selected_element_instance_id,
+            battle_zone_id=battle_zone_id,
+            hand_card_instance_id=selected_hand_instance_id,
+            hand_zone_id=hand_zone_id,
+            mana_card_instance_id=selected_mana_instance_id,
+            mana_zone_id=mana_zone_id,
+            deck_zone_id=deck_zone_id,
+            bottom_order_card_instance_ids=plan.bottom_deck_card_order,
+            resolution_complete=True,
+            destination_rule_checked=destination_rule_checked,
+            movement_authorization_checked=True,
+            movement_authorized=True,
+            replacement_effects_checked=replacement_effects_checked,
+            no_replacement_applies=no_replacement_applies,
+            zone_identities_checked=zone_identities_checked,
         )
+        return QuaonGerdoAttackResolution(
+            moved_composition.decision, moved_composition.game_state
+        )
+    if len(plan.selected_element_card_instance_ids) != 1:
+        return stop(DecisionStatus.UNKNOWN, "選択エレメントの構成カードを確認できません")
 
     role_to_id = {
         "element": selected_element_instance_id,
