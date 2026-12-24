@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game.state import CardComposition, CardInstance, GameState, PlayerState, ZoneState
+from duelmasters_ai.game.state import CardComposition, CardInstance, GameState, PlayerState, ZoneKind, ZoneState
 from duelmasters_ai.rules.attack_action import tap_declared_attacker, tap_declared_quaon_gerdo_attacker
 from duelmasters_ai.rules.attack_declaration import AttackDeclaration
 from duelmasters_ai.rules.status import DecisionStatus
@@ -99,9 +99,7 @@ class AttackActionTests(unittest.TestCase):
         )
         state = GameState(
             self.state.players,
-            (ZoneState("battle-p1", cards, None, __import__(
-                "duelmasters_ai.game.state", fromlist=["ZoneKind"]
-            ).ZoneKind.BATTLE),),
+            (ZoneState("battle-p1", cards, None, ZoneKind.BATTLE),),
             "p1",
             compositions=(composition,),
         )
