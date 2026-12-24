@@ -56,14 +56,14 @@ class FortressActionTests(unittest.TestCase):
         self.assertEqual(r.decision.status, DecisionStatus.ILLEGAL)
     def test_multi_face_fortress_uses_only_recorded_active_face(self):
         multi = CardDefinition("fortress-def", (CardFaceDefinition("fortress", "要塞面", ("フォートレス",)), CardFaceDefinition("creature", "龍解後", ("クリーチャー",))))
-        state = GameState(self.state.players, (ZoneState("superdim", (CardInstance("fortress", "fortress-def", "p1", current_face_id="creature"),), "p1", ZoneKind.SUPER_DIMENSION), ZoneState("battle", (), None)), "p1")
+        state = GameState(self.state.players, (ZoneState("superdim", (CardInstance("fortress", "fortress-def", "p1", current_face_id="creature"),), "p1", ZoneKind.SUPER_DIMENSION), ZoneState("battle", (), None, ZoneKind.BATTLE)), "p1")
         result = deploy_dragheart_fortress(state, card_catalog=CardCatalog((multi,)), fortress_instance_id="fortress", super_dimension_zone_id="superdim", battle_zone_id="battle", dragheart_entry_authorized=True, fortress_face_verified=True)
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
-        state_unknown = GameState(self.state.players, (ZoneState("superdim", (self.fortress,), "p1", ZoneKind.SUPER_DIMENSION), ZoneState("battle", (), None)), "p1")
+        state_unknown = GameState(self.state.players, (ZoneState("superdim", (self.fortress,), "p1", ZoneKind.SUPER_DIMENSION), ZoneState("battle", (), None, ZoneKind.BATTLE)), "p1")
         result_unknown = deploy_dragheart_fortress(state_unknown, card_catalog=CardCatalog((multi,)), fortress_instance_id="fortress", super_dimension_zone_id="superdim", battle_zone_id="battle", dragheart_entry_authorized=True, fortress_face_verified=True)
         self.assertEqual(result_unknown.decision.status, DecisionStatus.UNKNOWN)
     def test_card_must_be_in_owner_super_dimension_zone(self):
-        state = GameState(self.state.players, (ZoneState("superdim", (self.fortress,), "p2", ZoneKind.SUPER_DIMENSION), ZoneState("battle", (), None)), "p1")
+        state = GameState(self.state.players, (ZoneState("superdim", (self.fortress,), "p2", ZoneKind.SUPER_DIMENSION), ZoneState("battle", (), None, ZoneKind.BATTLE)), "p1")
         r = deploy_dragheart_fortress(state, card_catalog=self.catalog, fortress_instance_id="fortress", super_dimension_zone_id="superdim", battle_zone_id="battle", dragheart_entry_authorized=True, fortress_face_verified=True)
         self.assertEqual(r.decision.status, DecisionStatus.UNKNOWN)
 
