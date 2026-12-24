@@ -11,3 +11,8 @@ The projection result type is retained for the future verified path. No source f
 Sources:
 - https://dm.takaratomy.co.jp/rule/rulechange/316690/
 - https://dm.takaratomy.co.jp/img/dm_rule_20261214.pdf
+
+
+## Related Dimension Card projections
+
+The separate `game.dimension_card_characteristics` helpers also fail closed. Their former structural checks accepted caller-created `CardFaceDefinition` objects with marker strings, which did not establish that the two faces came from one official physical card. Q&A 49932/49933 establish the characteristics once the card is known, but do not define a provenance mechanism. Therefore zone, name, Spell-face, and combined-face projections return no result until trusted official-source provenance is available. This prevents synthetic records from affecting game characteristics.
