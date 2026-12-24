@@ -291,12 +291,7 @@ def resolve_quaon_gerdo_attack_ability(
     if len(plan.selected_element_card_instance_ids) != 1:
         return stop(DecisionStatus.UNKNOWN, "選択エレメントの構成カードを確認できません")
 
-    role_to_id = {
-        "element": selected_element_instance_id,
-        "hand": selected_hand_instance_id,
-        "mana": selected_mana_instance_id,
-    }
-    ordered_ids = tuple(role_to_id[role] for role in bottom_deck_order)
+    ordered_ids = plan.bottom_deck_card_order
     moved = move_three_cards_to_deck_bottom_simultaneously(
         game_state,
         player_id=opponent_id,
