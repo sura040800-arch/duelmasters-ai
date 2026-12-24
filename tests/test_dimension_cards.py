@@ -210,7 +210,7 @@ class QuaonGerdoOfficialRecipeTests(unittest.TestCase):
                         CardInstance("q3", "dm26rp4-SEC003", "p1"),
                         CardInstance("q4", "dm26rp4-SEC004", "p2"),
                     ),
-                    "p1",
+                    "p1", ZoneKind.GRAVEYARD,
                 ),
                 self.state.zones[1],
             ),
