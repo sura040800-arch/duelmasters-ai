@@ -548,6 +548,7 @@ def plan_quaon_gerdo_leave_replacement(
     battle_zone_identity_checked: bool,
     graveyard_zone_identity_checked: bool,
     deck_zone_identity_checked: bool,
+    whole_element_departure_verified: bool = False,
 ) -> QuaonGerdoLeaveReplacementPlan:
     """Preflight the printed optional four-card shuffle-bottom replacement.
 
@@ -564,7 +565,7 @@ def plan_quaon_gerdo_leave_replacement(
     confirmation_flags = (
         leave_or_loss_event_confirmed, printed_replacement_ability_checked,
         battle_zone_identity_checked, graveyard_zone_identity_checked,
-        deck_zone_identity_checked,
+        deck_zone_identity_checked, whole_element_departure_verified,
     )
     if any(type(flag) is not bool for flag in confirmation_flags):
         return stop(DecisionStatus.UNKNOWN, "イベント・能力・各ゾーンの確認フラグが不正です")
@@ -582,6 +583,8 @@ def plan_quaon_gerdo_leave_replacement(
         return stop(DecisionStatus.UNKNOWN, "バトルゾーン・墓地・山札の各ゾーン種別が確認されていません")
     if event_kind not in ("leave_battle_zone", "player_loses_game"):
         return stop(DecisionStatus.UNKNOWN, "置換能力が適用されるイベント種別を確認できません")
+    if event_kind == "leave_battle_zone" and not whole_element_departure_verified:
+        return stop(DecisionStatus.UNKNOWN, "クリーチャー全体の離脱イベントであることが確認できません。構成カード1枚の選択をクリーチャー全体の離脱として扱いません")
     if not all(isinstance(value, str) and value.strip() for value in (
         player_id, composition_id, battle_zone_id, graveyard_zone_id, deck_zone_id,
     )):
