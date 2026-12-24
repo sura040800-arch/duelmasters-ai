@@ -304,10 +304,10 @@ def verify_quaon_gerdo_printing_snapshot(
 
     if cell.heading != spell.heading:
         errors.append("セル面と呪文面が同一物理カードの見出しに結び付いていません")
-    physical_heading = cell.heading.split(" (", 1)[0]
+    physical_heading = cell.heading.split("(", 1)[0].strip()
     if physical_heading != f"{combined_name} / {physical_name}":
         errors.append("物理カード見出しの合体名・呪文名が登録内容と一致しません")
-    combined_heading = combined.heading.split(" (", 1)[0]
+    combined_heading = combined.heading.split("(", 1)[0].strip()
     if combined_heading != combined_name:
         errors.append("合体後カードの見出しが登録内容と一致しません")
 
@@ -319,8 +319,12 @@ def verify_quaon_gerdo_printing_snapshot(
     else:
         expected_number = ""
         errors.append("未対応の公式印刷ID形式です")
+    if expected_number and expected_number != printing_record.get("official_page_catalog_number"):
+        errors.append("登録された公式ページ収録番号が印刷IDと一致しません")
     if expected_number and expected_number not in cell.heading:
         errors.append("公式ページ見出しの収録番号が印刷IDと一致しません")
+    if cell.field("rarelity") != printing_record.get("official_page_rarity_label"):
+        errors.append("公式ページのレアリティ欄が登録された原文と一致しません")
 
     cell_record = printing_record.get("physical_faces", {}).get("cell", {})
     spell_record = printing_record.get("physical_faces", {}).get("spell", {})
