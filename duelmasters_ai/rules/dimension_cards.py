@@ -314,6 +314,7 @@ class QuaonGerdoSummonResult:
     paid_mana_card_ids: tuple[str, ...] = ()
     composition_id: str | None = None
     entered_card_instance_ids: tuple[str, ...] = ()
+    battle_zone_entry_event: BattleZoneEntryEvent | None = None
 
 
 def execute_quaon_gerdo_assembly(
@@ -509,6 +510,12 @@ def execute_quaon_gerdo_assembly(
         paid.paid_card_ids,
         composition_id,
         tuple(selected_component_instance_ids),
+        BattleZoneEntryEvent(
+            event_id=f"dimension-entry:{composition_id}:{updated.revision}",
+            entered_card_instance_ids=tuple(selected_component_instance_ids),
+            battle_zone_id=battle_zone_id,
+            movement_verified=True,
+        ),
     )
 
 
