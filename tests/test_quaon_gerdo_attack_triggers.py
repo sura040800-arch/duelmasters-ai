@@ -1,0 +1,125 @@
+import unittest
+
+from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
+from duelmasters_ai.game.card_definition import (
+    AbilityDefinition, AbilityKind, CardCatalog, CardDefinition, CardFaceDefinition,
+)
+from duelmasters_ai.game.state import CardComposition
+from duelmasters_ai.rules.dimension_cards import (
+    QUAON_GERDO_COMBINED_DEFINITION, QUAON_GERDO_COMBINED_FACE,
+)
+from duelmasters_ai.rules.quaon_gerdo_attack_triggers import (
+    QUAON_GERDO_ATTACK_TEXT, collect_quaon_gerdo_attack_trigger,
+)
+from duelmasters_ai.rules.status import DecisionStatus
+from duelmasters_ai.rules.triggers import TriggerQueue
+
+
+class QuaonGerdoAttackTriggerTests(unittest.TestCase):
+    def setUp(self):
+        ids = ("q1", "q2", "q3", "q4")
+        definitions = (
+            "dm26rp4-SEC001", "dm26rp4-SEC002",
+            "dm26rp4-SEC003", "dm26rp4-SEC004",
+        )
+        self.state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (ZoneState(
+                "battle",
+                tuple(CardInstance(i, d, "p1") for i, d in zip(ids, definitions)),
+                None, ZoneKind.BATTLE,
+            ),),
+            "p1",
+            compositions=(CardComposition(
+                "quaon-1", "dimension_super_creature", ids,
+                effective_face_id=QUAON_GERDO_COMBINED_FACE,
+                controller_id="p1",
+            ),),
+        )
+        face = CardFaceDefinition(
+            QUAON_GERDO_COMBINED_FACE, "境界主クゥオーン・ゲルド",
+            ("クリーチャー",), ("闇",), 1, 666666,
+            printed_text=QUAON_GERDO_ATTACK_TEXT,
+        )
+        self.catalog = CardCatalog((CardDefinition(
+            QUAON_GERDO_COMBINED_DEFINITION,
+            (face,),
+            (AbilityDefinition(
+                "quaon-attack", QUAON_GERDO_COMBINED_FACE,
+                AbilityKind.TRIGGERED, QUAON_GERDO_ATTACK_TEXT,
+            ),),
+        ),))
+
+    def collect(self, **changes):
+        args = dict(
+            catalog=self.catalog, queue=TriggerQueue(),
+            composition_id="quaon-1", battle_zone_id="battle",
+            attack_event_id="attack-42",
+            attack_declaration_verified=True,
+            declaration_snapshot_verified=True,
+            ability_active_at_declaration=True,
+            trigger_condition_verified=True,
+            trigger_condition_matched=True,
+        )
+        args.update(changes)
+        return collect_quaon_gerdo_attack_trigger(self.state, **args)
+
+    def test_one_composed_attacker_adds_one_attack_trigger(self):
+        result = self.collect()
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(len(result.queue.triggers), 1)
+        self.assertEqual(result.queue.triggers[0].source_card_id, "quaon-1")
+        self.assertEqual(result.queue.triggers[0].controller_id, "p1")
+
+    def test_duplicate_same_attack_event_is_not_queued_twice(self):
+        first = self.collect()
+        second = collect_quaon_gerdo_attack_trigger(
+            self.state, catalog=self.catalog, queue=first.queue,
+            composition_id="quaon-1", battle_zone_id="battle",
+            attack_event_id="attack-42", attack_declaration_verified=True,
+            declaration_snapshot_verified=True, ability_active_at_declaration=True,
+            trigger_condition_verified=True, trigger_condition_matched=True,
+        )
+        self.assertEqual(second.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(second.queue, first.queue)
+
+    def test_missing_attack_time_snapshot_fails_closed(self):
+        result = self.collect(declaration_snapshot_verified=False)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.queue.triggers, ())
+
+    def test_unverified_trigger_condition_fails_closed(self):
+        result = self.collect(trigger_condition_verified=False)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.queue.triggers, ())
+
+    def test_inactive_or_unmatched_ability_does_not_trigger(self):
+        for changes in (
+            {"ability_active_at_declaration": False},
+            {"trigger_condition_matched": False},
+        ):
+            with self.subTest(changes=changes):
+                result = self.collect(**changes)
+                self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+                self.assertEqual(result.queue.triggers, ())
+
+    def test_spell_side_or_wrong_text_does_not_match_attack_ability(self):
+        face = CardFaceDefinition(
+            QUAON_GERDO_COMBINED_FACE, "境界主クゥオーン・ゲルド",
+            ("クリーチャー",), ("闇",), 1, 666666,
+            printed_text="別の能力。",
+        )
+        catalog = CardCatalog((CardDefinition(
+            QUAON_GERDO_COMBINED_DEFINITION, (face,),
+            (AbilityDefinition(
+                "wrong", QUAON_GERDO_COMBINED_FACE,
+                AbilityKind.TRIGGERED, "別の能力。",
+            ),),
+        ),))
+        result = self.collect(catalog=catalog)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.queue.triggers, ())
+
+
+if __name__ == "__main__":
+    unittest.main()
