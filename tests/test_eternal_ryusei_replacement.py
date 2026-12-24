@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game.state import CardInstance, GameState, PlayerState, ZoneState
+from duelmasters_ai.game.state import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
 from duelmasters_ai.rules.eternal_ryusei_replacement import register_eternal_ryusei_discard_replacement
 from duelmasters_ai.rules.replacement_effects import ReplacementEvent, ReplacementWindow
 from duelmasters_ai.rules.status import DecisionStatus
@@ -10,8 +10,8 @@ class EternalRyuseiDiscardReplacementTests(unittest.TestCase):
     def setUp(self):
         self.state = GameState(
             (PlayerState("p1"), PlayerState("p2")),
-            (ZoneState("p2-hand", (CardInstance("ryusei-1", "dmr02-s03", "p2"),), "p2"),
-             ZoneState("p2-grave", (), "p2")),
+            (ZoneState("p2-hand", (CardInstance("ryusei-1", "dmr02-s03", "p2"),), "p2", kind=ZoneKind.HAND),
+             ZoneState("p2-grave", (), "p2", kind=ZoneKind.GRAVEYARD)),
             "p1",
         )
         self.window = ReplacementWindow(
@@ -66,8 +66,8 @@ class EternalRyuseiDiscardReplacementTests(unittest.TestCase):
     def test_card_must_be_in_owners_hand(self):
         state = GameState(
             self.state.players,
-            (ZoneState("p2-hand", (), "p2"),
-             ZoneState("p2-grave", (CardInstance("ryusei-1", "dmr02-s03", "p2"),), "p2")),
+            (ZoneState("p2-hand", (), "p2", kind=ZoneKind.HAND),
+             ZoneState("p2-grave", (CardInstance("ryusei-1", "dmr02-s03", "p2"),), "p2", kind=ZoneKind.GRAVEYARD)),
             "p1",
         )
         decision, unchanged = register_eternal_ryusei_discard_replacement(
@@ -99,9 +99,9 @@ class EternalRyuseiDiscardReplacementTests(unittest.TestCase):
         _, registered = self.evaluate()
         state = GameState(
             self.state.players,
-            (ZoneState("p2-hand", (CardInstance("ryusei-1", "dmr02-s03", "p2"),), "p2"),
-             ZoneState("p2-grave", (), "p2"),
-             ZoneState("battle", (), None)),
+            (ZoneState("p2-hand", (CardInstance("ryusei-1", "dmr02-s03", "p2"),), "p2", kind=ZoneKind.HAND),
+             ZoneState("p2-grave", (), "p2", kind=ZoneKind.GRAVEYARD),
+             ZoneState("battle", (), None, kind=ZoneKind.BATTLE)),
             "p1",
         )
         result = apply_eternal_ryusei_discard_replacement(
@@ -123,7 +123,7 @@ class EternalRyuseiDiscardReplacementTests(unittest.TestCase):
         _, registered = self.evaluate()
         state = GameState(
             self.state.players,
-            self.state.zones + (ZoneState("battle", (), None),),
+            self.state.zones + (ZoneState("battle", (), None, kind=ZoneKind.BATTLE),),
             "p1",
         )
         result = apply_eternal_ryusei_discard_replacement(
@@ -142,7 +142,7 @@ class EternalRyuseiDiscardReplacementTests(unittest.TestCase):
         _, registered = self.evaluate()
         state = GameState(
             self.state.players,
-            self.state.zones + (ZoneState("battle", (), None),),
+            self.state.zones + (ZoneState("battle", (), None, kind=ZoneKind.BATTLE),),
             "p1",
         )
         result = apply_eternal_ryusei_discard_replacement(
@@ -161,7 +161,7 @@ class EternalRyuseiDiscardReplacementTests(unittest.TestCase):
         _, registered = self.evaluate()
         state = GameState(
             self.state.players,
-            self.state.zones + (ZoneState("battle", (), None),),
+            self.state.zones + (ZoneState("battle", (), None, kind=ZoneKind.BATTLE),),
             "p1",
         )
         result = apply_eternal_ryusei_discard_replacement(
