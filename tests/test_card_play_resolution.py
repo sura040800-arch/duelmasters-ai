@@ -52,6 +52,30 @@ class BasicCardPlayResolutionTests(unittest.TestCase):
         result = self.resolve(card_kind="spell", summon_completed=False)
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
 
+    def test_unverified_destination_zone_kind_returns_unknown(self):
+        from duelmasters_ai.game import ZoneKind
+        wrong = GameState(
+            self.state.players,
+            (
+                self.state.zones[0],
+                ZoneState("battle", (), None, kind=ZoneKind.HAND),
+                self.state.zones[2],
+            ),
+            "p1",
+        )
+        args = dict(
+            card_kind="creature", card_kind_checked=True,
+            player_id="p1", card_instance_id="c1", source_zone_id="stack",
+            battle_zone_id="battle", graveyard_zone_id="graveyard",
+            summon_completed=True, spell_text_processed_in_order=False,
+            replacement_effects_checked=True,
+            movement_authorization_checked=True, movement_authorized=True,
+            creature_enters_tapped=False,
+        )
+        result = resolve_basic_card_play(wrong, **args)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.result)
+
     def test_unverified_type_returns_unknown(self):
         result = self.resolve(card_kind_checked=False)
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
