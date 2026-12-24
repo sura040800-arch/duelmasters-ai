@@ -31,8 +31,8 @@ def perform_mana_charge(
     """Move one selected card from hand to mana, immutably.
 
     The caller supplies the card's whole-card civilization classification.
-    Unknown replacement/placement effects stop the operation. A multicolor
-    card enters tapped; a single-color or colorless card enters untapped.
+    Unknown replacement/placement effects stop the operation. Every charged
+    card is inverted; multicolor cards are also tapped (rules 503.1, 405.1).
     """
     def result(status, reason):
         return ManaChargeResult(
