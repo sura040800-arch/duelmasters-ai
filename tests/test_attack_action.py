@@ -1,7 +1,7 @@
 import unittest
 
 from duelmasters_ai.game.state import CardComposition, CardInstance, GameState, PlayerState, ZoneKind, ZoneState
-from duelmasters_ai.rules.attack_action import tap_declared_attacker, tap_declared_quaon_gerdo_attacker
+from duelmasters_ai.rules.attack_action import (tap_declared_attacker, tap_declared_quaon_gerdo_attacker, evaluate_quaon_gerdo_attack_target_permission)
 from duelmasters_ai.rules.attack_declaration import AttackDeclaration
 from duelmasters_ai.rules.status import DecisionStatus
 
@@ -143,6 +143,54 @@ class AttackActionTests(unittest.TestCase):
         )
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, state)
+
+    def test_quaon_gerdo_can_attack_player_on_entry_turn(self):
+        result = evaluate_quaon_gerdo_attack_target_permission(
+            target_is_player=True,
+            entered_this_turn=True,
+            entered_turn_status_verified=True,
+            other_attack_restrictions_checked=True,
+            other_attack_restrictions_allow=True,
+            normal_attack_eligibility_checked=False,
+            normal_attack_eligibility_allow=False,
+        )
+        self.assertEqual(result.status, DecisionStatus.LEGAL)
+
+    def test_quaon_gerdo_entry_turn_permission_does_not_allow_attacking_creature(self):
+        result = evaluate_quaon_gerdo_attack_target_permission(
+            target_is_player=False,
+            entered_this_turn=True,
+            entered_turn_status_verified=True,
+            other_attack_restrictions_checked=True,
+            other_attack_restrictions_allow=True,
+            normal_attack_eligibility_checked=False,
+            normal_attack_eligibility_allow=False,
+        )
+        self.assertEqual(result.status, DecisionStatus.ILLEGAL)
+
+    def test_quaon_gerdo_same_turn_permission_does_not_override_other_restrictions(self):
+        result = evaluate_quaon_gerdo_attack_target_permission(
+            target_is_player=True,
+            entered_this_turn=True,
+            entered_turn_status_verified=True,
+            other_attack_restrictions_checked=True,
+            other_attack_restrictions_allow=False,
+            normal_attack_eligibility_checked=False,
+            normal_attack_eligibility_allow=False,
+        )
+        self.assertEqual(result.status, DecisionStatus.ILLEGAL)
+
+    def test_quaon_gerdo_attack_target_unknown_when_entry_turn_unverified(self):
+        result = evaluate_quaon_gerdo_attack_target_permission(
+            target_is_player=True,
+            entered_this_turn=True,
+            entered_turn_status_verified=False,
+            other_attack_restrictions_checked=True,
+            other_attack_restrictions_allow=True,
+            normal_attack_eligibility_checked=False,
+            normal_attack_eligibility_allow=False,
+        )
+        self.assertEqual(result.status, DecisionStatus.UNKNOWN)
 
     def test_unverified_eligibility_does_not_tap(self):
         result = tap_declared_attacker(
