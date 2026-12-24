@@ -136,6 +136,38 @@ class BattleZoneEntryTriggerTests(unittest.TestCase):
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
         self.assertEqual(queue.triggers[0].icon_ability_snapshots, (icon,))
 
+    def test_composed_element_ability_uses_one_effective_source_identity(self):
+        candidate = self.candidate(
+            source_card_instance_id="component-a",
+            source_element_id="quaon-composition-1",
+        )
+        event = self.event(entered_card_instance_ids=(
+            "component-a", "component-b", "component-c", "component-d",
+        ))
+        result = self.collect((candidate,), event=event)
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(len(result.added_trigger_ids), 1)
+        self.assertEqual(
+            result.queue.triggers[0].source_card_id,
+            "quaon-composition-1",
+        )
+        self.assertIn(":quaon-composition-1:ability-1", result.added_trigger_ids[0])
+
+    def test_same_composed_ability_cannot_be_queued_once_per_component(self):
+        candidates = tuple(
+            self.candidate(
+                source_card_instance_id=component_id,
+                source_element_id="quaon-composition-1",
+            )
+            for component_id in ("component-a", "component-b", "component-c", "component-d")
+        )
+        event = self.event(entered_card_instance_ids=(
+            "component-a", "component-b", "component-c", "component-d",
+        ))
+        result = self.collect(candidates, event=event)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.queue.triggers, ())
+
     def test_duplicate_candidate_does_not_partially_mutate_queue(self):
         candidate = self.candidate()
         result = self.collect((candidate, candidate))
