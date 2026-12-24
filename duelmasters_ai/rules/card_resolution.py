@@ -7,6 +7,7 @@ graveyard, mana, or another zone.
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
+from duelmasters_ai.game.state import ZoneKind
 from .status import DecisionStatus, RuleDecision
 
 if TYPE_CHECKING:
@@ -72,6 +73,10 @@ def move_resolved_card(
     destination = zones.get(destination_zone_id)
     if source is None or destination is None:
         return stop(DecisionStatus.UNKNOWN, "移動元または移動先ゾーンを特定できません")
+    if source.kind is None or destination.kind is None:
+        return stop(DecisionStatus.UNKNOWN, "移動元・移動先の公式ゾーン種別が未確認です")
+    if source.kind is ZoneKind.ABYSS and destination.kind is not ZoneKind.ABYSS:
+        return stop(DecisionStatus.ILLEGAL, "深淵ゾーンのカードは同じゲーム中に他のゾーンへ移動できません（410.4）")
 
     matches = [card for card in source.cards if card.instance_id == card_instance_id]
     if len(matches) != 1:
@@ -214,6 +219,8 @@ def move_three_cards_to_deck_bottom_simultaneously(
     destination = zones.get(deck_zone_id)
     if destination is None:
         return stop(DecisionStatus.UNKNOWN, "移動先の山札が存在しません")
+    if destination.kind is not ZoneKind.DECK:
+        return stop(DecisionStatus.UNKNOWN, "移動先が公式ゾーン種別 DECK ではありません")
     if destination.owner_id != player_id:
         return stop(DecisionStatus.ILLEGAL, "移動先はカード所有者自身の山札ではありません")
 
@@ -222,6 +229,10 @@ def move_three_cards_to_deck_bottom_simultaneously(
         zone = zones.get(source_zone_id)
         if zone is None:
             return stop(DecisionStatus.UNKNOWN, "移動元ゾーンが存在しません")
+        if zone.kind is None:
+            return stop(DecisionStatus.UNKNOWN, "移動元の公式ゾーン種別が未確認です")
+        if zone.kind is ZoneKind.ABYSS:
+            return stop(DecisionStatus.ILLEGAL, "深淵ゾーンのカードは同じゲーム中に他のゾーンへ移動できません（410.4）")
         matches = [card for card in zone.cards if card.instance_id == card_id]
         if len(matches) != 1:
             return stop(DecisionStatus.ILLEGAL, "指定カードが指定した移動元ゾーンにありません")
