@@ -32,6 +32,50 @@ class ShieldBreakTests(unittest.TestCase):
         self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(unchanged, flow)
 
+    def test_quaon_gerdo_world_breaker_selects_all_shields(self):
+        flow, _ = ShieldBreakFlow().check_direct_attack(
+            attack_target_unchanged=True, defender_shield_count_verified=True,
+            defender_shield_count=5)
+        flow, decision = flow.choose_quaon_gerdo_world_breaker(
+            shield_ids=("s1", "s2", "s3", "s4", "s5"),
+            shield_list_verified=True,
+            world_breaker_text_verified=True,
+            world_breaker_selected=True,
+            competing_breaker_choice_resolved=True,
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(flow.break_count, 5)
+        self.assertEqual(flow.selected_shield_ids, ("s1", "s2", "s3", "s4", "s5"))
+        self.assertEqual(flow.phase, ShieldBreakPhase.PRE_BREAK_TRIGGERS)
+
+    def test_quaon_gerdo_world_breaker_rejects_partial_shield_selection(self):
+        flow, _ = ShieldBreakFlow().check_direct_attack(
+            attack_target_unchanged=True, defender_shield_count_verified=True,
+            defender_shield_count=5)
+        unchanged, decision = flow.choose_quaon_gerdo_world_breaker(
+            shield_ids=("s1", "s2", "s3"),
+            shield_list_verified=True,
+            world_breaker_text_verified=True,
+            world_breaker_selected=True,
+            competing_breaker_choice_resolved=True,
+        )
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, flow)
+
+    def test_quaon_gerdo_world_breaker_requires_competing_breaker_choice(self):
+        flow, _ = ShieldBreakFlow().check_direct_attack(
+            attack_target_unchanged=True, defender_shield_count_verified=True,
+            defender_shield_count=2)
+        unchanged, decision = flow.choose_quaon_gerdo_world_breaker(
+            shield_ids=("s1", "s2"),
+            shield_list_verified=True,
+            world_breaker_text_verified=True,
+            world_breaker_selected=True,
+            competing_breaker_choice_resolved=False,
+        )
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, flow)
+
     def test_prebreak_triggers_resolve_before_break(self):
         flow, _ = ShieldBreakFlow().check_direct_attack(
             attack_target_unchanged=True, defender_shield_count_verified=True,
