@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
 from duelmasters_ai.rules import DecisionStatus
 from duelmasters_ai.rules.card_execution import (
     declare_card_execution, mark_civilizations_paid, determine_execution_cost,
@@ -14,9 +14,9 @@ class MainStepResolutionTests(unittest.TestCase):
         self.state = GameState(
             (PlayerState("p1"), PlayerState("p2")),
             (
-                ZoneState("hand", (CardInstance("card", "def", "p1"),), "p1"),
-                ZoneState("battle", (), None),
-                ZoneState("grave", (), "p1"),
+                ZoneState("hand", (CardInstance("card", "def", "p1"),), "p1", kind=ZoneKind.HAND),
+                ZoneState("battle", (), None, kind=ZoneKind.BATTLE),
+                ZoneState("grave", (), "p1", kind=ZoneKind.GRAVEYARD),
             ), "p1",
         )
         e = declare_card_execution(
