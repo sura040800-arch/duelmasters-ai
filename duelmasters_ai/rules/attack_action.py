@@ -201,3 +201,58 @@ def tap_declared_quaon_gerdo_attacker(
         ),
         updated,
     )
+
+
+
+def evaluate_quaon_gerdo_attack_target_permission(
+    *,
+    target_is_player: bool,
+    entered_this_turn: bool,
+    entered_turn_status_verified: bool,
+    other_attack_restrictions_checked: bool,
+    other_attack_restrictions_allow: bool,
+    normal_attack_eligibility_checked: bool,
+    normal_attack_eligibility_allow: bool,
+) -> RuleDecision:
+    """Apply Quaon Gerdo's printed same-turn player-attack permission.
+
+    The card may attack an opponent player on the turn it enters. This does
+    not grant permission to attack creatures that turn and does not override
+    other attack restrictions. If it did not enter this turn, ordinary attack
+    eligibility remains authoritative.
+    """
+    source = "公式カード情報《境界主クゥオーン・ゲルド》 / 総合ゲームルール Ver.1.55 506.1-506.2"
+    flags = (
+        target_is_player, entered_this_turn, entered_turn_status_verified,
+        other_attack_restrictions_checked, other_attack_restrictions_allow,
+        normal_attack_eligibility_checked, normal_attack_eligibility_allow,
+    )
+    if any(type(flag) is not bool for flag in flags):
+        return RuleDecision(DecisionStatus.UNKNOWN, "攻撃先・召喚ターン・攻撃制限の確認値が不正です", source)
+    if not entered_turn_status_verified:
+        return RuleDecision(DecisionStatus.UNKNOWN, "召喚したターンかどうかを確認できていません", source)
+    if not other_attack_restrictions_checked:
+        return RuleDecision(DecisionStatus.UNKNOWN, "カード固有の攻撃制限・攻撃禁止を確認できていません", source)
+    if not other_attack_restrictions_allow:
+        return RuleDecision(DecisionStatus.ILLEGAL, "別の攻撃制限または禁止効果により攻撃できません", source)
+    if entered_this_turn:
+        if target_is_player:
+            return RuleDecision(
+                DecisionStatus.LEGAL,
+                "出たターンでも相手プレイヤーを攻撃できるという公式カード能力を適用しました",
+                source,
+            )
+        return RuleDecision(
+            DecisionStatus.ILLEGAL,
+            "出たターンの攻撃許可は相手プレイヤーへの攻撃に限られ、クリーチャーには攻撃できません",
+            source,
+        )
+    if not normal_attack_eligibility_checked:
+        return RuleDecision(DecisionStatus.UNKNOWN, "通常の攻撃可能条件を確認できていません", source)
+    if not normal_attack_eligibility_allow:
+        return RuleDecision(DecisionStatus.ILLEGAL, "通常の攻撃可能条件を満たしていません", source)
+    return RuleDecision(
+        DecisionStatus.LEGAL,
+        "召喚したターンではないため、通常の攻撃可能条件に従って攻撃できます",
+        source,
+    )
