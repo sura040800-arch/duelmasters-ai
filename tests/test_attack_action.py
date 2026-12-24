@@ -54,6 +54,35 @@ class AttackActionTests(unittest.TestCase):
         self.assertTrue(result.game_state.zones[0].cards[0].tapped)
         self.assertEqual(result.game_state.zones[0].cards[1:], cards[1:])
 
+    def test_composed_attacker_does_not_tap_only_one_component(self):
+        cards = (
+            CardInstance("a", "dimension-part-1", "p1"),
+            CardInstance("b", "dimension-part-2", "p1"),
+            CardInstance("c", "dimension-part-3", "p1"),
+            CardInstance("d", "dimension-part-4", "p1"),
+        )
+        composition = CardComposition(
+            "quaon", "dimension_super_creature", ("a", "b", "c", "d"),
+            effective_face_id="combined", controller_id="p1",
+        )
+        state = GameState(
+            self.state.players,
+            (ZoneState("battle-p1", cards, "p1"),),
+            "p1",
+            compositions=(composition,),
+        )
+        flow, decision = AttackDeclaration().select_attacker(
+            "a", eligibility_verified=True
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        result = tap_declared_attacker(
+            state, flow, player_id="p1", battle_zone_id="battle-p1",
+            attacker_eligibility_verified=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+        self.assertTrue(all(not card.tapped for card in result.game_state.zones[0].cards))
+
     def test_unverified_eligibility_does_not_tap(self):
         result = tap_declared_attacker(
             self.state, self.flow, player_id="p1", battle_zone_id="battle-p1",
