@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import CardInstance, CardComposition, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import CardInstance, CardComposition, GameState, PlayerState, ZoneKind, ZoneState
 from duelmasters_ai.rules.quaon_gerdo_attack import plan_quaon_gerdo_attack_ability
 from duelmasters_ai.rules.status import DecisionStatus
 
@@ -10,10 +10,10 @@ class QuaonGerdoAttackPreflightTests(unittest.TestCase):
         self.state = GameState(
             (PlayerState("p1"), PlayerState("p2")),
             (
-                ZoneState("battle", (CardInstance("element", "creature", "p2"),), None),
-                ZoneState("p2-hand", (CardInstance("hand", "spell", "p2"),), "p2"),
-                ZoneState("p2-mana", (CardInstance("mana", "card", "p2"),), "p2"),
-                ZoneState("p2-deck", (), "p2"),
+                ZoneState("battle", (CardInstance("element", "creature", "p2"),), None, kind=ZoneKind.BATTLE),
+                ZoneState("p2-hand", (CardInstance("hand", "spell", "p2"),), "p2", kind=ZoneKind.HAND),
+                ZoneState("p2-mana", (CardInstance("mana", "card", "p2"),), "p2", kind=ZoneKind.MANA),
+                ZoneState("p2-deck", (), "p2", kind=ZoneKind.DECK),
             ),
             "p1",
         )
@@ -135,7 +135,7 @@ class QuaonGerdoAttackPreflightTests(unittest.TestCase):
                 self.state.zones[0],
                 self.state.zones[1],
                 self.state.zones[2],
-                ZoneState("p2-deck", (CardInstance("top", "card", "p2"),), "p2"),
+                ZoneState("p2-deck", (CardInstance("top", "card", "p2"),), "p2", kind=ZoneKind.DECK),
             ),
             "p1",
         )
