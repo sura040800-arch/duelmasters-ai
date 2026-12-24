@@ -866,3 +866,122 @@ def discover_quaon_gerdo_effective_triggered_abilities(
             source,
         ),
     )
+
+
+@dataclass(frozen=True)
+class QuaonGerdoLeaveReplacementResult:
+    decision: RuleDecision
+    game_state: GameState
+    event_replaced: bool = False
+    shuffled_card_instance_ids: tuple[str, ...] = ()
+
+
+def apply_quaon_gerdo_leave_replacement(
+    game_state,
+    *,
+    plan: QuaonGerdoLeaveReplacementPlan,
+) -> QuaonGerdoLeaveReplacementResult:
+    """Atomically shuffle four own-Graveyard cards to deck bottom and replace the event."""
+    source = SOURCE + " / 公式カード記載《境界主クゥオーン・ゲルド》置換能力"
+
+    def stop(reason: str) -> QuaonGerdoLeaveReplacementResult:
+        return QuaonGerdoLeaveReplacementResult(
+            RuleDecision(DecisionStatus.UNKNOWN, reason, source), game_state
+        )
+
+    if not isinstance(plan, QuaonGerdoLeaveReplacementPlan):
+        return stop("置換能力の事前検証プランを確認できません")
+    if plan.decision.status is not DecisionStatus.LEGAL:
+        return stop("合法と確認された置換能力プランではありません")
+    if not isinstance(game_state, GameState) or game_state.validate_structure():
+        return stop("ゲーム状態の構造検査に失敗しました")
+    if (
+        isinstance(plan.state_revision, bool)
+        or not isinstance(plan.state_revision, int)
+        or plan.state_revision != game_state.revision
+    ):
+        return stop("置換能力プラン作成後にゲーム状態が変化しています")
+    if not all(isinstance(value, str) and value.strip() for value in (
+        plan.composition_id, plan.battle_zone_id,
+        plan.graveyard_zone_id, plan.deck_zone_id,
+    )):
+        return stop("置換対象の構成またはゾーンを特定できません")
+    if plan.event_kind not in ("leave_battle_zone", "player_loses_game"):
+        return stop("置換対象イベントの種類が不正です")
+    if (
+        not isinstance(plan.graveyard_card_instance_ids, tuple)
+        or len(plan.graveyard_card_instance_ids) != 4
+        or any(not isinstance(value, str) or not value.strip()
+               for value in plan.graveyard_card_instance_ids)
+        or len(set(plan.graveyard_card_instance_ids)) != 4
+    ):
+        return stop("置換に使用する墓地カード4枚を確認できません")
+
+    compositions = tuple(
+        item for item in game_state.compositions
+        if item.composition_id == plan.composition_id
+    )
+    if len(compositions) != 1:
+        return stop("置換対象の合体構成が一意に存在しません")
+    composition = compositions[0]
+    if (
+        composition.structure_kind != "dimension_super_creature"
+        or composition.effective_face_id != QUAON_GERDO_COMBINED_FACE
+        or composition.controller_id is None
+        or len(composition.component_instance_ids) != 4
+        or len(set(composition.component_instance_ids)) != 4
+    ):
+        return stop("置換対象が有効なクゥオーン・ゲルド構成ではありません")
+
+    zones = {zone.zone_id: zone for zone in game_state.zones}
+    battle = zones.get(plan.battle_zone_id)
+    graveyard = zones.get(plan.graveyard_zone_id)
+    deck = zones.get(plan.deck_zone_id)
+    if (
+        battle is None or graveyard is None or deck is None
+        or battle.kind is not ZoneKind.BATTLE
+        or graveyard.kind is not ZoneKind.GRAVEYARD
+        or deck.kind is not ZoneKind.DECK
+    ):
+        return stop("置換に必要なバトルゾーン・墓地・山札を確認できません")
+    controller_id = composition.controller_id
+    if graveyard.owner_id != controller_id or deck.owner_id != controller_id:
+        return stop("合体クリーチャーのコントローラー自身の墓地と山札ではありません")
+    battle_ids = {card.instance_id for card in battle.cards}
+    if not set(composition.component_instance_ids).issubset(battle_ids):
+        return stop("置換適用前に合体クリーチャーの全構成カードがバトルゾーンにありません")
+    graveyard_by_id = {card.instance_id: card for card in graveyard.cards}
+    if not set(plan.graveyard_card_instance_ids).issubset(graveyard_by_id):
+        return stop("置換に選んだ4枚が現在も自分の墓地に存在することを確認できません")
+
+    shuffled_ids = list(plan.graveyard_card_instance_ids)
+    SystemRandom().shuffle(shuffled_ids)
+    shuffled_cards = tuple(graveyard_by_id[item] for item in shuffled_ids)
+    selected = set(shuffled_ids)
+    updated_graveyard = replace(
+        graveyard,
+        cards=tuple(card for card in graveyard.cards if card.instance_id not in selected),
+    )
+    updated_deck = replace(deck, cards=deck.cards + shuffled_cards)
+    updated_zones = tuple(
+        updated_graveyard if zone.zone_id == plan.graveyard_zone_id else
+        updated_deck if zone.zone_id == plan.deck_zone_id else zone
+        for zone in game_state.zones
+    )
+    updated = replace(
+        game_state,
+        zones=updated_zones,
+        revision=game_state.revision + 1,
+    )
+    if updated.validate_structure():
+        return stop("置換適用後のゲーム状態が不整合です。全変更を取り消しました")
+    return QuaonGerdoLeaveReplacementResult(
+        RuleDecision(
+            DecisionStatus.LEGAL,
+            "墓地の異なる4枚をランダムな順序にシャッフルして山札の下へ置き、離脱または敗北イベントを置換しました",
+            source,
+        ),
+        updated,
+        True,
+        tuple(shuffled_ids),
+    )
