@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game.state import CardInstance, GameState, PlayerState, ZoneState
+from duelmasters_ai.game.state import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
 from duelmasters_ai.rules.replacement_application import apply_verified_zone_replacement
 from duelmasters_ai.rules.replacement_effects import ReplacementEvent, ReplacementEventStatus, ReplacementWindow
 from duelmasters_ai.rules.status import DecisionStatus
@@ -11,9 +11,9 @@ class VerifiedReplacementApplicationTests(unittest.TestCase):
         self.state = GameState(
             (PlayerState("p1"), PlayerState("p2")),
             (
-                ZoneState("hand", (CardInstance("card-1", "def-1", "p1"),), "p1"),
-                ZoneState("graveyard", (), "p1"),
-                ZoneState("deck", (), "p1"),
+                ZoneState("hand", (CardInstance("card-1", "def-1", "p1"),), "p1", kind=ZoneKind.HAND),
+                ZoneState("graveyard", (), "p1", kind=ZoneKind.GRAVEYARD),
+                ZoneState("deck", (), "p1", kind=ZoneKind.DECK),
             ),
             "p1",
         )
