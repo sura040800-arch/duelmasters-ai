@@ -8,6 +8,7 @@ from duelmasters_ai.game import (
     PlayerState,
     TurnCursor,
     TurnStep,
+    ZoneKind,
     ZoneState,
 )
 from duelmasters_ai.rules import DecisionStatus
@@ -22,10 +23,10 @@ def state_with_extended_relationships(*, hand_card: CardInstance, deck_card: Car
     return GameState(
         players=(PlayerState("p1"), PlayerState("p2")),
         zones=(
-            ZoneState("hand", (hand_card,), "p1"),
-            ZoneState("mana", (), "p1"),
-            ZoneState("deck", (deck_card,), "p1"),
-            ZoneState("battle", (host, aura, component), "p1"),
+            ZoneState("hand", (hand_card,), "p1", ZoneKind.HAND),
+            ZoneState("mana", (), "p1", ZoneKind.MANA),
+            ZoneState("deck", (deck_card,), "p1", ZoneKind.DECK),
+            ZoneState("battle", (host, aura, component), "p1", ZoneKind.BATTLE),
         ),
         active_player_id="p1",
         compositions=(
