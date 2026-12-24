@@ -7,6 +7,7 @@ interpret card text, replacement effects, triggers, or special card types.
 from dataclasses import dataclass
 from typing import Literal
 
+from duelmasters_ai.game.state import ZoneKind
 from .card_resolution import CardMoveResult, move_resolved_card
 from .status import DecisionStatus, RuleDecision
 
@@ -52,16 +53,29 @@ def resolve_basic_card_play(
     if not movement_authorized:
         return stop(DecisionStatus.ILLEGAL, "カード移動の権限がありません")
 
+    zones = {zone.zone_id: zone for zone in game_state.zones} if hasattr(game_state, "zones") else {}
+    source_zone = zones.get(source_zone_id)
+    if source_zone is None or source_zone.kind is None:
+        return stop(DecisionStatus.UNKNOWN, "カードの移動元ゾーン種別が未確認です")
+    if source_zone.kind is ZoneKind.ABYSS:
+        return stop(DecisionStatus.ILLEGAL, "深淵ゾーンのカードは同じゲーム中に他のゾーンへ移動できません（410.4）")
+
     if card_kind == "creature":
         if not summon_completed:
             return stop(DecisionStatus.ILLEGAL, "召喚処理が完了していません")
         destination = battle_zone_id
+        destination_zone = zones.get(destination)
+        if destination_zone is None or destination_zone.kind is not ZoneKind.BATTLE:
+            return stop(DecisionStatus.UNKNOWN, "クリーチャーの移動先が公式バトルゾーンではありません")
         tapped = creature_enters_tapped
         detail = "総合ゲームルール301.2に基づくクリーチャーの移動"
     else:
         if not spell_text_processed_in_order:
             return stop(DecisionStatus.ILLEGAL, "呪文の文章を記載順に処理し終えていません")
         destination = graveyard_zone_id
+        destination_zone = zones.get(destination)
+        if destination_zone is None or destination_zone.kind is not ZoneKind.GRAVEYARD:
+            return stop(DecisionStatus.UNKNOWN, "呪文の移動先が公式墓地ゾーンではありません")
         tapped = False
         detail = "総合ゲームルール302.2に基づく呪文の処理後の移動"
 
