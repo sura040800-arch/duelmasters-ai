@@ -1,12 +1,17 @@
 import unittest
 
 from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
-from duelmasters_ai.game.card_definition import CardFaceDefinition
+from duelmasters_ai.game.card_definition import (
+    AbilityDefinition, AbilityKind, CardCatalog, CardDefinition, CardFaceDefinition,
+)
+from duelmasters_ai.game.state import CardComposition
 from duelmasters_ai.rules.dimension_cards import (
     DimensionAssemblyRecipe, DimensionComponent, validate_dimension_assembly,
     quaon_gerdo_assembly_recipe, validate_quaon_gerdo_assembly,
     register_quaon_gerdo_composition, plan_quaon_gerdo_leave_replacement,
     execute_quaon_gerdo_assembly,
+    discover_quaon_gerdo_effective_triggered_abilities,
+    QUAON_GERDO_COMBINED_DEFINITION, QUAON_GERDO_COMBINED_FACE,
 )
 from duelmasters_ai.rules.status import DecisionStatus
 from duelmasters_ai.rules.mana_payment import ManaSourceFacts
@@ -873,6 +878,99 @@ class QuaonGerdoCompositionAndReplacementTests(unittest.TestCase):
         )
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
 
+
+
+class QuaonGerdoEffectiveAbilityDiscoveryTests(unittest.TestCase):
+    def setUp(self):
+        self.component_ids = ("q1", "q2", "q3", "q4")
+        definitions = (
+            "dm26rp4-SEC001", "dm26rp4-SEC002",
+            "dm26rp4-SEC003", "dm26rp4-SEC004",
+        )
+        self.state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState(
+                    "battle",
+                    tuple(CardInstance(iid, definition, "p1")
+                          for iid, definition in zip(self.component_ids, definitions)),
+                    None, ZoneKind.BATTLE,
+                ),
+            ),
+            "p1",
+            compositions=(
+                CardComposition(
+                    "quaon-1", "dimension_super_creature", self.component_ids,
+                    effective_face_id=QUAON_GERDO_COMBINED_FACE,
+                    controller_id="p1",
+                ),
+            ),
+        )
+        self.combined_face = CardFaceDefinition(
+            QUAON_GERDO_COMBINED_FACE, "境界主クゥオーン・ゲルド",
+            ("クリーチャー",), ("闇",), 1, 99999,
+            printed_text="攻撃する時、能力テキスト",
+        )
+        self.catalog = CardCatalog((
+            CardDefinition(
+                QUAON_GERDO_COMBINED_DEFINITION,
+                (self.combined_face,),
+                (
+                    AbilityDefinition(
+                        "quaon-attack", QUAON_GERDO_COMBINED_FACE,
+                        AbilityKind.TRIGGERED, "攻撃する時、能力テキスト",
+                    ),
+                ),
+            ),
+        ))
+
+    def test_discovers_combined_face_ability_once_for_one_composition(self):
+        result = discover_quaon_gerdo_effective_triggered_abilities(
+            self.state, catalog=self.catalog,
+            composition_id="quaon-1", battle_zone_id="battle",
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(tuple(a.ability_id for a in result.abilities), ("quaon-attack",))
+
+    def test_wrong_composition_kind_fails_closed(self):
+        wrong = GameState(
+            self.state.players, self.state.zones, self.state.active_player_id,
+            compositions=(CardComposition(
+                "quaon-1", "other", self.component_ids,
+                effective_face_id=QUAON_GERDO_COMBINED_FACE, controller_id="p1",
+            ),),
+        )
+        result = discover_quaon_gerdo_effective_triggered_abilities(
+            wrong, catalog=self.catalog,
+            composition_id="quaon-1", battle_zone_id="battle",
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.abilities, ())
+
+    def test_missing_combined_catalog_definition_fails_closed(self):
+        result = discover_quaon_gerdo_effective_triggered_abilities(
+            self.state, catalog=CardCatalog(()),
+            composition_id="quaon-1", battle_zone_id="battle",
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.abilities, ())
+
+    def test_component_outside_battle_zone_fails_closed(self):
+        moved = GameState(
+            self.state.players,
+            (
+                ZoneState("battle", self.state.zones[0].cards[:3], None, ZoneKind.BATTLE),
+                ZoneState("grave", (self.state.zones[0].cards[3],), "p1", ZoneKind.GRAVEYARD),
+            ),
+            "p1",
+            compositions=self.state.compositions,
+        )
+        result = discover_quaon_gerdo_effective_triggered_abilities(
+            moved, catalog=self.catalog,
+            composition_id="quaon-1", battle_zone_id="battle",
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.abilities, ())
 
 
 if __name__ == "__main__":
