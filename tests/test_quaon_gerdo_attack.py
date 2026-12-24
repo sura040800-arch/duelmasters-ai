@@ -174,6 +174,36 @@ class QuaonGerdoAttackPreflightTests(unittest.TestCase):
         )
         self.assertEqual(state.revision, 0)
 
+    def test_wrong_official_zone_kind_is_rejected_even_when_zone_id_is_supplied(self):
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState("battle", self.state.zones[0].cards, None, kind=ZoneKind.HAND),
+                self.state.zones[1],
+                self.state.zones[2],
+                self.state.zones[3],
+            ),
+            "p1",
+        )
+        args = dict(
+            opponent_id="p2",
+            battle_zone_id="battle",
+            hand_zone_id="p2-hand",
+            mana_zone_id="p2-mana",
+            deck_zone_id="p2-deck",
+            selected_element_instance_id="element",
+            selected_hand_instance_id="hand",
+            selected_mana_instance_id="mana",
+            bottom_deck_order=("element", "hand", "mana"),
+            attack_trigger_confirmed=True,
+            official_card_text_checked=True,
+            zone_identities_checked=True,
+            selected_element_type_verified=True,
+        )
+        result = plan_quaon_gerdo_attack_ability(state, **args)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(state.revision, 0)
+
     def test_composed_element_requires_every_component_to_be_in_opponent_battle_zone(self):
         component_ids = ("q1", "q2", "q3", "q4")
         state = GameState(
