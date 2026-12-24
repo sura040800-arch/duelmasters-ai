@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from duelmasters_ai.game.state import GameState
+    from duelmasters_ai.game.state import GameState, ZoneKind
     from .draw_process import DrawProcess
 
 from .draw_process import DrawPhase
@@ -54,6 +54,8 @@ def commit_processed_draw_to_hand(
     deck, hand = zones.get(deck_zone_id), zones.get(hand_zone_id)
     if deck is None or hand is None:
         return stop(DecisionStatus.UNKNOWN, "山札または手札ゾーンがありません")
+    if deck.kind is not ZoneKind.DECK or hand.kind is not ZoneKind.HAND:
+        return stop(DecisionStatus.UNKNOWN, "山札から手札への移動であることを公式ゾーン種別で確認できません")
     if deck.owner_id != draw_process.player_id or hand.owner_id != draw_process.player_id:
         return stop(DecisionStatus.ILLEGAL, "ドローするプレイヤー自身の山札・手札ではありません")
     if not deck.cards or deck.cards[0].instance_id != top_card_instance_id:
