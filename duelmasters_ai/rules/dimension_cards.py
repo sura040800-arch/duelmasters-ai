@@ -388,9 +388,26 @@ def execute_quaon_gerdo_assembly(
     if isinstance(effective_cost, bool) or not isinstance(effective_cost, int) or effective_cost < 0:
         return stop(DecisionStatus.UNKNOWN, "適用後のマナコストが不正です")
     if not isinstance(mana_sources, tuple) or any(
-        not isinstance(item, ManaSourceFacts) for item in mana_sources
+        not isinstance(item, ManaSourceFacts)
+        or not isinstance(item.card_instance_id, str) or not item.card_instance_id.strip()
+        or not isinstance(item.civilizations, tuple)
+        or any(not isinstance(civ, str) or civ not in {"光", "水", "闇", "火", "自然"}
+               for civ in item.civilizations)
+        or type(item.tapped) is not bool
+        or isinstance(item.mana_value, bool) or not isinstance(item.mana_value, int)
+        for item in mana_sources
     ):
-        return stop(DecisionStatus.UNKNOWN, "マナ供給源の文明・タップ情報を確認できません")
+        return stop(DecisionStatus.UNKNOWN, "マナ供給源の文明・タップ・マナ数情報を確認できません")
+    if (not isinstance(selected_mana_card_ids, tuple)
+            or any(not isinstance(value, str) or not value.strip()
+                   for value in selected_mana_card_ids)):
+        return stop(DecisionStatus.UNKNOWN, "支払いに使用するマナカードIDが不正です")
+    if (not isinstance(assigned_civilizations, tuple)
+            or any(not isinstance(item, tuple) or len(item) != 2
+                   or any(not isinstance(value, str) or not value.strip()
+                          for value in item)
+                   for item in assigned_civilizations)):
+        return stop(DecisionStatus.UNKNOWN, "マナカードへの文明割り当てが不正です")
 
     zones = {zone.zone_id: zone for zone in game_state.zones}
     graveyard = zones.get(graveyard_zone_id)
