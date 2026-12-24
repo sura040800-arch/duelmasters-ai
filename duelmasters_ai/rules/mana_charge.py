@@ -43,7 +43,10 @@ def perform_mana_charge(
 
     if not placement_effects_checked:
         return result(DecisionStatus.UNKNOWN, "マナゾーンへの置き方に影響する効果が未確認です")
-    if not player_id.strip() or not card_instance_id.strip():
+    if not isinstance(is_multicolor_card, bool):
+        return result(DecisionStatus.UNKNOWN, "多色カード判定が bool で確認できません")
+    if (not isinstance(player_id, str) or not player_id.strip()
+            or not isinstance(card_instance_id, str) or not card_instance_id.strip()):
         return result(DecisionStatus.UNKNOWN, "プレイヤーまたはカード識別情報が不正です")
     if charges_already_made < 0 or allowed_charges_this_step < 0:
         return result(DecisionStatus.UNKNOWN, "マナチャージ回数が不正です")
