@@ -43,6 +43,10 @@ class BattleZoneEntryTriggerCandidate:
     icon_abilities_required: bool = False
     icon_abilities_verified: bool = False
     icon_ability_snapshots: tuple[IconAbilitySnapshot, ...] = ()
+    # Stable identity of the effective Element when the source is composed.
+    # If present, one candidate must represent the combined face, not each
+    # physical component. The caller remains responsible for verifying it.
+    source_element_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -135,9 +139,23 @@ def collect_battle_zone_entry_triggers(
         elif candidate.icon_ability_snapshots:
             return stop("アイコン能力を伴わない候補にスナップショットが指定されています")
 
+        if candidate.source_element_id is not None and (
+            not isinstance(candidate.source_element_id, str)
+            or not candidate.source_element_id.strip()
+        ):
+            return stop("合体エレメントの発生源IDを検証できません")
+        # A composed permanent has one effective source identity. This avoids
+        # queuing a combined-face ability once for each physical component.
+        # Repeated candidates for that same Element/ability collide below and
+        # fail the whole collection atomically instead of double-triggering.
+        effective_source_id = (
+            candidate.source_element_id
+            if candidate.source_element_id is not None
+            else candidate.source_card_instance_id
+        )
         trigger_id = (
             f"zone-entry:{event.event_id}:"
-            f"{candidate.source_card_instance_id}:{ability.ability_id}"
+            f"{effective_source_id}:{ability.ability_id}"
         )
         if trigger_id in local_ids or any(
             item.trigger_id == trigger_id for item in queue.triggers
@@ -147,7 +165,7 @@ def collect_battle_zone_entry_triggers(
         additions.append(PendingTrigger(
             trigger_id=trigger_id,
             controller_id=candidate.controller_id,
-            source_card_id=candidate.source_card_instance_id,
+            source_card_id=effective_source_id,
             rule_reference=SOURCE,
             icon_ability_snapshots=candidate.icon_ability_snapshots,
         ))
