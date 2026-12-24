@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
 from duelmasters_ai.rules.discard_action import (
     discard_one_from_own_hand,
     discard_one_from_hand_with_replacement_window,
@@ -17,8 +17,8 @@ class DiscardActionTests(unittest.TestCase):
                 ZoneState("p2-hand", (
                     CardInstance("h1", "card-1", "p2"),
                     CardInstance("h2", "card-2", "p2"),
-                ), "p2"),
-                ZoneState("p2-grave", (), "p2"),
+                ), "p2", kind=ZoneKind.HAND),
+                ZoneState("p2-grave", (), "p2", kind=ZoneKind.GRAVEYARD),
             ),
             "p1",
         )
@@ -84,7 +84,7 @@ class DiscardActionTests(unittest.TestCase):
     def test_empty_hand_skips_discard_and_preserves_state(self):
         empty = GameState(
             self.state.players,
-            (ZoneState("p2-hand", (), "p2"), ZoneState("p2-grave", (), "p2")),
+            (ZoneState("p2-hand", (), "p2", kind=ZoneKind.HAND), ZoneState("p2-grave", (), "p2", kind=ZoneKind.GRAVEYARD)),
             "p1",
         )
         result = self.discard(state=empty, selected_card_instance_id=None)
@@ -95,7 +95,7 @@ class DiscardActionTests(unittest.TestCase):
     def test_empty_hand_rejects_selected_card(self):
         empty = GameState(
             self.state.players,
-            (ZoneState("p2-hand", (), "p2"), ZoneState("p2-grave", (), "p2")),
+            (ZoneState("p2-hand", (), "p2", kind=ZoneKind.HAND), ZoneState("p2-grave", (), "p2", kind=ZoneKind.GRAVEYARD)),
             "p1",
         )
         result = self.discard(state=empty, selected_card_instance_id="h1")
@@ -104,7 +104,7 @@ class DiscardActionTests(unittest.TestCase):
     def test_invalid_zone_ownership_is_rejected(self):
         bad = GameState(
             self.state.players,
-            (self.state.zones[0], ZoneState("p2-grave", (), "p1")),
+            (self.state.zones[0], ZoneState("p2-grave", (), "p1", kind=ZoneKind.GRAVEYARD)),
             "p1",
         )
         result = self.discard(state=bad)
