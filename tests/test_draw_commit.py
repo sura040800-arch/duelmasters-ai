@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
 from duelmasters_ai.rules.draw_process import DrawPhase, DrawProcess
 from duelmasters_ai.rules.draw_commit import commit_processed_draw_to_hand
 from duelmasters_ai.rules.status import DecisionStatus
@@ -14,8 +14,8 @@ class DrawCommitTests(unittest.TestCase):
                 ZoneState("deck", (
                     CardInstance("top", "d1", "p1"),
                     CardInstance("next", "d2", "p1"),
-                ), "p1"),
-                ZoneState("hand", (), "p1"),
+                ), "p1", kind=ZoneKind.DECK),
+                ZoneState("hand", (), "p1", kind=ZoneKind.HAND),
             ), "p1",
         )
         self.ready = DrawProcess(
@@ -52,7 +52,7 @@ class DrawCommitTests(unittest.TestCase):
     def test_cannot_draw_from_opponents_deck(self):
         state = GameState(
             self.state.players,
-            (ZoneState("deck", self.state.zones[0].cards, "p2"),
+            (ZoneState("deck", self.state.zones[0].cards, "p2", kind=ZoneKind.DECK),
              self.state.zones[1]), "p1",
         )
         result = commit_processed_draw_to_hand(
