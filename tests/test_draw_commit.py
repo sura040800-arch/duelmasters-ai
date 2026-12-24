@@ -62,6 +62,21 @@ class DrawCommitTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
         self.assertEqual(result.game_state, state)
 
+    def test_unverified_zone_identity_fails_closed(self):
+        state = GameState(
+            self.state.players,
+            (
+                ZoneState("deck", self.state.zones[0].cards, "p1"),
+                self.state.zones[1],
+            ), "p1",
+        )
+        result = commit_processed_draw_to_hand(
+            state, self.ready, deck_zone_id="deck",
+            hand_zone_id="hand", top_card_instance_id="top",
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
     def test_cannot_skip_replacement_check(self):
         process = DrawProcess("p1", DrawPhase.ADD_TO_HAND, True, False, False)
         result = commit_processed_draw_to_hand(
