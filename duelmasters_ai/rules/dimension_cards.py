@@ -9,7 +9,6 @@ from dataclasses import dataclass, replace
 from .status import DecisionStatus, RuleDecision
 from ..game.card_definition import CardFaceDefinition
 from ..game.state import CardComposition, GameState, ZoneKind
-from .battle_zone_entry_triggers import BattleZoneEntryEvent
 
 SOURCE = "総合ゲームルール Ver.1.55 823.1-823.2a"
 
@@ -315,7 +314,7 @@ class QuaonGerdoSummonResult:
     paid_mana_card_ids: tuple[str, ...] = ()
     composition_id: str | None = None
     entered_card_instance_ids: tuple[str, ...] = ()
-    battle_zone_entry_event: BattleZoneEntryEvent | None = None
+    battle_zone_entry_event: object | None = None
 
 
 def execute_quaon_gerdo_assembly(
@@ -349,6 +348,7 @@ def execute_quaon_gerdo_assembly(
     cycle; this function does not claim those later windows have resolved.
     """
     from .mana_payment import ManaSourceFacts, pay_mana_cost
+    from .battle_zone_entry_triggers import BattleZoneEntryEvent
 
     source = SOURCE + " / 公式カード情報《境界主クゥオーン・ゲルド》"
 
