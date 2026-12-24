@@ -75,7 +75,7 @@ class DragonbreakTests(unittest.TestCase):
 
     def test_unknown_active_face_fails_closed(self):
         card = CardInstance("dh-1", "dh", "p1")
-        state = GameState(self.players, (ZoneState("battle", (card,), "p1"),), "p1")
+        state = GameState(self.players, (ZoneState("battle", (card,), "p1", ZoneKind.BATTLE),), "p1")
         result = self.run_break(state=state)
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
 
@@ -93,7 +93,7 @@ class DragonbreakTests(unittest.TestCase):
             CardFaceDefinition("creature", "クリーチャー面", ("クリーチャー",)),
         )),))
         card = CardInstance("dh-1", "dh", "p1", current_face_id="spell")
-        state = GameState(self.players, (ZoneState("battle", (card,), "p1"),), "p1")
+        state = GameState(self.players, (ZoneState("battle", (card,), "p1", ZoneKind.BATTLE),), "p1")
         result = self.run_break(state=state, card_catalog=catalog)
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
 
