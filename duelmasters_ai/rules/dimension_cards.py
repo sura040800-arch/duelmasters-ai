@@ -306,6 +306,189 @@ def register_quaon_gerdo_composition(
     )
 
 
+
+@dataclass(frozen=True)
+class QuaonGerdoSummonResult:
+    decision: RuleDecision
+    game_state: object
+    paid_mana_card_ids: tuple[str, ...] = ()
+    composition_id: str | None = None
+    entered_card_instance_ids: tuple[str, ...] = ()
+
+
+def execute_quaon_gerdo_assembly(
+    game_state,
+    *,
+    player_id: str,
+    composition_id: str,
+    graveyard_zone_id: str,
+    mana_zone_id: str,
+    battle_zone_id: str,
+    selected_component_instance_ids: tuple[str, ...],
+    mana_sources: tuple,
+    selected_mana_card_ids: tuple[str, ...],
+    assigned_civilizations: tuple[tuple[str, str], ...],
+    effective_cost: int,
+    cost_modifiers_checked: bool,
+    payment_effects_checked: bool,
+    summon_legality_checked: bool,
+    summon_permitted: bool,
+    replacement_effects_checked: bool,
+    no_replacement_applies: bool,
+    combined_face_checked: bool,
+    controller_verified: bool,
+    enters_tapped_checked: bool,
+    enters_tapped: bool,
+) -> QuaonGerdoSummonResult:
+    """Atomically pay for and place the four verified components as one Element.
+
+    This commits only the cost payment and battle-zone entry. The caller must
+    continue with the normal battle-zone-entry trigger queue and complete SBA
+    cycle; this function does not claim those later windows have resolved.
+    """
+    from .mana_payment import ManaSourceFacts, pay_mana_cost
+
+    source = SOURCE + " / 公式カード情報《境界主クゥオーン・ゲルド》"
+
+    def stop(status: DecisionStatus, reason: str) -> QuaonGerdoSummonResult:
+        return QuaonGerdoSummonResult(
+            RuleDecision(status, reason, source), game_state
+        )
+
+    flags = (
+        cost_modifiers_checked, payment_effects_checked,
+        summon_legality_checked, summon_permitted,
+        replacement_effects_checked, no_replacement_applies,
+        combined_face_checked, controller_verified,
+        enters_tapped_checked, enters_tapped,
+    )
+    if any(type(flag) is not bool for flag in flags):
+        return stop(DecisionStatus.UNKNOWN, "コスト・召喚可否・置換・合体面・コントローラー・タップ状態の確認値が不正です")
+    if not cost_modifiers_checked or not payment_effects_checked:
+        return stop(DecisionStatus.UNKNOWN, "コスト変更またはマナ支払いに関係する効果の確認が未完了です")
+    if not summon_legality_checked:
+        return stop(DecisionStatus.UNKNOWN, "召喚制限・召喚可否の確認が未完了です")
+    if not summon_permitted:
+        return stop(DecisionStatus.ILLEGAL, "現在の状態では境界主クゥオーン・ゲルドを召喚できません")
+    if not replacement_effects_checked or not no_replacement_applies:
+        return stop(DecisionStatus.UNKNOWN, "召喚時の置換効果を完全に確認できていないため、状態を変更せず停止します")
+    if not combined_face_checked or not controller_verified:
+        return stop(DecisionStatus.UNKNOWN, "合体後の公式カード面またはコントローラーが未確認です")
+    if not enters_tapped_checked:
+        return stop(DecisionStatus.UNKNOWN, "バトルゾーンに出る際のタップ状態が未確認です")
+    if (not isinstance(game_state, GameState)
+            or game_state.validate_structure()):
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しています")
+    if not all(isinstance(value, str) and value.strip() for value in (
+        player_id, composition_id, graveyard_zone_id, mana_zone_id, battle_zone_id,
+    )):
+        return stop(DecisionStatus.UNKNOWN, "プレイヤー・構成ID・ゾーンIDを特定できません")
+    if len({graveyard_zone_id, mana_zone_id, battle_zone_id}) != 3:
+        return stop(DecisionStatus.UNKNOWN, "墓地・マナゾーン・バトルゾーンのIDが重複しています")
+    if isinstance(effective_cost, bool) or not isinstance(effective_cost, int) or effective_cost < 0:
+        return stop(DecisionStatus.UNKNOWN, "適用後のマナコストが不正です")
+    if not isinstance(mana_sources, tuple) or any(
+        not isinstance(item, ManaSourceFacts) for item in mana_sources
+    ):
+        return stop(DecisionStatus.UNKNOWN, "マナ供給源の文明・タップ情報を確認できません")
+
+    zones = {zone.zone_id: zone for zone in game_state.zones}
+    graveyard = zones.get(graveyard_zone_id)
+    mana = zones.get(mana_zone_id)
+    battle = zones.get(battle_zone_id)
+    if graveyard is None or mana is None or battle is None:
+        return stop(DecisionStatus.UNKNOWN, "墓地・マナゾーン・バトルゾーンを特定できません")
+    if (graveyard.kind is not ZoneKind.GRAVEYARD
+            or mana.kind is not ZoneKind.MANA
+            or battle.kind is not ZoneKind.BATTLE):
+        return stop(DecisionStatus.UNKNOWN, "墓地・マナゾーン・バトルゾーンの公式種別が一致しません")
+    if graveyard.owner_id != player_id or mana.owner_id != player_id:
+        return stop(DecisionStatus.ILLEGAL, "自分の墓地と自分のマナゾーンを使用する必要があります")
+    if any(item.composition_id == composition_id for item in game_state.compositions):
+        return stop(DecisionStatus.UNKNOWN, "指定した合体構成IDは既に使用されています")
+    if not isinstance(selected_component_instance_ids, tuple):
+        return stop(DecisionStatus.UNKNOWN, "合体素材の物理カードIDが不正です")
+
+    plan = validate_quaon_gerdo_assembly(
+        game_state,
+        player_id=player_id,
+        graveyard_zone_id=graveyard_zone_id,
+        selected_instance_ids=selected_component_instance_ids,
+    )
+    if plan.decision.status is not DecisionStatus.LEGAL:
+        return stop(plan.decision.status, plan.decision.reason)
+    if any(set(selected_component_instance_ids) & set(item.component_instance_ids)
+           for item in game_state.compositions):
+        return stop(DecisionStatus.UNKNOWN, "合体素材が既存の複数カード構成に含まれています")
+
+    paid = pay_mana_cost(
+        game_state,
+        player_id=player_id,
+        mana_zone_id=mana_zone_id,
+        required_civilizations=("闇",),
+        effective_cost=effective_cost,
+        sources=mana_sources,
+        selected_card_ids=selected_mana_card_ids,
+        assigned_civilizations=assigned_civilizations,
+        payment_effects_checked=True,
+    )
+    if paid.decision.status is not DecisionStatus.LEGAL:
+        return stop(paid.decision.status, paid.decision.reason)
+
+    paid_zones = {zone.zone_id: zone for zone in paid.game_state.zones}
+    paid_graveyard = paid_zones.get(graveyard_zone_id)
+    paid_battle = paid_zones.get(battle_zone_id)
+    if paid_graveyard is None or paid_battle is None:
+        return stop(DecisionStatus.UNKNOWN, "支払い後に墓地またはバトルゾーンを確認できません")
+    selected = set(selected_component_instance_ids)
+    moving_cards = tuple(
+        replace(card, tapped=enters_tapped)
+        for card in paid_graveyard.cards if card.instance_id in selected
+    )
+    if len(moving_cards) != 4:
+        return stop(DecisionStatus.UNKNOWN, "支払い後に4枚すべての合体素材を再確認できません")
+
+    new_graveyard = replace(
+        paid_graveyard,
+        cards=tuple(card for card in paid_graveyard.cards if card.instance_id not in selected),
+    )
+    new_battle = replace(
+        paid_battle,
+        cards=paid_battle.cards + moving_cards,
+    )
+    composition = CardComposition(
+        composition_id=composition_id,
+        structure_kind="dimension_super_creature",
+        component_instance_ids=tuple(selected_component_instance_ids),
+        effective_face_id=QUAON_GERDO_COMBINED_FACE,
+        controller_id=player_id,
+    )
+    new_zones = tuple(
+        new_graveyard if zone.zone_id == graveyard_zone_id else
+        new_battle if zone.zone_id == battle_zone_id else zone
+        for zone in paid.game_state.zones
+    )
+    updated = replace(
+        paid.game_state,
+        zones=new_zones,
+        compositions=paid.game_state.compositions + (composition,),
+        revision=paid.game_state.revision + 1,
+    )
+    if updated.validate_structure():
+        return stop(DecisionStatus.UNKNOWN, "合体召喚の状態更新後に構造不整合が検出されました。支払いを含め全変更を取り消しました")
+    return QuaonGerdoSummonResult(
+        RuleDecision(
+            DecisionStatus.LEGAL,
+            "闇文明を含む指定コストを支払い、4枚をバトルゾーンへ同時に移動して1体のディメンジョン・スーパー・クリーチャーとして登録しました。出た時の誘発能力と状況起因処理は次の処理段階です",
+            source,
+        ),
+        updated,
+        paid.paid_card_ids,
+        composition_id,
+        tuple(selected_component_instance_ids),
+    )
+
+
 @dataclass(frozen=True)
 class QuaonGerdoLeaveReplacementPlan:
     decision: RuleDecision
