@@ -150,6 +150,11 @@ class ShieldAbilityDeclarationTests(unittest.TestCase):
             no_unresolved_replacement=True, zone_identities_checked=True,
         )
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(next_flow.phase, ShieldBreakPhase.DECLARE_SABAKI_Z)
+        next_flow, scan_decision = next_flow.complete_sabaki_z_declaration_scan(
+            scan_complete=True, sabaki_z_ability_ids=()
+        )
+        self.assertEqual(scan_decision.status, DecisionStatus.LEGAL)
         self.assertEqual(next_flow.phase, ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES)
         zones = {z.zone_id: z for z in updated.zones}
         self.assertEqual(tuple(c.instance_id for c in zones["shields"].cards), ())
