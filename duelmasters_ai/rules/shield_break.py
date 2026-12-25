@@ -18,6 +18,7 @@ class ShieldBreakPhase(str, Enum):
     BREAK_SHIELDS = "break_shields"
     DECLARE_SHIELD_ABILITIES = "declare_shield_abilities"
     MOVE_SHIELDS = "move_shields"
+    DECLARE_SABAKI_Z = "declare_sabaki_z"
     RESOLVE_SHIELD_ABILITIES = "resolve_shield_abilities"
     COMPLETE = "complete"
     DIRECT_ATTACK_WIN = "direct_attack_win"
@@ -169,11 +170,38 @@ class ShieldBreakFlow:
         if len(set(sabaki_z_ids)) != len(sabaki_z_ids) or any(not x.strip() for x in sabaki_z_ids):
             return self, _unknown("サバキZの宣言IDが不正です")
         abilities = self.declared_shield_ability_ids + tuple(sabaki_z_ids)
-        return ShieldBreakFlow(ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES,
+        return ShieldBreakFlow(ShieldBreakPhase.DECLARE_SABAKI_Z,
                                self.shield_count_at_start, self.break_count,
                                self.selected_shield_ids, self.pre_break_trigger_count,
                                self.pre_break_resolved, abilities, abilities), _legal(
             "シールド移動とサバキZ宣言を記録しました")
+
+    def complete_sabaki_z_declaration_scan(
+        self, *, scan_complete: bool, sabaki_z_ability_ids: tuple[str, ...]
+    ):
+        """Advance past 509.5d only when a complete scan finds no Sabaki Z.
+
+        Actual Sabaki Z card discard/declaration is deliberately fail-closed
+        until its hand-to-graveyard event and card-specific eligibility are
+        implemented.
+        """
+        if self.phase is not ShieldBreakPhase.DECLARE_SABAKI_Z:
+            return self, _unknown("サバキZ確認段階ではありません")
+        if type(scan_complete) is not bool or not scan_complete:
+            return self, _unknown("手札に加わった全カードのサバキZ確認が未完了です")
+        if (not isinstance(sabaki_z_ability_ids, tuple)
+            or any(not isinstance(x, str) or not x.strip() for x in sabaki_z_ability_ids)
+            or len(set(sabaki_z_ability_ids)) != len(sabaki_z_ability_ids)):
+            return self, _unknown("サバキZ能力ID一覧が不正です")
+        if sabaki_z_ability_ids:
+            return self, _unknown("サバキZ候補があります。裁きの紋章を手札から墓地へ移動する専用処理が必要です")
+        return ShieldBreakFlow(
+            ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES,
+            self.shield_count_at_start, self.break_count,
+            self.selected_shield_ids, self.pre_break_trigger_count,
+            self.pre_break_resolved, self.shield_ability_ids,
+            self.declared_shield_ability_ids, self.resolved_shield_ability_ids,
+        ), _legal("509.5dの手札全走査でサバキZ宣言対象がないことを確認しました")
 
     def resolve_shield_ability(self, ability_id: str, *, resolution_confirmed: bool):
         if self.phase is not ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES:
@@ -271,8 +299,8 @@ def commit_verified_broken_shield_movement(
     if (not isinstance(sabaki_z_ids, tuple)
         or any(not isinstance(x, str) or not x.strip() for x in sabaki_z_ids)
         or len(set(sabaki_z_ids)) != len(sabaki_z_ids)
-        or set(sabaki_z_ids) & set(flow.declared_shield_ability_ids)):
-        return flow, game_state, _unknown("サバキZ宣言IDが不正または重複しています")
+        or sabaki_z_ids):
+        return flow, game_state, _unknown("サバキZは509.5dの手札移動後専用処理が未完了のため、この段階では宣言できません")
 
     moved = move_broken_shields_after_declarations(
         game_state,
@@ -293,7 +321,7 @@ def commit_verified_broken_shield_movement(
     if moved.decision.status is not DecisionStatus.LEGAL:
         return flow, game_state, moved.decision
 
-    all_abilities = flow.declared_shield_ability_ids + sabaki_z_ids
+    all_abilities = flow.declared_shield_ability_ids
     next_flow = ShieldBreakFlow(
         ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES,
         flow.shield_count_at_start,
