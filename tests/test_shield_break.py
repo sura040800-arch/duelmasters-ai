@@ -193,9 +193,19 @@ class ShieldBreakStateIntegrationTests(unittest.TestCase):
             zone_identities_checked=True, sabaki_z_ids=("sabaki-z",),
         )
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(flow.phase, ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES)
-        self.assertEqual(flow.declared_shield_ability_ids, ("st-ability", "sabaki-z"))
+        self.assertEqual(flow.phase, ShieldBreakPhase.DECLARE_SABAKI_Z)
+        self.assertEqual(flow.declared_shield_ability_ids, ("st-ability",))
         self.assertEqual(flow.resolved_shield_ability_ids, ())
+        unchanged, blocked = flow.complete_sabaki_z_declaration_scan(
+            scan_complete=False, sabaki_z_ability_ids=()
+        )
+        self.assertEqual(blocked.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, flow)
+        flow, sabaki_scan = flow.complete_sabaki_z_declaration_scan(
+            scan_complete=True, sabaki_z_ability_ids=()
+        )
+        self.assertEqual(sabaki_scan.status, DecisionStatus.LEGAL)
+        self.assertEqual(flow.phase, ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES)
         flow, resolution = flow.resolve_shield_ability(
             "st-ability", resolution_confirmed=True
         )
