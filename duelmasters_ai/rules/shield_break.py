@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from .status import DecisionStatus, RuleDecision
+from .card_resolution import move_broken_shields_after_declarations
 
 SOURCE = "総合ゲームルール Ver.1.55 509.1-509.5"
 
@@ -237,4 +238,68 @@ def prepare_quaon_gerdo_shield_break(
         world_breaker_text_verified=world_breaker_text_verified,
         world_breaker_selected=world_breaker_selected,
         competing_breaker_choice_resolved=competing_breaker_choice_resolved,
+    )
+
+
+
+def commit_verified_broken_shield_movement(
+    flow: ShieldBreakFlow,
+    game_state,
+    *,
+    defender_id: str,
+    shield_zone_id: str,
+    hand_zone_id: str,
+    graveyard_zone_id: str,
+    destination_by_shield: tuple[tuple[str, str], ...],
+    expected_state_revision: int,
+    declarations_complete: bool,
+    replacement_effects_checked: bool,
+    no_unresolved_replacement: bool,
+    zone_identities_checked: bool,
+    sabaki_z_ids: tuple[str, ...] = (),
+):
+    """Commit the selected shield movement to GameState and advance the flow.
+
+    The shield identities come from the already-verified attack flow, not
+    from a second caller-supplied selection. Sabaki Z declarations are added
+    only after the cards have actually reached the hand.
+    """
+    if flow.phase is not ShieldBreakPhase.MOVE_SHIELDS:
+        return flow, game_state, _unknown("ブレイクシールドの移動段階ではありません")
+    if (not isinstance(sabaki_z_ids, tuple)
+        or any(not isinstance(x, str) or not x.strip() for x in sabaki_z_ids)
+        or len(set(sabaki_z_ids)) != len(sabaki_z_ids)
+        or set(sabaki_z_ids) & set(flow.declared_shield_ability_ids)):
+        return flow, game_state, _unknown("サバキZ宣言IDが不正または重複しています")
+
+    moved = move_broken_shields_after_declarations(
+        game_state,
+        defender_id=defender_id,
+        shield_zone_id=shield_zone_id,
+        hand_zone_id=hand_zone_id,
+        graveyard_zone_id=graveyard_zone_id,
+        selected_shield_instance_ids=flow.selected_shield_ids,
+        destination_by_shield=destination_by_shield,
+        expected_state_revision=expected_state_revision,
+        declarations_complete=declarations_complete,
+        replacement_effects_checked=replacement_effects_checked,
+        no_unresolved_replacement=no_unresolved_replacement,
+        zone_identities_checked=zone_identities_checked,
+    )
+    if moved.decision.status is not DecisionStatus.LEGAL:
+        return flow, game_state, moved.decision
+
+    all_abilities = flow.declared_shield_ability_ids + sabaki_z_ids
+    next_flow = ShieldBreakFlow(
+        ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES,
+        flow.shield_count_at_start,
+        flow.break_count,
+        flow.selected_shield_ids,
+        flow.pre_break_trigger_count,
+        flow.pre_break_resolved,
+        all_abilities,
+        all_abilities,
+    )
+    return next_flow, moved.game_state, _legal(
+        "宣言済みシールド能力を保持したまま、実際のシールド移動をゲーム状態へ反映しました。サバキZは手札移動後に追加しました"
     )
