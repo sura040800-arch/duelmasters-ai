@@ -303,6 +303,7 @@ def commit_verified_broken_shield_movement(
         flow.pre_break_resolved,
         all_abilities,
         all_abilities,
+        (),
     )
     return next_flow, moved.game_state, _legal(
         "宣言済みシールド能力を保持したまま、実際のシールド移動をゲーム状態へ反映しました。サバキZは手札移動後に追加しました"
