@@ -6,9 +6,10 @@ from duelmasters_ai.rules.shield_break_triggers import (
     PreShieldBreakTriggerCandidate,
     collect_pre_shield_break_triggers,
     collect_pre_shield_break_triggers_into_flow,
+    resolve_verified_pre_shield_break_trigger,
 )
 from duelmasters_ai.rules.status import DecisionStatus
-from duelmasters_ai.rules.triggers import TriggerQueue
+from duelmasters_ai.rules.triggers import PendingTrigger, TriggerQueue, TriggerStatus
 
 
 class PreShieldBreakTriggerTests(unittest.TestCase):
@@ -98,6 +99,59 @@ class PreShieldBreakTriggerTests(unittest.TestCase):
         )
         self.assertEqual(empty.flow.phase, ShieldBreakPhase.BREAK_SHIELDS)
         self.assertEqual(empty.flow.pre_break_trigger_count, 0)
+
+
+    def test_resolves_prebreak_triggers_in_turn_player_order(self):
+        flow = ShieldBreakFlow(
+            phase=ShieldBreakPhase.PRE_BREAK_TRIGGERS,
+            shield_count_at_start=2, break_count=2,
+            selected_shield_ids=("s1", "s2"),
+            pre_break_trigger_count=2, pre_break_resolved=0,
+        )
+        queue = TriggerQueue((
+            PendingTrigger("active", "turn-player", "active-source", "509.4"),
+            PendingTrigger("nonactive", "non-turn-player", "nonactive-source", "509.4"),
+        ))
+        unchanged_flow, unchanged_queue, denied = resolve_verified_pre_shield_break_trigger(
+            flow, queue, trigger_id="nonactive",
+            declaring_player_id="non-turn-player",
+            turn_player_id="turn-player", non_turn_player_id="non-turn-player",
+            effect_resolution_confirmed=True,
+        )
+        self.assertEqual(denied.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(unchanged_flow, flow)
+        self.assertEqual(unchanged_queue, queue)
+
+        next_flow, next_queue, decision = resolve_verified_pre_shield_break_trigger(
+            flow, queue, trigger_id="active",
+            declaring_player_id="turn-player",
+            turn_player_id="turn-player", non_turn_player_id="non-turn-player",
+            effect_resolution_confirmed=True,
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(next_flow.pre_break_resolved, 1)
+        active = next(x for x in next_queue.triggers if x.trigger_id == "active")
+        self.assertEqual(active.status, TriggerStatus.RESOLVED)
+        self.assertEqual(next_flow.phase, ShieldBreakPhase.PRE_BREAK_TRIGGERS)
+
+    def test_prebreak_resolution_requires_confirmed_effect_completion(self):
+        flow = ShieldBreakFlow(
+            phase=ShieldBreakPhase.PRE_BREAK_TRIGGERS,
+            shield_count_at_start=1, break_count=1,
+            selected_shield_ids=("s1",), pre_break_trigger_count=1,
+        )
+        queue = TriggerQueue((
+            PendingTrigger("active", "turn-player", "source", "509.4"),
+        ))
+        unchanged_flow, unchanged_queue, decision = resolve_verified_pre_shield_break_trigger(
+            flow, queue, trigger_id="active",
+            declaring_player_id="turn-player",
+            turn_player_id="turn-player", non_turn_player_id="non-turn-player",
+            effect_resolution_confirmed=False,
+        )
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged_flow, flow)
+        self.assertEqual(unchanged_queue, queue)
 
 
 if __name__ == "__main__":
