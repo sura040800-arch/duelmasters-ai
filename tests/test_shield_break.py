@@ -204,7 +204,7 @@ class ShieldBreakStateIntegrationTests(unittest.TestCase):
             s_back_shield_instance_ids=(), s_back_declarations_verified=True,
             expected_state_revision=0, declarations_complete=True,
             replacement_effects_checked=True, no_unresolved_replacement=True,
-            zone_identities_checked=True, sabaki_z_ids=("sabaki-z",),
+            zone_identities_checked=True, sabaki_z_ids=(),
         )
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
         self.assertEqual(flow.phase, ShieldBreakPhase.DECLARE_SABAKI_Z)
