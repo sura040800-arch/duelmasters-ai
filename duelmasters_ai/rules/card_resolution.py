@@ -495,6 +495,8 @@ def move_broken_shields_after_declarations(
     hand_zone_id: str, graveyard_zone_id: str,
     selected_shield_instance_ids: tuple[str, ...],
     destination_by_shield: tuple[tuple[str, str], ...],
+    s_back_shield_instance_ids: tuple[str, ...],
+    s_back_declarations_verified: bool,
     expected_state_revision: int, declarations_complete: bool,
     replacement_effects_checked: bool, no_unresolved_replacement: bool,
     zone_identities_checked: bool,
@@ -511,7 +513,8 @@ def move_broken_shields_after_declarations(
         return ShieldBreakMovementResult(RuleDecision(status, reason, source), game_state)
 
     flags = (declarations_complete, replacement_effects_checked,
-             no_unresolved_replacement, zone_identities_checked)
+             no_unresolved_replacement, zone_identities_checked,
+             s_back_declarations_verified)
     if any(type(x) is not bool for x in flags):
         return stop(DecisionStatus.UNKNOWN, "宣言・置換効果・ゾーン確認値が不正です")
     if not declarations_complete:
@@ -545,6 +548,15 @@ def move_broken_shields_after_declarations(
         or {p[0] for p in destination_by_shield} != set(selected_shield_instance_ids)
         or any(p[1] not in (hand_zone_id, graveyard_zone_id) for p in destination_by_shield)):
         return stop(DecisionStatus.UNKNOWN, "各ブレイクシールドに手札または墓地への移動先を一つずつ指定してください")
+    if (not isinstance(s_back_shield_instance_ids, tuple)
+        or any(not isinstance(x, str) or not x.strip() for x in s_back_shield_instance_ids)
+        or len(set(s_back_shield_instance_ids)) != len(s_back_shield_instance_ids)
+        or not set(s_back_shield_instance_ids).issubset(set(selected_shield_instance_ids))):
+        return stop(DecisionStatus.UNKNOWN, "S・バックを宣言したシールドIDが不正です")
+    graveyard_destinations = {card_id for card_id, dest_id in destination_by_shield
+                              if dest_id == graveyard_zone_id}
+    if graveyard_destinations != set(s_back_shield_instance_ids):
+        return stop(DecisionStatus.UNKNOWN, "墓地へ移動するシールドと、確認済みS・バック宣言の対象が一致しません")
 
     zones = {z.zone_id: z for z in game_state.zones}
     shield, hand, grave = (zones.get(shield_zone_id), zones.get(hand_zone_id),
