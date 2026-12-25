@@ -187,6 +187,7 @@ class ShieldBreakStateIntegrationTests(unittest.TestCase):
             flow, state, defender_id="defender", shield_zone_id="shields",
             hand_zone_id="hand", graveyard_zone_id="grave",
             destination_by_shield=(("s1", "hand"),),
+            s_back_shield_instance_ids=(), s_back_declarations_verified=True,
             expected_state_revision=0, declarations_complete=True,
             replacement_effects_checked=True, no_unresolved_replacement=True,
             zone_identities_checked=True, sabaki_z_ids=("sabaki-z",),
@@ -223,7 +224,8 @@ class ShieldBreakStateIntegrationTests(unittest.TestCase):
         unchanged, unchanged_state, decision = commit_verified_broken_shield_movement(
             flow, state, defender_id="defender", shield_zone_id="shields",
             hand_zone_id="hand", graveyard_zone_id="grave",
-            destination_by_shield=(), expected_state_revision=0,
+            destination_by_shield=(), s_back_shield_instance_ids=(),
+            s_back_declarations_verified=True, expected_state_revision=0,
             declarations_complete=True, replacement_effects_checked=False,
             no_unresolved_replacement=False, zone_identities_checked=True,
         )
