@@ -482,3 +482,117 @@ def move_composed_element_and_two_cards_to_deck_bottom(
         ),
         updated,
     )
+
+
+@dataclass(frozen=True)
+class ShieldBreakMovementResult:
+    decision: RuleDecision
+    game_state: "GameState"
+
+
+def move_broken_shields_after_declarations(
+    game_state: "GameState", *, defender_id: str, shield_zone_id: str,
+    hand_zone_id: str, graveyard_zone_id: str,
+    selected_shield_instance_ids: tuple[str, ...],
+    destination_by_shield: tuple[tuple[str, str], ...],
+    expected_state_revision: int, declarations_complete: bool,
+    replacement_effects_checked: bool, no_unresolved_replacement: bool,
+    zone_identities_checked: bool,
+) -> ShieldBreakMovementResult:
+    """Atomically move broken shields after 509.5a-c declarations.
+
+    Destination may be hand, or graveyard for a separately verified S-Back.
+    This does not discover card abilities or perform the later Sabaki Z step.
+    """
+    from duelmasters_ai.game.state import GameState
+    source = "総合ゲームルール Ver.1.55 509.5a-509.5d"
+
+    def stop(status, reason):
+        return ShieldBreakMovementResult(RuleDecision(status, reason, source), game_state)
+
+    flags = (declarations_complete, replacement_effects_checked,
+             no_unresolved_replacement, zone_identities_checked)
+    if any(type(x) is not bool for x in flags):
+        return stop(DecisionStatus.UNKNOWN, "宣言・置換効果・ゾーン確認値が不正です")
+    if not declarations_complete:
+        return stop(DecisionStatus.ILLEGAL, "シールド由来能力の宣言が完了していません")
+    if not replacement_effects_checked or not zone_identities_checked:
+        return stop(DecisionStatus.UNKNOWN, "置換効果またはゾーン種別の確認が未完了です")
+    if not no_unresolved_replacement:
+        return stop(DecisionStatus.UNKNOWN, "未処理または未確定の置換効果があります")
+    if type(expected_state_revision) is not int or expected_state_revision < 0:
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態revisionが不正です")
+    if not isinstance(game_state, GameState) or game_state.validate_structure():
+        return stop(DecisionStatus.UNKNOWN, "移動前のゲーム状態を検証できません")
+    if game_state.revision != expected_state_revision:
+        return stop(DecisionStatus.UNKNOWN, "宣言後にゲーム状態が変化しています")
+    if not all(isinstance(x, str) and x.strip() for x in
+               (defender_id, shield_zone_id, hand_zone_id, graveyard_zone_id)):
+        return stop(DecisionStatus.UNKNOWN, "プレイヤーまたはゾーンIDが不正です")
+    if len({shield_zone_id, hand_zone_id, graveyard_zone_id}) != 3:
+        return stop(DecisionStatus.UNKNOWN, "シールド・手札・墓地ゾーンは別々である必要があります")
+    if (not isinstance(selected_shield_instance_ids, tuple)
+        or not selected_shield_instance_ids
+        or any(not isinstance(x, str) or not x.strip() for x in selected_shield_instance_ids)
+        or len(set(selected_shield_instance_ids)) != len(selected_shield_instance_ids)):
+        return stop(DecisionStatus.UNKNOWN, "ブレイク対象シールドIDが不正または重複しています")
+    if (not isinstance(destination_by_shield, tuple)
+        or any(not isinstance(p, tuple) or len(p) != 2
+               or any(not isinstance(x, str) or not x.strip() for x in p)
+               for p in destination_by_shield)
+        or len(destination_by_shield) != len(selected_shield_instance_ids)
+        or len({p[0] for p in destination_by_shield}) != len(destination_by_shield)
+        or {p[0] for p in destination_by_shield} != set(selected_shield_instance_ids)
+        or any(p[1] not in (hand_zone_id, graveyard_zone_id) for p in destination_by_shield)):
+        return stop(DecisionStatus.UNKNOWN, "各ブレイクシールドに手札または墓地への移動先を一つずつ指定してください")
+
+    zones = {z.zone_id: z for z in game_state.zones}
+    shield, hand, grave = (zones.get(shield_zone_id), zones.get(hand_zone_id),
+                           zones.get(graveyard_zone_id))
+    if any(z is None for z in (shield, hand, grave)):
+        return stop(DecisionStatus.UNKNOWN, "シールド・手札・墓地ゾーンが揃っていません")
+    if shield.kind is not ZoneKind.SHIELD or hand.kind is not ZoneKind.HAND or grave.kind is not ZoneKind.GRAVEYARD:
+        return stop(DecisionStatus.UNKNOWN, "ゾーンの公式種別が一致しません")
+    if shield.owner_id not in (None, defender_id) or hand.owner_id != defender_id or grave.owner_id != defender_id:
+        return stop(DecisionStatus.ILLEGAL, "移動元・移動先ゾーンの所有者が防御プレイヤーと一致しません")
+
+    cards = {c.instance_id: c for c in shield.cards}
+    selected = set(selected_shield_instance_ids)
+    if not selected.issubset(cards):
+        return stop(DecisionStatus.ILLEGAL, "ブレイク対象カードがシールドゾーンに存在しません")
+    if any(cards[x].owner_id != defender_id for x in selected):
+        return stop(DecisionStatus.ILLEGAL, "ブレイク対象シールドの所有者が一致しません")
+    if any(selected & set(x.component_instance_ids) for x in game_state.compositions):
+        return stop(DecisionStatus.UNKNOWN, "複数カード構成に属するシールドは専用処理が必要です")
+    if any(selected & {x.castle_instance_id, x.shield_instance_id} for x in game_state.castle_fortifications):
+        return stop(DecisionStatus.UNKNOWN, "城で要塞化されたシールドは専用処理が必要です")
+    if any(selected & {x.weapon_instance_id, x.host_instance_id} for x in game_state.weapon_attachments):
+        return stop(DecisionStatus.UNKNOWN, "装備関係に属するカードは専用処理が必要です")
+    if any(selected & {x.aura_instance_id, x.host_instance_id} for x in game_state.aura_attachments):
+        return stop(DecisionStatus.UNKNOWN, "オーラ関係に属するカードは専用処理が必要です")
+    if any(selected & {x.crossgear_instance_id, x.host_instance_id} for x in game_state.crossgear_attachments):
+        return stop(DecisionStatus.UNKNOWN, "クロスギア関係に属するカードは専用処理が必要です")
+
+    dest_cards = {hand_zone_id: list(hand.cards), graveyard_zone_id: list(grave.cards)}
+    for card_id, dest_id in destination_by_shield:
+        card = cards[card_id]
+        if card.current_face_id is not None:
+            return stop(DecisionStatus.UNKNOWN, "現在面を持つカードのゾーン移動後処理が未確認です")
+        if any(c.instance_id == card_id for c in dest_cards[dest_id]):
+            return stop(DecisionStatus.UNKNOWN, "移動先に同じカードインスタンスが存在します")
+        dest_cards[dest_id].append(replace(card, tapped=False, physical_orientation="vertical"))
+
+    replacements = {
+        shield_zone_id: replace(shield, cards=tuple(c for c in shield.cards if c.instance_id not in selected)),
+        hand_zone_id: replace(hand, cards=tuple(dest_cards[hand_zone_id])),
+        graveyard_zone_id: replace(grave, cards=tuple(dest_cards[graveyard_zone_id])),
+    }
+    updated = replace(game_state,
+        zones=tuple(replacements.get(z.zone_id, z) for z in game_state.zones),
+        revision=game_state.revision + 1)
+    if updated.validate_structure():
+        return stop(DecisionStatus.UNKNOWN, "シールド移動後のゲーム状態が不整合です")
+    return ShieldBreakMovementResult(
+        RuleDecision(DecisionStatus.LEGAL,
+            "宣言後、ブレイクシールドを指定された手札・墓地へ同時移動しました。サバキZは別段階です",
+            source), updated)
