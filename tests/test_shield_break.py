@@ -195,6 +195,12 @@ class ShieldBreakStateIntegrationTests(unittest.TestCase):
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
         self.assertEqual(flow.phase, ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES)
         self.assertEqual(flow.declared_shield_ability_ids, ("st-ability", "sabaki-z"))
+        self.assertEqual(flow.resolved_shield_ability_ids, ())
+        flow, resolution = flow.resolve_shield_ability(
+            "st-ability", resolution_confirmed=True
+        )
+        self.assertEqual(resolution.status, DecisionStatus.LEGAL)
+        self.assertEqual(flow.resolved_shield_ability_ids, ("st-ability",))
         zones = {z.zone_id: z for z in updated.zones}
         self.assertEqual(tuple(c.instance_id for c in zones["shields"].cards), ())
         self.assertEqual(tuple(c.instance_id for c in zones["hand"].cards), ("s1",))
