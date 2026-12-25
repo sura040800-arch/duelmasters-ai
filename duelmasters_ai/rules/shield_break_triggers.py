@@ -157,3 +157,57 @@ def collect_pre_shield_break_triggers_into_flow(
             queue, (), decision
         ))
     return PreShieldBreakFlowCollection(updated_flow, result)
+
+
+
+def resolve_verified_pre_shield_break_trigger(
+    flow: ShieldBreakFlow,
+    queue: TriggerQueue,
+    *,
+    trigger_id: str,
+    declaring_player_id: str,
+    turn_player_id: str,
+    non_turn_player_id: str,
+    effect_resolution_confirmed: bool,
+    newly_detected_count: int = 0,
+):
+    """Record one already-executed pre-break effect in 509.4 priority order.
+
+    The rules engine must execute the card effect before setting
+    effect_resolution_confirmed=True. This wrapper only validates declaration
+    priority and synchronizes the trigger queue with ShieldBreakFlow.
+    """
+    if flow.phase is not ShieldBreakPhase.PRE_BREAK_TRIGGERS:
+        return flow, queue, RuleDecision(
+            DecisionStatus.UNKNOWN, "ブレイク前能力の解決段階ではありません", SOURCE
+        )
+    if type(effect_resolution_confirmed) is not bool or not effect_resolution_confirmed:
+        return flow, queue, RuleDecision(
+            DecisionStatus.UNKNOWN, "能力効果の実際の解決完了を確認できていません", SOURCE
+        )
+    if type(newly_detected_count) is not int or newly_detected_count < 0:
+        return flow, queue, RuleDecision(
+            DecisionStatus.UNKNOWN, "解決中に新たに誘発した能力数が不正です", SOURCE
+        )
+    declared, decision = queue.declare_in_turn_player_order(
+        trigger_id,
+        declaring_player_id=declaring_player_id,
+        turn_player_id=turn_player_id,
+        non_turn_player_id=non_turn_player_id,
+    )
+    if decision.status is not DecisionStatus.LEGAL:
+        return flow, queue, decision
+    resolved, decision = declared.mark_resolved(trigger_id)
+    if decision.status is not DecisionStatus.LEGAL:
+        return flow, queue, decision
+    updated_flow, decision = flow.resolve_pre_break_trigger(
+        resolution_confirmed=True,
+        newly_detected_count=newly_detected_count,
+    )
+    if decision.status is not DecisionStatus.LEGAL:
+        return flow, queue, decision
+    return updated_flow, resolved, RuleDecision(
+        DecisionStatus.LEGAL,
+        "509.4のターン・プレイヤー優先を確認し、解決済み能力を待機キューとShieldBreakFlowへ反映しました",
+        SOURCE,
+    )
