@@ -177,7 +177,8 @@ class ShieldBreakFlow:
                                self.selected_shield_ids, self.pre_break_trigger_count,
                                self.pre_break_resolved, self.shield_ability_ids,
                                self.declared_shield_ability_ids,
-                               self.resolved_shield_ability_ids), _legal(
+                               self.resolved_shield_ability_ids,
+                               self.discarded_from_hand_card_instance_ids), _legal(
             "シールド移動を記録しました。次に509.5dのサバキZ確認を行います")
 
     def complete_sabaki_z_declaration_scan(
@@ -220,7 +221,8 @@ class ShieldBreakFlow:
         return ShieldBreakFlow(phase, self.shield_count_at_start, self.break_count,
                                self.selected_shield_ids, self.pre_break_trigger_count,
                                self.pre_break_resolved, self.shield_ability_ids,
-                               self.declared_shield_ability_ids, resolved), _legal(
+                               self.declared_shield_ability_ids, resolved,
+                               self.discarded_from_hand_card_instance_ids), _legal(
             "シールド由来能力の解決を記録しました")
 
 
