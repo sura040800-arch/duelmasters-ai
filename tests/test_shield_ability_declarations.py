@@ -151,6 +151,7 @@ class ShieldAbilityDeclarationTests(unittest.TestCase):
         )
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
         self.assertEqual(next_flow.phase, ShieldBreakPhase.DECLARE_SABAKI_Z)
+        self.assertEqual(next_flow.discarded_from_hand_card_instance_ids, ("s3",))
         next_flow, scan_decision = next_flow.complete_sabaki_z_declaration_scan(
             scan_complete=True, sabaki_z_ability_ids=()
         )
@@ -160,6 +161,10 @@ class ShieldAbilityDeclarationTests(unittest.TestCase):
         self.assertEqual(tuple(c.instance_id for c in zones["shields"].cards), ())
         self.assertEqual({c.instance_id for c in zones["hand"].cards}, {"s1", "s2"})
         self.assertEqual(tuple(c.instance_id for c in zones["grave"].cards), ("s3",))
+        # The physical movement is Shield -> Graveyard, but 509.5c gives it
+        # discard-from-hand event semantics for downstream trigger collection.
+        self.assertNotIn("s1", next_flow.discarded_from_hand_card_instance_ids)
+        self.assertNotIn("s2", next_flow.discarded_from_hand_card_instance_ids)
 
 
 if __name__ == "__main__":
