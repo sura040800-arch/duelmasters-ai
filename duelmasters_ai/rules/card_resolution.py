@@ -488,6 +488,9 @@ def move_composed_element_and_two_cards_to_deck_bottom(
 class ShieldBreakMovementResult:
     decision: RuleDecision
     game_state: "GameState"
+    # Rule 509.5c: physically Shield -> Graveyard, but event semantics are
+    # treated as a discard from hand for downstream triggered abilities.
+    discarded_from_hand_card_instance_ids: tuple[str, ...] = ()
 
 
 def move_broken_shields_after_declarations(
@@ -606,5 +609,5 @@ def move_broken_shields_after_declarations(
         return stop(DecisionStatus.UNKNOWN, "シールド移動後のゲーム状態が不整合です")
     return ShieldBreakMovementResult(
         RuleDecision(DecisionStatus.LEGAL,
-            "宣言後、ブレイクシールドを指定された手札・墓地へ同時移動しました。サバキZは別段階です",
-            source), updated)
+            "宣言後、ブレイクシールドを指定された手札・墓地へ同時移動しました。S・バック対象は509.5cにより手札から捨てたものとしてイベントを記録します。サバキZは別段階です",
+            source), updated, tuple(s_back_shield_instance_ids))
