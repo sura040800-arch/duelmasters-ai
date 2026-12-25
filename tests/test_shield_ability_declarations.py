@@ -6,6 +6,7 @@ from duelmasters_ai.rules.shield_ability_declarations import (
     ShieldAbilityKind,
     collect_broken_shield_ability_declarations,
     declare_verified_broken_shield_abilities,
+    commit_collected_shield_ability_movement,
 )
 from duelmasters_ai.rules.status import DecisionStatus
 
@@ -112,6 +113,48 @@ class ShieldAbilityDeclarationTests(unittest.TestCase):
         )
         self.assertEqual(result.collection.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.flow, flow)
+
+
+    def test_collected_s_back_declaration_drives_actual_graveyard_movement(self):
+        from duelmasters_ai.game.state import (
+            CardInstance, GameState, PlayerState, ZoneKind, ZoneState,
+        )
+        flow = ShieldBreakFlow(
+            phase=ShieldBreakPhase.DECLARE_SHIELD_ABILITIES,
+            shield_count_at_start=3, break_count=3,
+            selected_shield_ids=("s1", "s2", "s3"),
+        )
+        declaration = declare_verified_broken_shield_abilities(
+            flow, selected_shield_instance_ids=("s1", "s2", "s3"),
+            candidates=(self.s_trigger, self.g_strike, self.s_back),
+            complete_card_scan_verified=True,
+        )
+        state = GameState(
+            (PlayerState("attacker"), PlayerState("defender")),
+            (
+                ZoneState("shields", (
+                    CardInstance("s1", "card-st", "defender"),
+                    CardInstance("s2", "card-gs", "defender"),
+                    CardInstance("s3", "card-sb", "defender"),
+                ), "defender", kind=ZoneKind.SHIELD),
+                ZoneState("hand", (), "defender", kind=ZoneKind.HAND),
+                ZoneState("grave", (), "defender", kind=ZoneKind.GRAVEYARD),
+            ), "attacker",
+        )
+        next_flow, updated, decision = commit_collected_shield_ability_movement(
+            declaration.flow, state, declaration.collection,
+            defender_id="defender", shield_zone_id="shields",
+            hand_zone_id="hand", graveyard_zone_id="grave",
+            destination_by_shield=(("s1", "hand"), ("s2", "hand"), ("s3", "grave")),
+            expected_state_revision=0, replacement_effects_checked=True,
+            no_unresolved_replacement=True, zone_identities_checked=True,
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(next_flow.phase, ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES)
+        zones = {z.zone_id: z for z in updated.zones}
+        self.assertEqual(tuple(c.instance_id for c in zones["shields"].cards), ())
+        self.assertEqual({c.instance_id for c in zones["hand"].cards}, {"s1", "s2"})
+        self.assertEqual(tuple(c.instance_id for c in zones["grave"].cards), ("s3",))
 
 
 if __name__ == "__main__":
