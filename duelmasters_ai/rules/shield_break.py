@@ -35,6 +35,7 @@ class ShieldBreakFlow:
     shield_ability_ids: tuple[str, ...] = ()
     declared_shield_ability_ids: tuple[str, ...] = ()
     resolved_shield_ability_ids: tuple[str, ...] = ()
+    discarded_from_hand_card_instance_ids: tuple[str, ...] = ()
 
     def check_direct_attack(self, *, attack_target_unchanged: bool,
                             defender_shield_count_verified: bool,
@@ -335,6 +336,7 @@ def commit_verified_broken_shield_movement(
         all_abilities,
         all_abilities,
         (),
+        moved.discarded_from_hand_card_instance_ids,
     )
     return next_flow, moved.game_state, _legal(
         "宣言済みシールド能力を保持して実際のシールド移動を反映しました。509.5dのサバキZ確認へ進みます"
