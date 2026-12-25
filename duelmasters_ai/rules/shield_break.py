@@ -36,6 +36,7 @@ class ShieldBreakFlow:
     declared_shield_ability_ids: tuple[str, ...] = ()
     resolved_shield_ability_ids: tuple[str, ...] = ()
     discarded_from_hand_card_instance_ids: tuple[str, ...] = ()
+    sabaki_z_declared_ability_ids: tuple[str, ...] = ()
 
     def check_direct_attack(self, *, attack_target_unchanged: bool,
                             defender_shield_count_verified: bool,
@@ -198,15 +199,21 @@ class ShieldBreakFlow:
             or any(not isinstance(x, str) or not x.strip() for x in sabaki_z_ability_ids)
             or len(set(sabaki_z_ability_ids)) != len(sabaki_z_ability_ids)):
             return self, _unknown("サバキZ能力ID一覧が不正です")
-        if sabaki_z_ability_ids:
-            return self, _unknown("サバキZ候補があります。裁きの紋章を手札から墓地へ移動する専用処理が必要です")
+        if sabaki_z_ability_ids != self.sabaki_z_declared_ability_ids:
+            return self, _unknown("サバキZ宣言一覧と実際の宣言処理が一致しません")
+        all_declared = self.declared_shield_ability_ids + tuple(
+            x for x in self.sabaki_z_declared_ability_ids
+            if x not in self.declared_shield_ability_ids
+        )
         return ShieldBreakFlow(
             ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES,
             self.shield_count_at_start, self.break_count,
             self.selected_shield_ids, self.pre_break_trigger_count,
-            self.pre_break_resolved, self.shield_ability_ids,
-            self.declared_shield_ability_ids, self.resolved_shield_ability_ids,
-        ), _legal("509.5dの手札全走査でサバキZ宣言対象がないことを確認しました")
+            self.pre_break_resolved, all_declared,
+            all_declared, self.resolved_shield_ability_ids,
+            self.discarded_from_hand_card_instance_ids,
+            self.sabaki_z_declared_ability_ids,
+        ), _legal("509.5dの宣言を確定し、509.5eの能力解決へ進みます")
 
     def resolve_shield_ability(self, ability_id: str, *, resolution_confirmed: bool):
         if self.phase is not ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES:
@@ -222,7 +229,8 @@ class ShieldBreakFlow:
                                self.selected_shield_ids, self.pre_break_trigger_count,
                                self.pre_break_resolved, self.shield_ability_ids,
                                self.declared_shield_ability_ids, resolved,
-                               self.discarded_from_hand_card_instance_ids), _legal(
+                               self.discarded_from_hand_card_instance_ids,
+                               self.sabaki_z_declared_ability_ids), _legal(
             "シールド由来能力の解決を記録しました")
 
 
@@ -339,6 +347,7 @@ def commit_verified_broken_shield_movement(
         all_abilities,
         (),
         moved.discarded_from_hand_card_instance_ids,
+        (),
     )
     return next_flow, moved.game_state, _legal(
         "宣言済みシールド能力を保持して実際のシールド移動を反映しました。509.5dのサバキZ確認へ進みます"
