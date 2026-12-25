@@ -479,6 +479,7 @@ class ShieldBreakMovementTests(unittest.TestCase):
             hand_zone_id="hand", graveyard_zone_id="grave",
             selected_shield_instance_ids=("s1", "s2"),
             destination_by_shield=(("s1", "hand"), ("s2", "grave")),
+            s_back_shield_instance_ids=("s2",), s_back_declarations_verified=True,
             expected_state_revision=0, declarations_complete=True,
             replacement_effects_checked=True, no_unresolved_replacement=True,
             zone_identities_checked=True,
