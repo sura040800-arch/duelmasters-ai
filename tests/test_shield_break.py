@@ -139,13 +139,27 @@ class ShieldBreakTests(unittest.TestCase):
         flow, _ = flow.break_selected_shields(simultaneous_break_verified=True)
         flow, _ = flow.declare_shield_abilities(
             ("st", "gs"), declarations_verified=True, shield_move_ids_verified=True)
-        flow, _ = flow.move_shields_to_hand(all_unreplaced_shields_moved=True,
-                                            sabaki_z_ids=("sz",))
+        flow, _ = flow.move_shields_to_hand(all_unreplaced_shields_moved=True)
+        self.assertEqual(flow.phase, ShieldBreakPhase.DECLARE_SABAKI_Z)
+        flow, _ = flow.complete_sabaki_z_declaration_scan(
+            scan_complete=True, sabaki_z_ability_ids=()
+        )
         self.assertEqual(flow.phase, ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES)
         flow, _ = flow.resolve_shield_ability("gs", resolution_confirmed=True)
         flow, _ = flow.resolve_shield_ability("st", resolution_confirmed=True)
-        flow, _ = flow.resolve_shield_ability("sz", resolution_confirmed=True)
         self.assertEqual(flow.phase, ShieldBreakPhase.COMPLETE)
+
+    def test_sabaki_z_candidate_blocks_resolution_until_dedicated_discard_exists(self):
+        flow = ShieldBreakFlow(
+            phase=ShieldBreakPhase.DECLARE_SABAKI_Z,
+            shield_count_at_start=1, break_count=1,
+            selected_shield_ids=("s1",),
+        )
+        unchanged, decision = flow.complete_sabaki_z_declaration_scan(
+            scan_complete=True, sabaki_z_ability_ids=("sabaki-z-card",)
+        )
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, flow)
 
     def test_attack_target_change_stops_direct_attack_pipeline(self):
         flow, decision = ShieldBreakFlow().check_direct_attack(
