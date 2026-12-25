@@ -157,3 +157,76 @@ class ShieldBreakTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ShieldBreakStateIntegrationTests(unittest.TestCase):
+    def test_flow_commits_actual_shield_movement_and_then_resolves_declared_abilities(self):
+        from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
+        from duelmasters_ai.rules.shield_break import commit_verified_broken_shield_movement
+
+        state = GameState(
+            (PlayerState("attacker"), PlayerState("defender")),
+            (
+                ZoneState("shields", (CardInstance("s1", "st", "defender"),), "defender", kind=ZoneKind.SHIELD),
+                ZoneState("hand", (), "defender", kind=ZoneKind.HAND),
+                ZoneState("grave", (), "defender", kind=ZoneKind.GRAVEYARD),
+            ), "attacker",
+        )
+        flow, decision = prepare_quaon_gerdo_shield_break(
+            attack_target_unchanged=True, defender_shield_ids=("s1",),
+            shield_list_verified=True, world_breaker_text_verified=True,
+            world_breaker_selected=True, competing_breaker_choice_resolved=True,
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        flow, _ = flow.collect_pre_break_triggers(detection_complete=True, count=0)
+        flow, _ = flow.break_selected_shields(simultaneous_break_verified=True)
+        flow, _ = flow.declare_shield_abilities(
+            ("st-ability",), declarations_verified=True, shield_move_ids_verified=True
+        )
+        flow, updated, decision = commit_verified_broken_shield_movement(
+            flow, state, defender_id="defender", shield_zone_id="shields",
+            hand_zone_id="hand", graveyard_zone_id="grave",
+            destination_by_shield=(("s1", "hand"),),
+            expected_state_revision=0, declarations_complete=True,
+            replacement_effects_checked=True, no_unresolved_replacement=True,
+            zone_identities_checked=True, sabaki_z_ids=("sabaki-z",),
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(flow.phase, ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES)
+        self.assertEqual(flow.declared_shield_ability_ids, ("st-ability", "sabaki-z"))
+        zones = {z.zone_id: z for z in updated.zones}
+        self.assertEqual(tuple(c.instance_id for c in zones["shields"].cards), ())
+        self.assertEqual(tuple(c.instance_id for c in zones["hand"].cards), ("s1",))
+
+    def test_flow_does_not_advance_when_actual_shield_move_fails(self):
+        from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
+        from duelmasters_ai.rules.shield_break import commit_verified_broken_shield_movement
+
+        state = GameState(
+            (PlayerState("attacker"), PlayerState("defender")),
+            (
+                ZoneState("shields", (CardInstance("s1", "st", "defender"),), "defender", kind=ZoneKind.SHIELD),
+                ZoneState("hand", (), "defender", kind=ZoneKind.HAND),
+                ZoneState("grave", (), "defender", kind=ZoneKind.GRAVEYARD),
+            ), "attacker",
+        )
+        flow, _ = prepare_quaon_gerdo_shield_break(
+            attack_target_unchanged=True, defender_shield_ids=("s1",),
+            shield_list_verified=True, world_breaker_text_verified=True,
+            world_breaker_selected=True, competing_breaker_choice_resolved=True,
+        )
+        flow, _ = flow.collect_pre_break_triggers(detection_complete=True, count=0)
+        flow, _ = flow.break_selected_shields(simultaneous_break_verified=True)
+        flow, _ = flow.declare_shield_abilities(
+            (), declarations_verified=True, shield_move_ids_verified=True
+        )
+        unchanged, unchanged_state, decision = commit_verified_broken_shield_movement(
+            flow, state, defender_id="defender", shield_zone_id="shields",
+            hand_zone_id="hand", graveyard_zone_id="grave",
+            destination_by_shield=(), expected_state_revision=0,
+            declarations_complete=True, replacement_effects_checked=False,
+            no_unresolved_replacement=False, zone_identities_checked=True,
+        )
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, flow)
+        self.assertEqual(unchanged_state, state)
