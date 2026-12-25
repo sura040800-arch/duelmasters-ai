@@ -141,7 +141,8 @@ def declare_verified_broken_shield_abilities(
         return ShieldAbilityDeclarationFlow(flow, ShieldAbilityDeclarationCollection(
             (), (), RuleDecision(DecisionStatus.UNKNOWN, "シールド能力の宣言段階ではありません", SOURCE)
         ))
-    if tuple(selected_shield_instance_ids) != flow.selected_shield_ids:
+    if (not isinstance(selected_shield_instance_ids, tuple)
+        or selected_shield_instance_ids != flow.selected_shield_ids):
         return ShieldAbilityDeclarationFlow(flow, ShieldAbilityDeclarationCollection(
             (), (), RuleDecision(DecisionStatus.UNKNOWN, "宣言対象シールドがブレイク対象と一致しません", SOURCE)
         ))
