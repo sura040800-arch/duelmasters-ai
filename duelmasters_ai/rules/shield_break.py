@@ -167,14 +167,17 @@ class ShieldBreakFlow:
             return self, _unknown("ブレイクしたシールドを移動する段階ではありません")
         if not all_unreplaced_shields_moved:
             return self, _unknown("置換後のシールド移動が完了していません")
-        if len(set(sabaki_z_ids)) != len(sabaki_z_ids) or any(not x.strip() for x in sabaki_z_ids):
-            return self, _unknown("サバキZの宣言IDが不正です")
-        abilities = self.declared_shield_ability_ids + tuple(sabaki_z_ids)
+        if not isinstance(sabaki_z_ids, tuple) or any(
+            not isinstance(x, str) or not x.strip() for x in sabaki_z_ids
+        ) or len(set(sabaki_z_ids)) != len(sabaki_z_ids) or sabaki_z_ids:
+            return self, _unknown("サバキZは509.5dの手札移動後専用処理が未完了のため、この段階では宣言できません")
         return ShieldBreakFlow(ShieldBreakPhase.DECLARE_SABAKI_Z,
                                self.shield_count_at_start, self.break_count,
                                self.selected_shield_ids, self.pre_break_trigger_count,
-                               self.pre_break_resolved, abilities, abilities), _legal(
-            "シールド移動とサバキZ宣言を記録しました")
+                               self.pre_break_resolved, self.shield_ability_ids,
+                               self.declared_shield_ability_ids,
+                               self.resolved_shield_ability_ids), _legal(
+            "シールド移動を記録しました。次に509.5dのサバキZ確認を行います")
 
     def complete_sabaki_z_declaration_scan(
         self, *, scan_complete: bool, sabaki_z_ability_ids: tuple[str, ...]
@@ -323,7 +326,7 @@ def commit_verified_broken_shield_movement(
 
     all_abilities = flow.declared_shield_ability_ids
     next_flow = ShieldBreakFlow(
-        ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES,
+        ShieldBreakPhase.DECLARE_SABAKI_Z,
         flow.shield_count_at_start,
         flow.break_count,
         flow.selected_shield_ids,
@@ -334,5 +337,5 @@ def commit_verified_broken_shield_movement(
         (),
     )
     return next_flow, moved.game_state, _legal(
-        "宣言済みシールド能力を保持したまま、実際のシールド移動をゲーム状態へ反映しました。サバキZは手札移動後に追加しました"
+        "宣言済みシールド能力を保持して実際のシールド移動を反映しました。509.5dのサバキZ確認へ進みます"
     )
