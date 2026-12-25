@@ -163,3 +163,49 @@ def declare_verified_broken_shield_abilities(
             (), (), decision
         ))
     return ShieldAbilityDeclarationFlow(updated, collection)
+
+
+
+def commit_collected_shield_ability_movement(
+    flow: ShieldBreakFlow,
+    game_state,
+    collection: ShieldAbilityDeclarationCollection,
+    *,
+    defender_id: str,
+    shield_zone_id: str,
+    hand_zone_id: str,
+    graveyard_zone_id: str,
+    destination_by_shield: tuple[tuple[str, str], ...],
+    expected_state_revision: int,
+    replacement_effects_checked: bool,
+    no_unresolved_replacement: bool,
+    zone_identities_checked: bool,
+):
+    """Commit movement using the S-Back IDs from the verified declaration scan."""
+    from .shield_break import commit_verified_broken_shield_movement
+
+    if not isinstance(collection, ShieldAbilityDeclarationCollection):
+        return flow, game_state, RuleDecision(
+            DecisionStatus.UNKNOWN, "検証済みシールド能力宣言の結果がありません", SOURCE
+        )
+    if collection.decision.status is not DecisionStatus.LEGAL:
+        return flow, game_state, collection.decision
+    if flow.declared_shield_ability_ids != collection.declared_ability_ids:
+        return flow, game_state, RuleDecision(
+            DecisionStatus.UNKNOWN, "ShieldBreakFlowと能力宣言結果が一致しません", SOURCE
+        )
+    return commit_verified_broken_shield_movement(
+        flow, game_state,
+        defender_id=defender_id,
+        shield_zone_id=shield_zone_id,
+        hand_zone_id=hand_zone_id,
+        graveyard_zone_id=graveyard_zone_id,
+        destination_by_shield=destination_by_shield,
+        s_back_shield_instance_ids=collection.s_back_shield_instance_ids,
+        s_back_declarations_verified=True,
+        expected_state_revision=expected_state_revision,
+        declarations_complete=True,
+        replacement_effects_checked=replacement_effects_checked,
+        no_unresolved_replacement=no_unresolved_replacement,
+        zone_identities_checked=zone_identities_checked,
+    )
