@@ -185,11 +185,10 @@ class ShieldBreakFlow:
     def complete_sabaki_z_declaration_scan(
         self, *, scan_complete: bool, sabaki_z_ability_ids: tuple[str, ...]
     ):
-        """Advance past 509.5d only when a complete scan finds no Sabaki Z.
+        """Advance to 509.5e after a complete scan and all chosen declarations.
 
-        Actual Sabaki Z card discard/declaration is deliberately fail-closed
-        until its hand-to-graveyard event and card-specific eligibility are
-        implemented.
+        Every declared Sabaki Z must already have a verified hand-to-graveyard
+        discard recorded by the dedicated declaration resolver.
         """
         if self.phase is not ShieldBreakPhase.DECLARE_SABAKI_Z:
             return self, _unknown("サバキZ確認段階ではありません")
