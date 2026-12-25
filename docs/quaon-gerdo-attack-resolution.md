@@ -21,6 +21,8 @@
 - `evaluate_quaon_gerdo_attack_target_permission` は、出たターンに相手プレイヤーへ攻撃できる能力を実装する。出たターンのクリーチャー攻撃は許可せず、別の攻撃制限も上書きしない。召喚ターンや他の制限の確認が未完了ならUNKNOWN。
 - `ShieldBreakFlow.choose_quaon_gerdo_world_breaker` は、Ver.1.55 509.2–509.3のシールドブレイク数決定に接続し、公式カード情報でワールド・ブレイカーとその選択を確認した場合、相手の現在のシールド全てを一括ブレイク対象として選ぶ。部分選択、重複ID、能力確認不足、複数ブレイカー能力の選択未確定ではUNKNOWNで停止する。 `prepare_quaon_gerdo_shield_break` は攻撃先と相手シールドID一覧からこの分岐を開始し、シールド0枚ならダイレクトアタック勝利経路、1枚以上なら全シールドのワールド・ブレイカー経路へ接続する。
 - `card_resolution.move_broken_shields_after_declarations` は、509.5a–509.5dの宣言完了後に、選択済みシールドを手札または確認済みS・バックの墓地へ、GameState revisionを検査して一括移動する。S・バック宣言対象IDと墓地移動IDの一致を必須にし、置換効果未確認・古いrevision・城の要塞化等の未対応関係ではUNKNOWNで停止する。
+- `shield_break_triggers.collect_pre_shield_break_triggers` は、509.3のブレイク前誘発について、全候補走査完了・誘発型能力定義・発生源・誘発時点の有効性・誘発条件一致を明示確認した候補だけを待機キューへ登録する。1枚ごとに誘発する能力は、呼び出し側が物理的な発生回数ごとに別候補を渡す。カード文章の自動解析や候補走査自体は未実装。
+- `collect_pre_shield_break_triggers_into_flow` は登録件数をShieldBreakFlowへ接続し、`resolve_verified_pre_shield_break_trigger` は509.4のターン・プレイヤー優先を検査して、効果解決完了の確認後に待機キューとフローを同期する。効果自体を実行する処理ではなく、外部の効果エンジンが解決を終えたことを確認するゲート。
 - `shield_break.commit_verified_broken_shield_movement` はShieldBreakFlowで確定したシールドIDをそのまま移動関数へ渡し、実際のGameState更新が成功した場合だけ能力解決段階へ進める。手札移動後のサバキZ宣言IDを追加する接続も実装。これはカード文章からのS・バック／サバキZ自動判定や能力効果自体の解決を意味しない。
 
 ## 未実装・自動判定していない範囲
