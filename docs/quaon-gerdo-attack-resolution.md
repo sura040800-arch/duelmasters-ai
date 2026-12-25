@@ -23,6 +23,7 @@
 - `card_resolution.move_broken_shields_after_declarations` は、509.5a–509.5dの宣言完了後に、選択済みシールドを手札または確認済みS・バックの墓地へ、GameState revisionを検査して一括移動する。S・バック宣言対象IDと墓地移動IDの一致を必須にし、置換効果未確認・古いrevision・城の要塞化等の未対応関係ではUNKNOWNで停止する。
 - `shield_break_triggers.collect_pre_shield_break_triggers` は、509.3のブレイク前誘発について、全候補走査完了・誘発型能力定義・発生源・誘発時点の有効性・誘発条件一致を明示確認した候補だけを待機キューへ登録する。1枚ごとに誘発する能力は、呼び出し側が物理的な発生回数ごとに別候補を渡す。カード文章の自動解析や候補走査自体は未実装。
 - `collect_pre_shield_break_triggers_into_flow` は登録件数をShieldBreakFlowへ接続し、`resolve_verified_pre_shield_break_trigger` は509.4のターン・プレイヤー優先を検査して、効果解決完了の確認後に待機キューとフローを同期する。効果自体を実行する処理ではなく、外部の効果エンジンが解決を終えたことを確認するゲート。
+- `shield_ability_declarations.collect_broken_shield_ability_declarations` は、全カード走査・能力テキスト・宣言条件・相手への公開を確認した候補から、S・トリガー／G・ストライク／S・バックを同時宣言候補として抽出する。S・バック対象の物理シールドIDも別途返し、`commit_collected_shield_ability_movement` がそのIDを使って実際の墓地移動へ接続する。同一シールドに複数の競合候補がある場合はUNKNOWNで停止する。カード文章の自動解析・全カード走査は未実装。
 - `shield_break.commit_verified_broken_shield_movement` はShieldBreakFlowで確定したシールドIDをそのまま移動関数へ渡し、実際のGameState更新が成功した場合だけ能力解決段階へ進める。手札移動後のサバキZ宣言IDを追加する接続も実装。これはカード文章からのS・バック／サバキZ自動判定や能力効果自体の解決を意味しない。
 
 ## 未実装・自動判定していない範囲
