@@ -39,6 +39,12 @@ class SabakiZTests(unittest.TestCase):
         zones = {z.zone_id: z for z in result.game_state.zones}
         self.assertEqual(tuple(c.instance_id for c in zones["hand"].cards), ("other",))
         self.assertEqual(tuple(c.instance_id for c in zones["grave"].cards), ("s1",))
+        next_flow, decision = result.flow.complete_sabaki_z_declaration_scan(
+            scan_complete=True, sabaki_z_ability_ids=("sabaki-1",)
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(next_flow.phase, ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES)
+        self.assertEqual(next_flow.declared_shield_ability_ids, ("sabaki-1",))
 
     def test_rejects_non_crest(self):
         candidate = SabakiZCandidate("s1", "sabaki-1", True, False, True, True, False)
