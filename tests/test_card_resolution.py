@@ -455,3 +455,60 @@ class CardResolutionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ShieldBreakMovementTests(unittest.TestCase):
+    def setUp(self):
+        self.state = GameState(
+            (PlayerState("attacker"), PlayerState("defender")),
+            (
+                ZoneState("shields", (
+                    CardInstance("s1", "spell-trigger", "defender"),
+                    CardInstance("s2", "spell-back", "defender"),
+                ), "defender", kind=ZoneKind.SHIELD),
+                ZoneState("hand", (), "defender", kind=ZoneKind.HAND),
+                ZoneState("grave", (), "defender", kind=ZoneKind.GRAVEYARD),
+            ),
+            "attacker",
+        )
+
+    def move(self, **overrides):
+        from duelmasters_ai.rules.card_resolution import move_broken_shields_after_declarations
+        args = dict(
+            defender_id="defender", shield_zone_id="shields",
+            hand_zone_id="hand", graveyard_zone_id="grave",
+            selected_shield_instance_ids=("s1", "s2"),
+            destination_by_shield=(("s1", "hand"), ("s2", "grave")),
+            expected_state_revision=0, declarations_complete=True,
+            replacement_effects_checked=True, no_unresolved_replacement=True,
+            zone_identities_checked=True,
+        )
+        args.update(overrides)
+        return move_broken_shields_after_declarations(self.state, **args)
+
+    def test_moves_broken_shields_atomically_and_supports_verified_s_back_destination(self):
+        result = self.move()
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        zones = {z.zone_id: z for z in result.game_state.zones}
+        self.assertEqual(tuple(c.instance_id for c in zones["shields"].cards), ())
+        self.assertEqual(tuple(c.instance_id for c in zones["hand"].cards), ("s1",))
+        self.assertEqual(tuple(c.instance_id for c in zones["grave"].cards), ("s2",))
+        self.assertEqual(result.game_state.revision, 1)
+        self.assertEqual(tuple(c.instance_id for c in self.state.zones[0].cards), ("s1", "s2"))
+
+    def test_refuses_movement_before_declarations_complete(self):
+        result = self.move(declarations_complete=False)
+        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.game_state, self.state)
+
+    def test_refuses_unresolved_replacement_effects(self):
+        result = self.move(no_unresolved_replacement=False)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, self.state)
+
+    def test_refuses_stale_revision_or_missing_shield_destination(self):
+        stale = self.move(expected_state_revision=1)
+        self.assertEqual(stale.decision.status, DecisionStatus.UNKNOWN)
+        missing = self.move(destination_by_shield=(("s1", "hand"),))
+        self.assertEqual(missing.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(missing.game_state, self.state)
