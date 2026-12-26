@@ -55,19 +55,56 @@ class EffectQueue:
             raise ValueError("effect_id は重複できません")
 
     def add(self, effect_id: str, controller_id: str, effect_class: EffectClass):
-        if not effect_id.strip():
-            return RuleDecision(DecisionStatus.UNKNOWN, "効果IDを特定できません", SOURCE), self
-        if controller_id not in (self.turn_player_id, self.non_turn_player_id):
-            return RuleDecision(DecisionStatus.UNKNOWN, "効果のコントローラーを特定できません", SOURCE), self
-        if not isinstance(effect_class, EffectClass):
-            return RuleDecision(DecisionStatus.UNKNOWN, "効果分類を確認できません", SOURCE), self
-        if effect_id == self.resolving_effect_id or any(x.effect_id == effect_id for x in self.pending):
+        decision, updated = self.add_batch(((effect_id, controller_id, effect_class),))
+        return decision, updated
+
+    def add_batch(
+        self,
+        effects: tuple[tuple[str, str, EffectClass], ...],
+    ):
+        """Register effects detected in one simultaneous event as one batch.
+
+        Shared arrival_order is essential: 101.4a can offer all simultaneous
+        turn-player shield abilities before the non-turn player's, while
+        101.4g can move the entire newly waiting batch ahead of older batches.
+        """
+        if not isinstance(effects, tuple):
+            return RuleDecision(DecisionStatus.UNKNOWN, "効果バッチの形式を確認できません", SOURCE), self
+        if not effects:
+            return RuleDecision(DecisionStatus.LEGAL, "追加する待機効果はありません", SOURCE), self
+        existing_ids = {item.effect_id for item in self.pending}
+        if self.resolving_effect_id is not None:
+            existing_ids.add(self.resolving_effect_id)
+        incoming_ids = []
+        for item in effects:
+            if not isinstance(item, tuple) or len(item) != 3:
+                return RuleDecision(DecisionStatus.UNKNOWN, "効果バッチの要素形式が不正です", SOURCE), self
+            effect_id, controller_id, effect_class = item
+            if not isinstance(effect_id, str) or not effect_id.strip():
+                return RuleDecision(DecisionStatus.UNKNOWN, "効果IDを特定できません", SOURCE), self
+            if controller_id not in (self.turn_player_id, self.non_turn_player_id):
+                return RuleDecision(DecisionStatus.UNKNOWN, "効果のコントローラーを特定できません", SOURCE), self
+            if not isinstance(effect_class, EffectClass):
+                return RuleDecision(DecisionStatus.UNKNOWN, "効果分類を確認できません", SOURCE), self
+            incoming_ids.append(effect_id)
+        if len(set(incoming_ids)) != len(incoming_ids) or existing_ids.intersection(incoming_ids):
             return RuleDecision(DecisionStatus.UNKNOWN, "効果IDが重複しています", SOURCE), self
-        item = PendingEffect(effect_id, controller_id, effect_class, self.next_arrival_order)
-        return (RuleDecision(DecisionStatus.LEGAL, "待機効果を登録しました", SOURCE),
-                EffectQueue(self.turn_player_id, self.non_turn_player_id,
-                            self.pending + (item,), self.resolving_effect_id,
-                            self.next_arrival_order + 1))
+
+        arrival_order = self.next_arrival_order
+        additions = tuple(
+            PendingEffect(effect_id, controller_id, effect_class, arrival_order)
+            for effect_id, controller_id, effect_class in effects
+        )
+        return (
+            RuleDecision(DecisionStatus.LEGAL, "同時に待機した効果を1つのバッチとして登録しました", SOURCE),
+            EffectQueue(
+                self.turn_player_id,
+                self.non_turn_player_id,
+                self.pending + additions,
+                self.resolving_effect_id,
+                arrival_order + 1,
+            ),
+        )
 
     def next_effect(self):
         if self.resolving_effect_id is not None:
