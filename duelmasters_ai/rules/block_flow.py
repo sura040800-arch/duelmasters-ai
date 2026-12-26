@@ -34,10 +34,15 @@ class BlockFlow:
             return self, _unknown("ブロッカー選択段階ではありません")
         if not eligibility_verified:
             return self, _unknown("選択可能な能力と条件を確認できていません")
-        if len(set(selected_ids)) != len(selected_ids) or any(not x.strip() for x in selected_ids):
+        if (not isinstance(selected_ids, tuple)
+            or any(not isinstance(x, str) or not x.strip() for x in selected_ids)
+            or len(set(selected_ids)) != len(selected_ids)):
             return self, _unknown("選択したクリーチャーが重複または不正です")
-        if len(set(forced_ids)) != len(forced_ids) or not set(forced_ids).issubset(selected_ids):
-            return self, _unknown("強制ブロック対象をすべて選択していません")
+        if (not isinstance(forced_ids, tuple)
+            or any(not isinstance(x, str) or not x.strip() for x in forced_ids)
+            or len(set(forced_ids)) != len(forced_ids)
+            or not set(forced_ids).issubset(selected_ids)):
+            return self, _unknown("強制ブロック対象が不正、重複、または未選択です")
         phase = BlockPhase.RESOLVE if selected_ids else BlockPhase.COMPLETE
         return BlockFlow(self.attacker_id, phase, tuple(selected_ids), tuple(forced_ids)), _legal(
             "選択した能力使用クリーチャーを記録しました")
@@ -52,8 +57,13 @@ class BlockFlow:
             return self, _unknown("選択されていない、または解決済みの能力です")
         if not resolution_confirmed:
             return self, _unknown("能力の解決結果が確認できていません")
-        if target_changed_to is not None and not target_changed_to.strip():
+        if (target_changed_to is not None
+            and (not isinstance(target_changed_to, str) or not target_changed_to.strip())):
             return self, _unknown("変更後の攻撃先が不正です")
+        if type(target_change_is_blocker) is not bool:
+            return self, _unknown("変更後の攻撃先がブロッカーか確認できていません")
+        if target_changed_to is None and target_change_is_blocker:
+            return self, _unknown("攻撃先変更なしでブロッカー指定だけが与えられています")
         resolved = self.resolved_ids + (creature_id,)
         # The last resolving ability that changes the target determines its final state.
         final_target = self.final_target_id
