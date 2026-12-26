@@ -75,5 +75,47 @@ class OfficialDimensionCardCatalogTests(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
 
 
+    def test_builds_batch_catalog_without_mixing_virtual_faces(self):
+        from duelmasters_ai.rules.official_dimension_card_catalog import (
+            build_reviewed_dimension_card_catalog,
+        )
+
+        model = load_reviewed_dimension_card_index()["physical_card_model"]
+        ingestions = []
+        for row in model["printings"]:
+            body = FIXTURE.encode("utf-8")
+            url = official_card_page_url(row["official_print_id"])
+            snapshot = OfficialCardPageSnapshot(
+                card_id=row["official_print_id"], requested_url=url, final_url=url,
+                fetched_at=datetime.now(timezone.utc).isoformat(),
+                content_type="text/html; charset=utf-8", html_bytes=body,
+                sha256=hashlib.sha256(body).hexdigest(),
+            )
+            ingestions.append(
+                build_dimension_card_ingestion(snapshot, row, model["combined_result"])
+            )
+
+        catalog = build_reviewed_dimension_card_catalog(tuple(ingestions))
+        self.assertEqual(catalog.validate(), ())
+        self.assertEqual(len(catalog.physical_catalog.definitions), 8)
+        self.assertTrue(all(len(item.faces) == 2 for item in catalog.physical_catalog.definitions))
+        self.assertEqual(len(catalog.combined_results), 8)
+        physical_face_ids = {
+            face.face_id
+            for definition in catalog.physical_catalog.definitions
+            for face in definition.faces
+        }
+        self.assertTrue(all(face.face_id not in physical_face_ids for face in catalog.combined_results))
+
+    def test_batch_catalog_rejects_duplicate_print_ids(self):
+        from duelmasters_ai.rules.official_dimension_card_catalog import (
+            build_reviewed_dimension_card_catalog,
+        )
+
+        item = build_dimension_card_ingestion(self.snapshot, self.record, self.combined)
+        with self.assertRaises(OfficialCardSourceError):
+            build_reviewed_dimension_card_catalog((item, item))
+
+
 if __name__ == "__main__":
     unittest.main()
