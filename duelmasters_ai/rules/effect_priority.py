@@ -26,6 +26,7 @@ class WaitingEffect:
 @dataclass(frozen=True)
 class EffectPriorityState:
     turn_player_id: str
+    non_turn_player_id: str
     pending: tuple[WaitingEffect, ...] = ()
     current_effect_id: str | None = None
     resolved_effect_ids: tuple[str, ...] = ()
@@ -36,6 +37,10 @@ class EffectPriorityState:
         *,
         detection_complete: bool,
     ) -> tuple["EffectPriorityState", RuleDecision]:
+        if (not isinstance(self.turn_player_id, str) or not self.turn_player_id.strip()
+            or not isinstance(self.non_turn_player_id, str) or not self.non_turn_player_id.strip()
+            or self.turn_player_id == self.non_turn_player_id):
+            return self, _unknown("ターン・プレイヤーと非ターン・プレイヤーを一意に確認できません")
         if type(detection_complete) is not bool or not detection_complete:
             return self, _unknown("新たな待機効果の検出が完了していません")
         if not isinstance(effects, tuple) or any(
@@ -43,6 +48,7 @@ class EffectPriorityState:
             or not isinstance(effect.effect_id, str) or not effect.effect_id.strip()
             or not isinstance(effect.controller_id, str) or not effect.controller_id.strip()
             or not isinstance(effect.kind, WaitingEffectKind)
+            or effect.controller_id not in (self.turn_player_id, self.non_turn_player_id)
             for effect in effects
         ):
             return self, _unknown("待機効果のID・コントローラー・種別が未確認または不正です")
@@ -56,6 +62,7 @@ class EffectPriorityState:
             return self, _unknown("待機効果IDが重複しています")
         return EffectPriorityState(
             self.turn_player_id,
+            self.non_turn_player_id,
             self.pending + effects,
             self.current_effect_id,
             self.resolved_effect_ids,
@@ -93,6 +100,7 @@ class EffectPriorityState:
             return self, _unknown("101.4の優先順位またはプレイヤーの選択範囲外です")
         return EffectPriorityState(
             self.turn_player_id,
+            self.non_turn_player_id,
             self.pending,
             effect_id,
             self.resolved_effect_ids,
@@ -111,6 +119,7 @@ class EffectPriorityState:
         )
         return EffectPriorityState(
             self.turn_player_id,
+            self.non_turn_player_id,
             pending,
             None,
             self.resolved_effect_ids + (completed_id,),
