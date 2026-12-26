@@ -222,6 +222,50 @@ class ShieldBreakFlow:
             "509.5dの宣言を確定しました。宣言済み能力がある場合のみ509.5eの解決へ進みます"
         )
 
+    def enqueue_new_shield_abilities_during_resolution(
+        self, ability_ids: tuple[str, ...], *, declarations_verified: bool
+    ):
+        """Place newly declared shield abilities ahead of older pending ones.
+
+        Comprehensive Game Rules Ver.1.55 101.4g: shield abilities newly
+        waiting during resolution of an S-Trigger/S-Back/G-Strike/Sabaki Z
+        resolve before abilities that were already waiting. The currently
+        resolving effect is not interrupted; call this after its resolution
+        has completed and the new declarations have been verified.
+        """
+        if self.phase is not ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES:
+            return self, _unknown("シールド由来能力の解決中ではありません")
+        if type(declarations_verified) is not bool or not declarations_verified:
+            return self, _unknown("新たなシールド由来能力の宣言を確認できていません")
+        if (
+            not isinstance(ability_ids, tuple)
+            or any(not isinstance(x, str) or not x.strip() for x in ability_ids)
+            or len(set(ability_ids)) != len(ability_ids)
+        ):
+            return self, _unknown("新たな宣言能力ID一覧が不正です")
+        if set(ability_ids).intersection(self.declared_shield_ability_ids):
+            return self, _unknown("新たな宣言能力に既存の能力IDが含まれています")
+        if not ability_ids:
+            return self, _legal("新たに待機したシールド由来能力はありません")
+        pending = tuple(
+            x for x in self.declared_shield_ability_ids
+            if x not in self.resolved_shield_ability_ids
+        )
+        updated_declared = (
+            self.resolved_shield_ability_ids + ability_ids + pending
+        )
+        return ShieldBreakFlow(
+            ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES,
+            self.shield_count_at_start, self.break_count,
+            self.selected_shield_ids, self.pre_break_trigger_count,
+            self.pre_break_resolved, updated_declared,
+            updated_declared, self.resolved_shield_ability_ids,
+            self.discarded_from_hand_card_instance_ids,
+            self.sabaki_z_declared_ability_ids,
+        ), _legal(
+            "総合ゲームルール101.4gに従い、新たに待機した能力を既存の未解決能力より先に処理します"
+        )
+
     def resolve_shield_ability(self, ability_id: str, *, resolution_confirmed: bool):
         if self.phase is not ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES:
             return self, _unknown("シールド由来能力の解決段階ではありません")
