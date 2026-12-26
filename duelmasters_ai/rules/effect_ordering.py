@@ -100,6 +100,8 @@ class EffectQueue:
                 return RuleDecision(DecisionStatus.UNKNOWN, "効果のコントローラーを特定できません", SOURCE), self
             if not isinstance(effect_class, EffectClass):
                 return RuleDecision(DecisionStatus.UNKNOWN, "効果分類を確認できません", SOURCE), self
+            if triggered_during_special_resolution and effect_class not in SPECIAL_CLASSES:
+                return RuleDecision(DecisionStatus.UNKNOWN, "101.4gで優先される新規効果はS・トリガー等に限られます", SOURCE), self
             incoming_ids.append(effect_id)
         if len(set(incoming_ids)) != len(incoming_ids) or existing_ids.intersection(incoming_ids):
             return RuleDecision(DecisionStatus.UNKNOWN, "効果IDが重複しています", SOURCE), self
