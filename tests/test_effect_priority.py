@@ -42,7 +42,7 @@ class EffectPriorityTests(unittest.TestCase):
         )
 
     def test_nonturn_resolution_finishes_before_new_turn_player_effect(self):
-        state, _ = EffectPriorityState("turn").enqueue(
+        state, _ = EffectPriorityState("turn", "nonturn").enqueue(
             (self._effect("nonturn-first", "nonturn"),),
             detection_complete=True,
         )
@@ -58,7 +58,7 @@ class EffectPriorityTests(unittest.TestCase):
         self.assertEqual(state.eligible_effect_ids(), ("turn-arrived",))
 
     def test_effect_cannot_be_interrupted(self):
-        state, _ = EffectPriorityState("turn").enqueue(
+        state, _ = EffectPriorityState("turn", "nonturn").enqueue(
             (
                 self._effect("turn-first", "turn"),
                 self._effect("turn-second", "turn"),
