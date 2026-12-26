@@ -1,10 +1,14 @@
 import unittest
 
-from duelmasters_ai.rules.attack_end_flow import AttackEndFlow, AttackEndPhase
+from duelmasters_ai.rules.attack_end_flow import AttackEndFlow, AttackEndPhase, SOURCE
 from duelmasters_ai.rules.status import DecisionStatus
 
 
 class AttackEndFlowTests(unittest.TestCase):
+    def test_source_tracks_current_official_rules_version(self):
+        self.assertIn("Ver.1.55", SOURCE)
+        self.assertIn("510.1-510.2", SOURCE)
+
     def test_turn_player_triggers_resolve_before_non_turn_player(self):
         flow = AttackEndFlow()
         flow, result = flow.collect_triggers(("t1",), ("n1",), detection_complete=True)
