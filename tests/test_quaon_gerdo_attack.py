@@ -514,7 +514,7 @@ class QuaonGerdoQueuedResolutionTests(unittest.TestCase):
             replacement_effects_checked=True,
             no_replacement_applies=True,
         )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL, result.decision.reason)
         self.assertEqual(result.queue.triggers[0].status, TriggerStatus.RESOLVED)
         deck = next(zone for zone in result.game_state.zones if zone.zone_id == "p2-deck")
         self.assertEqual(
