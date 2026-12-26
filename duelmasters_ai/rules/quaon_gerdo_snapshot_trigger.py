@@ -1,8 +1,9 @@
-"""Bind verified event-time ability snapshots to Quaon Gerdo attack triggers.
+"""Bind factory-issued event-time ability snapshots to Quaon Gerdo attack triggers.
 
-This adapter does not calculate continuous effects. It accepts only a snapshot
-created by the verified snapshot pipeline and binds it to the exact attack
-event and composed attacker before delegating trigger collection.
+This adapter checks the snapshot factory marker and binds it to the exact
+attack event and composed attacker. The marker does not authenticate the
+snapshot inputs; upstream official-card/effect interpretation remains required.
+This adapter does not calculate continuous effects.
 """
 from duelmasters_ai.game.card_definition import CardCatalog
 from duelmasters_ai.game.state import GameState
@@ -34,7 +35,12 @@ def collect_quaon_gerdo_attack_trigger_from_snapshot(
     attack_event_id: str,
     ability_snapshot: AbilityEventSnapshot,
 ) -> QuaonGerdoAttackTriggerResult:
-    """Collect the attack trigger only when its exact event snapshot proves it active."""
+    """Collect only when the factory-issued snapshot contains the ability.
+
+The caller must still ensure the snapshot inputs were derived from verified
+official card data and rules. Until that upstream trust boundary exists, this
+adapter is not an end-to-end proof of official-rule correctness.
+"""
     def stop(reason: str) -> QuaonGerdoAttackTriggerResult:
         return QuaonGerdoAttackTriggerResult(
             queue, None, RuleDecision(DecisionStatus.UNKNOWN, reason, SOURCE)
