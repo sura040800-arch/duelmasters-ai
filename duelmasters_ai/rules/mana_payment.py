@@ -57,10 +57,41 @@ def pay_mana_cost(
     def stop(status, reason):
         return ManaPaymentResult(RuleDecision(status, reason, source), game_state)
 
+    # Validate runtime shapes before calling string/set operations. Python bool
+    # is an int subclass, so costs must be exact integers, not booleans.
+    if (not isinstance(player_id, str) or not player_id.strip()
+            or not isinstance(mana_zone_id, str) or not mana_zone_id.strip()):
+        return stop(DecisionStatus.UNKNOWN, "プレイヤーまたはマナゾーンIDが不正です")
+    if type(effective_cost) is not int or effective_cost < 0:
+        return stop(DecisionStatus.UNKNOWN, "実際のコストが不正です")
+    if type(payment_effects_checked) is not bool:
+        return stop(DecisionStatus.UNKNOWN, "コスト関連効果の確認状態が不正です")
     if not payment_effects_checked:
         return stop(DecisionStatus.UNKNOWN, "コスト増減・文明変更・マナ発生に関係する効果が未確認です")
-    if not player_id.strip() or effective_cost < 0:
-        return stop(DecisionStatus.UNKNOWN, "プレイヤーまたは実際のコストが不正です")
+    if (not isinstance(required_civilizations, tuple)
+            or not isinstance(sources, tuple)
+            or not isinstance(selected_card_ids, tuple)
+            or not isinstance(assigned_civilizations, tuple)):
+        return stop(DecisionStatus.UNKNOWN, "支払い入力のコレクション形式が不正です")
+    if any(not isinstance(c, str) for c in required_civilizations):
+        return stop(DecisionStatus.UNKNOWN, "必要文明のデータ形式が不正です")
+    if any(not isinstance(cid, str) or not cid.strip()
+           for cid in selected_card_ids):
+        return stop(DecisionStatus.UNKNOWN, "選択カードIDの形式が不正です")
+    if any(not isinstance(s, ManaSourceFacts)
+           or not isinstance(s.card_instance_id, str)
+           or not s.card_instance_id.strip()
+           or not isinstance(s.civilizations, tuple)
+           or any(not isinstance(c, str) for c in s.civilizations)
+           or type(s.tapped) is not bool
+           or type(s.mana_value) is not int
+           for s in sources):
+        return stop(DecisionStatus.UNKNOWN, "マナ供給源のデータ形式が不正です")
+    if any(not isinstance(a, tuple) or len(a) != 2
+           or not isinstance(a[0], str) or not a[0].strip()
+           or not isinstance(a[1], str)
+           for a in assigned_civilizations):
+        return stop(DecisionStatus.UNKNOWN, "文明割り当てのデータ形式が不正です")
     if len(required_civilizations) != len(set(required_civilizations)):
         return stop(DecisionStatus.UNKNOWN, "必要文明の一覧が重複しています")
     valid_civs = {"光", "水", "闇", "火", "自然"}
@@ -91,10 +122,6 @@ def pay_mana_cost(
         return stop(DecisionStatus.UNKNOWN, "マナゾーンのカード情報と文明・マナ情報が一致しません")
     if any(cards[cid].tapped != facts[cid].tapped for cid in cards):
         return stop(DecisionStatus.UNKNOWN, "マナカードのタップ状態情報が一致しません")
-    if any(not facts[cid].civilizations and facts[cid].civilizations != ()
-           for cid in facts):
-        return stop(DecisionStatus.UNKNOWN, "文明情報を確認できません")
-
     selected = set(selected_card_ids)
     if not selected <= set(cards):
         return stop(DecisionStatus.ILLEGAL, "マナゾーンにないカードが選択されています")
