@@ -204,15 +204,23 @@ class ShieldBreakFlow:
             x for x in self.sabaki_z_declared_ability_ids
             if x not in self.declared_shield_ability_ids
         )
+        # 509.5e resolves only abilities that were actually declared.
+        # An empty declaration scan has nothing to resolve, so complete now.
+        next_phase = (
+            ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES
+            if all_declared else ShieldBreakPhase.COMPLETE
+        )
         return ShieldBreakFlow(
-            ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES,
+            next_phase,
             self.shield_count_at_start, self.break_count,
             self.selected_shield_ids, self.pre_break_trigger_count,
             self.pre_break_resolved, all_declared,
             all_declared, self.resolved_shield_ability_ids,
             self.discarded_from_hand_card_instance_ids,
             self.sabaki_z_declared_ability_ids,
-        ), _legal("509.5dの宣言を確定し、509.5eの能力解決へ進みます")
+        ), _legal(
+            "509.5dの宣言を確定しました。宣言済み能力がある場合のみ509.5eの解決へ進みます"
+        )
 
     def resolve_shield_ability(self, ability_id: str, *, resolution_confirmed: bool):
         if self.phase is not ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES:
