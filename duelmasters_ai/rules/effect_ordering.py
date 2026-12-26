@@ -44,6 +44,8 @@ class EffectQueue:
     pending: tuple[PendingEffect, ...] = ()
     resolving_effect_id: str | None = None
     next_arrival_order: int = 0
+    resolving_effect_class: EffectClass | None = None
+    priority_arrival_order: int | None = None
 
     def __post_init__(self):
         if not self.turn_player_id.strip() or not self.non_turn_player_id.strip():
@@ -54,13 +56,18 @@ class EffectQueue:
         if len(ids) != len(set(ids)):
             raise ValueError("effect_id は重複できません")
 
-    def add(self, effect_id: str, controller_id: str, effect_class: EffectClass):
-        decision, updated = self.add_batch(((effect_id, controller_id, effect_class),))
+    def add(self, effect_id: str, controller_id: str, effect_class: EffectClass, *, triggered_during_special_resolution: bool = False):
+        decision, updated = self.add_batch(
+            ((effect_id, controller_id, effect_class),),
+            triggered_during_special_resolution=triggered_during_special_resolution,
+        )
         return decision, updated
 
     def add_batch(
         self,
         effects: tuple[tuple[str, str, EffectClass], ...],
+        *,
+        triggered_during_special_resolution: bool = False,
     ):
         """Register effects detected in one simultaneous event as one batch.
 
@@ -68,6 +75,14 @@ class EffectQueue:
         turn-player shield abilities before the non-turn player's, while
         101.4g can move the entire newly waiting batch ahead of older batches.
         """
+        if type(triggered_during_special_resolution) is not bool:
+            return RuleDecision(DecisionStatus.UNKNOWN, "101.4gの発生タイミング確認値が不正です", SOURCE), self
+        if triggered_during_special_resolution and (
+            self.resolving_effect_id is None
+            or self.resolving_effect_class not in SPECIAL_CLASSES
+            or any(not isinstance(item, tuple) or len(item) != 3 or item[2] not in SPECIAL_CLASSES for item in effects)
+        ):
+            return RuleDecision(DecisionStatus.UNKNOWN, "101.4gはS・トリガー等の解決中に新たに待機したS・トリガー等に限られます", SOURCE), self
         if not isinstance(effects, tuple):
             return RuleDecision(DecisionStatus.UNKNOWN, "効果バッチの形式を確認できません", SOURCE), self
         if not effects:
@@ -103,6 +118,8 @@ class EffectQueue:
                 self.pending + additions,
                 self.resolving_effect_id,
                 arrival_order + 1,
+                self.resolving_effect_class,
+                arrival_order if triggered_during_special_resolution else self.priority_arrival_order,
             ),
         )
 
@@ -116,8 +133,13 @@ class EffectQueue:
         if special:
             # 101.4a: special shield abilities resolve turn player first.
             # 101.4g: newly waiting special abilities preempt older waiting ones.
-            newest = max(x.arrival_order for x in special)
-            newest_batch = [x for x in special if x.arrival_order == newest]
+            eligible_orders = {x.arrival_order for x in special}
+            selected_order = (
+                self.priority_arrival_order
+                if self.priority_arrival_order in eligible_orders
+                else min(eligible_orders)
+            )
+            newest_batch = [x for x in special if x.arrival_order == selected_order]
             active = [x for x in newest_batch if x.controller_id == self.turn_player_id]
             candidates = active or [x for x in newest_batch if x.controller_id == self.non_turn_player_id]
         else:
@@ -136,7 +158,9 @@ class EffectQueue:
                                 "現在のルール順で宣言できない効果です", SOURCE), self
         return RuleDecision(DecisionStatus.LEGAL, "効果の解決を開始しました", SOURCE), EffectQueue(
             self.turn_player_id, self.non_turn_player_id, self.pending,
-            effect_id, self.next_arrival_order)
+            effect_id, self.next_arrival_order,
+            next(x.effect_class for x in self.pending if x.effect_id == effect_id),
+            self.priority_arrival_order)
 
     def finish(self, effect_id: str, *, resolution_confirmed: bool):
         if self.resolving_effect_id != effect_id:
@@ -146,4 +170,4 @@ class EffectQueue:
         remaining = tuple(x for x in self.pending if x.effect_id != effect_id)
         return RuleDecision(DecisionStatus.LEGAL, "効果の解決完了を記録しました", SOURCE), EffectQueue(
             self.turn_player_id, self.non_turn_player_id, remaining,
-            None, self.next_arrival_order)
+            None, self.next_arrival_order, None, self.priority_arrival_order)
