@@ -57,10 +57,45 @@ def pay_mana_cost(
     def stop(status, reason):
         return ManaPaymentResult(RuleDecision(status, reason, source), game_state)
 
+    # Validate the input envelope before iterating, hashing, or dereferencing
+    # caller-supplied facts. Malformed observations must not raise or mutate state.
+    if not isinstance(game_state, GameState):
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態を検証できません")
+    if type(payment_effects_checked) is not bool:
+        return stop(DecisionStatus.UNKNOWN, "支払い関連効果の確認状態が不正です")
     if not payment_effects_checked:
         return stop(DecisionStatus.UNKNOWN, "コスト増減・文明変更・マナ発生に関係する効果が未確認です")
-    if not player_id.strip() or effective_cost < 0:
-        return stop(DecisionStatus.UNKNOWN, "プレイヤーまたは実際のコストが不正です")
+    if not isinstance(player_id, str) or not player_id.strip():
+        return stop(DecisionStatus.UNKNOWN, "プレイヤーIDが不正です")
+    if not isinstance(mana_zone_id, str) or not mana_zone_id.strip():
+        return stop(DecisionStatus.UNKNOWN, "マナゾーンIDが不正です")
+    if type(effective_cost) is not int or effective_cost < 0:
+        return stop(DecisionStatus.UNKNOWN, "実際のコストが不正です")
+    if not isinstance(required_civilizations, tuple) or any(
+        not isinstance(c, str) for c in required_civilizations
+    ):
+        return stop(DecisionStatus.UNKNOWN, "必要文明の形式が不正です")
+    if not isinstance(sources, tuple) or any(
+        not isinstance(s, ManaSourceFacts)
+        or not isinstance(s.card_instance_id, str) or not s.card_instance_id.strip()
+        or not isinstance(s.civilizations, tuple)
+        or any(not isinstance(c, str) for c in s.civilizations)
+        or type(s.tapped) is not bool
+        or type(s.mana_value) is not int
+        for s in sources
+    ):
+        return stop(DecisionStatus.UNKNOWN, "マナ供給源の情報形式が不正です")
+    if not isinstance(selected_card_ids, tuple) or any(
+        not isinstance(cid, str) or not cid.strip() for cid in selected_card_ids
+    ):
+        return stop(DecisionStatus.UNKNOWN, "支払いカードIDの形式が不正です")
+    if not isinstance(assigned_civilizations, tuple) or any(
+        not isinstance(item, tuple) or len(item) != 2
+        or not isinstance(item[0], str) or not item[0].strip()
+        or not isinstance(item[1], str)
+        for item in assigned_civilizations
+    ):
+        return stop(DecisionStatus.UNKNOWN, "文明割り当ての形式が不正です")
     if len(required_civilizations) != len(set(required_civilizations)):
         return stop(DecisionStatus.UNKNOWN, "必要文明の一覧が重複しています")
     valid_civs = {"光", "水", "闇", "火", "自然"}
