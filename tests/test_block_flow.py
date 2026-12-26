@@ -52,7 +52,6 @@ class BlockFlowTests(unittest.TestCase):
         flow, _ = flow.resolve_selected_ability(
             "blocker", resolution_confirmed=True, target_changed_to="blocker",
             target_change_is_blocker=True)
-        # This state records the attack as blocked; removal is outside this flow.
         self.assertTrue(flow.blocked)
 
     def test_no_blockers_means_unblocked(self):
@@ -65,12 +64,12 @@ class BlockFlowTests(unittest.TestCase):
 
     def test_malformed_selection_ids_return_unknown_without_mutation(self):
         flow = BlockFlow("attacker")
-        for selected, forced in (([ "blocker" ], ()), ((1,), ()), (("blocker",), ["blocker"]), (("blocker",), (1,))):
+        for selected, forced in ((["blocker"], ()), ((1,), ()), (("blocker",), ["blocker"]), (("blocker",), (1,))):
             unchanged, decision = flow.select_blockers(
                 selected, eligibility_verified=True, forced_ids=forced
             )
             self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
-            self.assertEqual(unchanged, flow)
+            self.assertIs(unchanged, flow)
 
     def test_malformed_target_result_returns_unknown_without_mutation(self):
         flow = BlockFlow("attacker")
@@ -83,7 +82,7 @@ class BlockFlowTests(unittest.TestCase):
                 target_changed_to=target, target_change_is_blocker=is_blocker
             )
             self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
-            self.assertEqual(unchanged, flow)
+            self.assertIs(unchanged, flow)
 
     def test_non_boolean_resolution_confirmation_returns_unknown_without_mutation(self):
         flow = BlockFlow("attacker")
@@ -111,12 +110,24 @@ class BlockFlowTests(unittest.TestCase):
             self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
             self.assertIs(unchanged, flow)
 
-    def test_unknown_eligibility_stops(self):
+    def test_non_boolean_eligibility_verification_returns_unknown_without_mutation(self):
+        flow = BlockFlow("attacker")
+        for verified in (False, 1, "yes", None):
+            unchanged, decision = flow.select_blockers(
+                ("blocker",), eligibility_verified=verified, forced_ids=()
+            )
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, flow)
+
+    def test_true_eligibility_verification_allows_valid_selection(self):
         flow = BlockFlow("attacker")
         next_flow, decision = flow.select_blockers(
-            ("blocker",), eligibility_verified=False, forced_ids=())
-        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(next_flow, flow)
+            ("blocker",), eligibility_verified=True, forced_ids=()
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertIsNot(next_flow, flow)
+        self.assertEqual(next_flow.phase, BlockPhase.RESOLVE)
+        self.assertEqual(next_flow.selected_ids, ("blocker",))
 
 
 if __name__ == "__main__":
