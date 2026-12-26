@@ -63,6 +63,28 @@ class BlockFlowTests(unittest.TestCase):
         self.assertEqual(flow.phase, BlockPhase.COMPLETE)
         self.assertFalse(flow.blocked)
 
+    def test_malformed_selection_ids_return_unknown_without_mutation(self):
+        flow = BlockFlow("attacker")
+        for selected, forced in (([ "blocker" ], ()), ((1,), ()), (("blocker",), ["blocker"]), (("blocker",), (1,))):
+            unchanged, decision = flow.select_blockers(
+                selected, eligibility_verified=True, forced_ids=forced
+            )
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertEqual(unchanged, flow)
+
+    def test_malformed_target_result_returns_unknown_without_mutation(self):
+        flow = BlockFlow("attacker")
+        flow, _ = flow.select_blockers(
+            ("blocker",), eligibility_verified=True, forced_ids=()
+        )
+        for target, is_blocker in ((1, False), ("", False), (None, 1), (None, True)):
+            unchanged, decision = flow.resolve_selected_ability(
+                "blocker", resolution_confirmed=True,
+                target_changed_to=target, target_change_is_blocker=is_blocker
+            )
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertEqual(unchanged, flow)
+
     def test_unknown_eligibility_stops(self):
         flow = BlockFlow("attacker")
         next_flow, decision = flow.select_blockers(
