@@ -57,6 +57,9 @@ def pay_mana_cost(
     def stop(status, reason):
         return ManaPaymentResult(RuleDecision(status, reason, source), game_state)
 
+    if not isinstance(game_state, GameState):
+        return stop(DecisionStatus.UNKNOWN, "ゲーム状態オブジェクトの形式が不正です")
+
     # Validate runtime shapes before calling string/set operations. Python bool
     # is an int subclass, so costs must be exact integers, not booleans.
     if (not isinstance(player_id, str) or not player_id.strip()
