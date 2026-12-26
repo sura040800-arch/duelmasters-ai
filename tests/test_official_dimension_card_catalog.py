@@ -1,12 +1,15 @@
 import hashlib
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timezone
 
 from duelmasters_ai.rules.official_card_snapshot import (
     OfficialCardPageSnapshot, OfficialCardSourceError, official_card_page_url,
 )
 from duelmasters_ai.rules.official_dimension_card_catalog import (
-    build_dimension_card_ingestion, load_reviewed_dimension_card_index,
+    build_dimension_card_ingestion, build_reviewed_dimension_card_catalog,
+    fetch_runtime_dimension_card_catalog, RuntimeDimensionCardCatalog,
+    load_reviewed_dimension_card_index,
 )
 
 FIXTURE = """
