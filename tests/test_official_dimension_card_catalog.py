@@ -80,19 +80,26 @@ class OfficialDimensionCardCatalogTests(unittest.TestCase):
             build_reviewed_dimension_card_catalog,
         )
 
-        model = load_reviewed_dimension_card_index()["physical_card_model"]
-        ingestions = []
-        for row in model["printings"]:
-            body = FIXTURE.encode("utf-8")
-            url = official_card_page_url(row["official_print_id"])
-            snapshot = OfficialCardPageSnapshot(
-                card_id=row["official_print_id"], requested_url=url, final_url=url,
-                fetched_at=datetime.now(timezone.utc).isoformat(),
-                content_type="text/html; charset=utf-8", html_bytes=body,
-                sha256=hashlib.sha256(body).hexdigest(),
+        from dataclasses import replace
+
+        item = build_dimension_card_ingestion(self.snapshot, self.record, self.combined)
+        ingestions = [item]
+        for index in range(1, 8):
+            print_id = f"fixture-print-{index}"
+            physical = replace(
+                item.physical_card,
+                card_definition_id=print_id,
+                faces=tuple(
+                    replace(face, face_id=f"{print_id}:{face.face_id.rsplit(':', 1)[-1]}")
+                    for face in item.physical_card.faces
+                ),
+            )
+            combined_face = replace(
+                item.combined_result, face_id=f"{print_id}:combined-result"
             )
             ingestions.append(
-                build_dimension_card_ingestion(snapshot, row, model["combined_result"])
+                replace(item, official_print_id=print_id, physical_card=physical,
+                        combined_result=combined_face)
             )
 
         catalog = build_reviewed_dimension_card_catalog(tuple(ingestions))
