@@ -195,5 +195,56 @@ class ManaPaymentTests(unittest.TestCase):
         self.assertEqual(result.game_state, state)
 
 
+    def test_boolean_cost_is_unknown_without_state_change(self):
+        state, facts = self.make_state((("a", False, ("光",)),))
+        result = pay_mana_cost(
+            state, player_id="p1", mana_zone_id="mana-p1",
+            required_civilizations=("光",), effective_cost=True,
+            sources=facts, selected_card_ids=("a",),
+            assigned_civilizations=(("a", "光"),),
+            payment_effects_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
+    def test_malformed_source_facts_are_unknown_without_state_change(self):
+        state, _ = self.make_state((("a", False, ("光",)),))
+        malformed = (ManaSourceFacts("a", ["光"], False),)
+        result = pay_mana_cost(
+            state, player_id="p1", mana_zone_id="mana-p1",
+            required_civilizations=("光",), effective_cost=1,
+            sources=malformed, selected_card_ids=("a",),
+            assigned_civilizations=(("a", "光"),),
+            payment_effects_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
+    def test_non_boolean_tap_fact_is_unknown_without_state_change(self):
+        state, _ = self.make_state((("a", False, ("光",)),))
+        malformed = (ManaSourceFacts("a", ("光",), 0),)
+        result = pay_mana_cost(
+            state, player_id="p1", mana_zone_id="mana-p1",
+            required_civilizations=("光",), effective_cost=1,
+            sources=malformed, selected_card_ids=("a",),
+            assigned_civilizations=(("a", "光"),),
+            payment_effects_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
+    def test_malformed_assignment_is_unknown_without_state_change(self):
+        state, facts = self.make_state((("a", False, ("光",)),))
+        result = pay_mana_cost(
+            state, player_id="p1", mana_zone_id="mana-p1",
+            required_civilizations=("光",), effective_cost=1,
+            sources=facts, selected_card_ids=("a",),
+            assigned_civilizations=(("a",),),
+            payment_effects_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
+
 if __name__ == "__main__":
     unittest.main()
