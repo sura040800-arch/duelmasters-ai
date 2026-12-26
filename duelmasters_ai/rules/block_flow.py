@@ -1,4 +1,4 @@
-"""Blocker declaration sequencing from Comprehensive Game Rules Ver.1.54, 507.1-507.2c.
+"""Blocker declaration sequencing from Comprehensive Game Rules Ver.1.55, 507.1-507.2c.
 
 The caller supplies verified eligibility and each resolved redirection result.
 This module does not discover abilities or execute card text.
@@ -8,7 +8,7 @@ from enum import Enum
 
 from .status import DecisionStatus, RuleDecision
 
-SOURCE = "総合ゲームルール Ver.1.54 507.1-507.2c"
+SOURCE = "総合ゲームルール Ver.1.55 507.1-507.2c"
 
 
 class BlockPhase(str, Enum):

@@ -1,10 +1,14 @@
 import unittest
 
-from duelmasters_ai.rules.block_flow import BlockFlow, BlockPhase
+from duelmasters_ai.rules.block_flow import BlockFlow, BlockPhase, SOURCE
 from duelmasters_ai.rules.status import DecisionStatus
 
 
 class BlockFlowTests(unittest.TestCase):
+    def test_source_tracks_current_official_rules_version(self):
+        self.assertIn("Ver.1.55", SOURCE)
+        self.assertIn("507.1-507.2c", SOURCE)
+
     def test_forced_blockers_must_all_be_selected(self):
         flow = BlockFlow("attacker")
         next_flow, decision = flow.select_blockers(
