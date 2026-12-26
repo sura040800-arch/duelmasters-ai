@@ -182,3 +182,43 @@ class QuaonGerdoAttackTriggerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_full_attack_declaration_tap_and_trigger_collection_chain(self):
+        from duelmasters_ai.rules.attack_action import tap_declared_quaon_gerdo_attacker
+        from duelmasters_ai.rules.attack_declaration import AttackDeclaration
+
+        declaration, decision = AttackDeclaration().select_attacker(
+            "quaon-1", eligibility_verified=True
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+
+        tapped = tap_declared_quaon_gerdo_attacker(
+            self.state, declaration,
+            player_id="p1",
+            battle_zone_id="battle",
+            attacker_eligibility_verified=True,
+        )
+        self.assertEqual(tapped.decision.status, DecisionStatus.LEGAL)
+        self.assertTrue(all(card.tapped for card in tapped.game_state.zones[0].cards))
+
+        declared, decision = declaration.declare_target(
+            "p2", target_is_player=True,
+            target_legality_verified=True,
+            attacker_tapped=True,
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+
+        collected = collect_quaon_gerdo_attack_trigger_from_declaration(
+            tapped.game_state, declared,
+            catalog=self.catalog,
+            queue=TriggerQueue(),
+            battle_zone_id="battle",
+            attack_event_id="full-chain-1",
+            ability_active_at_declaration=True,
+        )
+        self.assertEqual(collected.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(len(collected.queue.triggers), 1)
+        self.assertEqual(collected.queue.triggers[0].source_card_id, "quaon-1")
+        self.assertEqual(tapped.game_state.revision, self.state.revision + 1)
+
