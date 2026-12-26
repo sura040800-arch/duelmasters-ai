@@ -4,7 +4,7 @@ The snapshot freezes the effective ability identifiers at the event boundary.
 It deliberately accepts only explicit, already-interpreted effect predicates;
 it does not parse card text or infer whether an effect applies.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from duelmasters_ai.game.static_continuous_effects import (
     AbilityModifier,
@@ -16,6 +16,10 @@ from .status import DecisionStatus, RuleDecision
 
 SOURCE = "総合ゲームルール Ver.1.55 608.1-608.3 / 506.3a"
 
+# In-process provenance marker: snapshots must be issued by this module's
+# validated factory, not assembled directly by a caller.
+_SNAPSHOT_VERIFICATION_TOKEN = object()
+
 
 @dataclass(frozen=True)
 class AbilityEventSnapshot:
@@ -23,6 +27,10 @@ class AbilityEventSnapshot:
     event_id: str
     effective_ability_ids: frozenset[str]
     applied_effect_ids: tuple[str, ...]
+    _verification_token: object | None = field(default=None, repr=False, compare=False)
+
+    def is_verified(self) -> bool:
+        return self._verification_token is _SNAPSHOT_VERIFICATION_TOKEN
 
     def has_ability(self, ability_id: str) -> bool | None:
         if not isinstance(ability_id, str) or not ability_id.strip():
@@ -96,6 +104,7 @@ def snapshot_effective_abilities(
         event_id=event_id,
         effective_ability_ids=projection.effective_ability_ids,
         applied_effect_ids=projection.applied_effect_ids,
+        _verification_token=_SNAPSHOT_VERIFICATION_TOKEN,
     )
     return AbilitySnapshotResult(RuleDecision(
         DecisionStatus.LEGAL,
