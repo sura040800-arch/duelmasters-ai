@@ -51,6 +51,80 @@ class DimensionCellCharacteristics:
     tribes: tuple[str, ...] = ()
 
 
+def _verified_dimension_cell_face(runtime_catalog, official_print_id: str):
+    """Resolve the Cell face only through the live-validated official catalog."""
+    from .official_dimension_card_catalog import RuntimeDimensionCardCatalog
+
+    if not isinstance(runtime_catalog, RuntimeDimensionCardCatalog):
+        return None
+    if not isinstance(official_print_id, str) or not official_print_id.strip():
+        return None
+    try:
+        if runtime_catalog.validate_runtime_authority():
+            return None
+        faces = runtime_catalog.physical_faces(official_print_id)
+    except (AttributeError, TypeError, ValueError):
+        return None
+    if not isinstance(faces, tuple) or len(faces) != 2:
+        return None
+    cell_face, spell_face = faces
+    if (not isinstance(cell_face, CardFaceDefinition)
+            or cell_face.validate()
+            or cell_face.face_id != f"{official_print_id}:cell"
+            or cell_face.card_types != (DIMENSION_CELL,)):
+        return None
+    if (not isinstance(spell_face, CardFaceDefinition)
+            or spell_face.validate()
+            or spell_face.face_id != f"{official_print_id}:spell"
+            or spell_face.card_types != ("ディメンジョン呪文",)):
+        return None
+    return cell_face
+
+
+def evaluate_verified_dimension_cell_standalone_execution(
+    *,
+    runtime_catalog,
+    official_print_id: str,
+) -> RuleDecision:
+    """823.1b: a provenance-verified Dimension Cell cannot be executed alone."""
+    if _verified_dimension_cell_face(runtime_catalog, official_print_id) is None:
+        return RuleDecision(
+            DecisionStatus.UNKNOWN,
+            "公式カード情報に由来するディメンジョン・セル面の本人性を検証できません",
+            SOURCE,
+        )
+    return RuleDecision(
+        DecisionStatus.ILLEGAL,
+        "総合ゲームルール823.1bにより、ディメンジョン・セル単独では実行できません",
+        SOURCE,
+    )
+
+
+def project_verified_dimension_cell_characteristics(
+    *,
+    runtime_catalog,
+    official_print_id: str,
+) -> tuple[RuleDecision, DimensionCellCharacteristics | None]:
+    """823.1b: verified Cell has no name/tribes and has cost 0 for cost references."""
+    if _verified_dimension_cell_face(runtime_catalog, official_print_id) is None:
+        return (
+            RuleDecision(
+                DecisionStatus.UNKNOWN,
+                "公式カード情報に由来するディメンジョン・セル面の本人性を検証できません",
+                SOURCE,
+            ),
+            None,
+        )
+    return (
+        RuleDecision(
+            DecisionStatus.LEGAL,
+            "総合ゲームルール823.1bに基づき、セル面の名前なし・コスト0・種族なしを投影しました",
+            SOURCE,
+        ),
+        DimensionCellCharacteristics(),
+    )
+
+
 def project_dimension_cell_characteristics(
     *,
     cell_face: CardFaceDefinition,

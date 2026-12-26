@@ -12,6 +12,11 @@ from duelmasters_ai.game.dimension_card_characteristics import (
     project_verified_dimension_spell_face,
 )
 from duelmasters_ai.rules import official_dimension_card_catalog as official_catalog
+from duelmasters_ai.rules.dimension_cards import (
+    evaluate_verified_dimension_cell_standalone_execution,
+    project_verified_dimension_cell_characteristics,
+)
+from duelmasters_ai.rules.status import DecisionStatus
 from duelmasters_ai.rules.official_dimension_card_catalog import (
     OfficialDimensionCardIngestion,
     RuntimeDimensionCardCatalog,
@@ -126,6 +131,33 @@ class DimensionCardCharacteristicTests(unittest.TestCase):
             "combined-1", "battle", runtime_catalog=untrusted,
             official_print_id=PRINT_ID,
         ))
+
+
+    def test_verified_cell_cannot_be_executed_standalone_under_823_1b(self):
+        result = evaluate_verified_dimension_cell_standalone_execution(
+            runtime_catalog=self.runtime, official_print_id=PRINT_ID,
+        )
+        self.assertEqual(result.status, DecisionStatus.ILLEGAL)
+
+    def test_verified_cell_characteristics_follow_823_1b(self):
+        decision, characteristics = project_verified_dimension_cell_characteristics(
+            runtime_catalog=self.runtime, official_print_id=PRINT_ID,
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertIsNone(characteristics.name)
+        self.assertEqual(characteristics.cost, 0)
+        self.assertEqual(characteristics.tribes, ())
+
+    def test_unsealed_catalog_cannot_authorize_823_1b(self):
+        untrusted = RuntimeDimensionCardCatalog(
+            self.runtime.physical_catalog, self.runtime.combined_results,
+            self.runtime.ingestions,
+        )
+        decision, characteristics = project_verified_dimension_cell_characteristics(
+            runtime_catalog=untrusted, official_print_id=PRINT_ID,
+        )
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(characteristics)
 
     def test_unknown_printing_and_malformed_instance_fail_closed(self):
         self.assertIsNone(project_verified_dimension_card_in_zone(
