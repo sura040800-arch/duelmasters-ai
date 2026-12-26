@@ -1,4 +1,4 @@
-"""Attack-end step sequencing from Comprehensive Game Rules Ver.1.54, 510.1-510.2.
+"""Attack-end step sequencing from Comprehensive Game Rules Ver.1.55, 510.1-510.2.
 
 Trigger discovery and effect execution are supplied/verified by the caller.
 Temporary attack/block-duration effects expire only after attack-end triggers finish.
@@ -8,7 +8,7 @@ from enum import Enum
 
 from .status import DecisionStatus, RuleDecision
 
-SOURCE = "総合ゲームルール Ver.1.54 510.1-510.2"
+SOURCE = "総合ゲームルール Ver.1.55 510.1-510.2"
 
 
 class AttackEndPhase(str, Enum):
