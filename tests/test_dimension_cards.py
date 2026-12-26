@@ -17,7 +17,7 @@ from duelmasters_ai.rules.dimension_cards import (
 from duelmasters_ai.rules.status import DecisionStatus
 from duelmasters_ai.rules.mana_payment import ManaSourceFacts
 from duelmasters_ai.rules.card_resolution import move_resolved_card
-from duelmasters_ai.rules.dimension_cards import evaluate_dimension_cell_standalone_execution
+from duelmasters_ai.rules.dimension_cards import evaluate_dimension_cell_standalone_execution, project_dimension_cell_characteristics
 
 
 class QuaonGerdoOfficialRecipeTests(unittest.TestCase):
@@ -297,13 +297,25 @@ class DimensionAssemblyValidationTests(unittest.TestCase):
         args.update(kwargs)
         return validate_dimension_assembly(self.state, **args)
 
-    def test_dimension_cell_cannot_be_executed_alone(self):
+    def test_marker_only_dimension_cell_face_cannot_prove_official_identity(self):
         cell = CardFaceDefinition(
-            "cell", "表示用ラベル", ("ディメンジョン・セル",), ("闇",)
+            "synthetic-cell", "表示用ラベル", ("ディメンジョン・セル",), ("闇",)
         )
         decision = evaluate_dimension_cell_standalone_execution(cell_face=cell)
-        self.assertEqual(decision.status, DecisionStatus.ILLEGAL)
-        self.assertIn("823.1b", decision.reason)
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIn("本人性", decision.reason)
+
+    def test_dimension_cell_projection_fails_closed_without_official_provenance(self):
+        cell = CardFaceDefinition(
+            "synthetic-cell", "表示用ラベル", ("ディメンジョン・セル",),
+            ("闇",), cost=7, tribes=("印刷データの種族欄",)
+        )
+        decision, projected = project_dimension_cell_characteristics(cell_face=cell)
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(projected)
+        self.assertEqual(cell.name, "表示用ラベル")
+        self.assertEqual(cell.cost, 7)
+        self.assertEqual(cell.tribes, ("印刷データの種族欄",))
 
     def test_unverified_face_does_not_produce_illegal_decision(self):
         non_cell = CardFaceDefinition(

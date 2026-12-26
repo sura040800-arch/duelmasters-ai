@@ -31,26 +31,38 @@ def evaluate_dimension_cell_standalone_execution(
     *,
     cell_face: CardFaceDefinition,
 ) -> RuleDecision:
-    """823.1b: a verified Dimension Cell cannot be executed by itself."""
-    try:
-        valid = (
-            isinstance(cell_face, CardFaceDefinition)
-            and isinstance(cell_face.card_types, tuple)
-            and DIMENSION_CELL in cell_face.card_types
-            and not cell_face.validate()
-        )
-    except (AttributeError, TypeError, ValueError):
-        valid = False
-    if not valid:
-        return RuleDecision(
-            DecisionStatus.UNKNOWN,
-            "ディメンジョン・セル面であることを確認できません",
-            SOURCE,
-        )
+    """Apply 823.1b only after trusted official-source identity is established.
+
+    CardFaceDefinition validates shape, not official provenance. A caller-made
+    object containing the Cell marker is not proof of an official card face.
+    """
     return RuleDecision(
-        DecisionStatus.ILLEGAL,
-        "総合ルール823.1bにより、ディメンジョン・セル単独では実行できません",
+        DecisionStatus.UNKNOWN,
+        "公式カード情報に由来するディメンジョン・セル面の本人性を検証できません",
         SOURCE,
+    )
+
+
+@dataclass(frozen=True)
+class DimensionCellCharacteristics:
+    """Only characteristics explicitly specified by rule 823.1b."""
+    name: None = None
+    cost: int = 0
+    tribes: tuple[str, ...] = ()
+
+
+def project_dimension_cell_characteristics(
+    *,
+    cell_face: CardFaceDefinition,
+) -> tuple[RuleDecision, DimensionCellCharacteristics | None]:
+    """Keep the projection unavailable until a trusted provenance boundary exists."""
+    return (
+        RuleDecision(
+            DecisionStatus.UNKNOWN,
+            "公式カード情報に由来するディメンジョン・セル面の本人性を検証できません",
+            SOURCE,
+        ),
+        None,
     )
 
 
