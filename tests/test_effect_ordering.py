@@ -24,8 +24,11 @@ class EffectOrderingTests(unittest.TestCase):
         self.assertEqual(self.candidates(q), ("s-trigger-nonactive",))
 
     def test_turn_player_special_effects_before_non_turn_player_special(self):
-        q = self.add(self.queue, "s1", "nonactive", EffectClass.S_TRIGGER)
-        q = self.add(q, "s2", "active", EffectClass.S_BACK)
+        decision, q = self.queue.add_batch((
+            ("s1", "nonactive", EffectClass.S_TRIGGER),
+            ("s2", "active", EffectClass.S_BACK),
+        ))
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
         self.assertEqual(self.candidates(q), ("s2",))
 
     def test_simultaneous_shield_effects_share_one_batch_and_turn_player_goes_first(self):
