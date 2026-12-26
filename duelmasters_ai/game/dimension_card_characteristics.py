@@ -171,3 +171,62 @@ def project_dimension_combined_face(
 ) -> ElementCharacteristics | None:
     """Untrusted caller-supplied faces cannot authorize 823.2a projection."""
     return None
+
+
+
+def project_dimension_card_instance_in_zone(
+    game_state,
+    instance_id: str,
+    *,
+    runtime_catalog,
+    zone_id: str | None = None,
+) -> ElementCharacteristics | None:
+    """Resolve a live physical card instance to its exact official printing.
+
+    The instance's card_definition_id must be the official print ID present in
+    the runtime catalog. The instance must occur exactly once in a structurally
+    valid GameState, and an optional requested zone must match its actual zone.
+    No name-based or alternate-art guessing is performed.
+    """
+    from .state import GameState, CardInstance
+    from ..rules.official_dimension_card_catalog import RuntimeDimensionCardCatalog
+
+    if (not isinstance(game_state, GameState)
+            or game_state.validate_structure()
+            or not isinstance(runtime_catalog, RuntimeDimensionCardCatalog)
+            or not isinstance(instance_id, str) or not instance_id.strip()
+            or (zone_id is not None
+                and (not isinstance(zone_id, str) or not zone_id.strip()))):
+        return None
+    try:
+        if runtime_catalog.validate_runtime_authority():
+            return None
+        definitions = {
+            definition.card_definition_id
+            for definition in runtime_catalog.physical_catalog.definitions
+            if getattr(definition, "card_definition_id", None)
+        }
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+    matches = tuple(
+        (zone, card)
+        for zone in game_state.zones
+        for card in zone.cards
+        if isinstance(card, CardInstance) and card.instance_id == instance_id
+    )
+    if len(matches) != 1:
+        return None
+    actual_zone, card = matches[0]
+    if zone_id is not None and actual_zone.zone_id != zone_id:
+        return None
+    # Official print IDs are exact catalog keys. Do not infer a printing from
+    # the card name, set code fragments, or another printing's shared face.
+    if card.card_definition_id not in definitions:
+        return None
+    return project_verified_dimension_card_in_zone(
+        instance_id,
+        actual_zone.zone_id,
+        runtime_catalog=runtime_catalog,
+        official_print_id=card.card_definition_id,
+    )
