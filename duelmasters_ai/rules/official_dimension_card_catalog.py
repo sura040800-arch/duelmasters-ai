@@ -8,7 +8,7 @@ permission to execute a game action.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -251,3 +251,100 @@ def fetch_reviewed_dimension_card_catalog(
         for row in model["printings"]
     )
     return build_reviewed_dimension_card_catalog(ingestions)
+
+
+
+_RUNTIME_CATALOG_SEAL = object()
+
+
+@dataclass(frozen=True)
+class RuntimeDimensionCardCatalog:
+    """In-process runtime binding created only by the live official fetch path.
+
+    This is an application-level trust boundary, not a cryptographic security
+    boundary. It prevents ordinary callers from promoting fixture-built or
+    manually assembled ingestion records into runtime-authorized card data.
+    """
+    physical_catalog: object
+    combined_results: tuple[CardFaceDefinition, ...]
+    ingestions: tuple[OfficialDimensionCardIngestion, ...]
+    _seal: object = field(default=None, repr=False, compare=False)
+
+    def validate_runtime_authority(self) -> tuple[str, ...]:
+        from ..game.card_definition import CardCatalog
+
+        errors: list[str] = []
+        if self._seal is not _RUNTIME_CATALOG_SEAL:
+            errors.append("公式ページのライブ取得経路で作られた実行時バインドではありません")
+        if not isinstance(self.physical_catalog, CardCatalog):
+            errors.append("physical_catalog が CardCatalog ではありません")
+        else:
+            errors.extend(self.physical_catalog.validate_instances(()))
+        if not isinstance(self.ingestions, tuple) or not self.ingestions:
+            errors.append("取り込みレコードがありません")
+            return tuple(errors)
+        ids = [item.official_print_id for item in self.ingestions]
+        if len(ids) != len(set(ids)):
+            errors.append("公式印刷IDが重複しています")
+        for item in self.ingestions:
+            errors.extend(item.validate())
+        if isinstance(self.physical_catalog, CardCatalog):
+            definitions = {item.card_definition_id: item for item in self.physical_catalog.definitions}
+            if set(definitions) != set(ids):
+                errors.append("実行時物理カタログと公式取り込みレコードが一致しません")
+            for item in self.ingestions:
+                if definitions.get(item.official_print_id) != item.physical_card:
+                    errors.append("物理カード定義が取り込みレコードと一致しません")
+        if len(self.combined_results) != len(self.ingestions):
+            errors.append("合体後仮想面と取り込みレコードの件数が一致しません")
+        else:
+            for item, face in zip(self.ingestions, self.combined_results):
+                if face != item.combined_result:
+                    errors.append("合体後仮想面が取り込みレコードと一致しません")
+        return tuple(errors)
+
+    def physical_faces(self, official_print_id: str) -> tuple[CardFaceDefinition, CardFaceDefinition] | None:
+        """Return exact physical faces only while the runtime binding validates."""
+        if self.validate_runtime_authority():
+            return None
+        for item in self.ingestions:
+            if item.official_print_id == official_print_id:
+                return item.physical_card.faces
+        return None
+
+    def combined_face(self, official_print_id: str) -> CardFaceDefinition | None:
+        """Return the separate virtual combined face for a verified printing."""
+        if self.validate_runtime_authority():
+            return None
+        for item in self.ingestions:
+            if item.official_print_id == official_print_id:
+                return item.combined_result
+        return None
+
+
+def fetch_runtime_dimension_card_catalog(
+    *,
+    index_path: Path = DEFAULT_INDEX,
+    timeout: float = 15.0,
+) -> RuntimeDimensionCardCatalog:
+    """Create a runtime binding only after every reviewed official page is fetched.
+
+    Fixture-built snapshots and the ordinary batch builder intentionally cannot
+    mint this binding. The private seal is an in-process API guard, not a claim
+    of cryptographic attestation or tamper-proof Python execution.
+    """
+    reviewed = fetch_reviewed_dimension_card_catalog(
+        index_path=index_path, timeout=timeout
+    )
+    runtime = RuntimeDimensionCardCatalog(
+        physical_catalog=reviewed.physical_catalog,
+        combined_results=reviewed.combined_results,
+        ingestions=reviewed.ingestions,
+        _seal=_RUNTIME_CATALOG_SEAL,
+    )
+    errors = runtime.validate_runtime_authority()
+    if errors:
+        raise OfficialCardSourceError(
+            "実行時カードカタログのバインド検証失敗: " + " / ".join(errors)
+        )
+    return runtime
