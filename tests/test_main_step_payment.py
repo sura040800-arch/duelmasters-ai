@@ -38,6 +38,8 @@ class MainStepPaymentTests(unittest.TestCase):
     def test_declares_and_pays_without_moving_card_out_of_hand(self):
         result = execute_main_step_payment(self.state, self.turn, **self.args)
         self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertIn("総合ゲームルール Ver.1.55", result.decision.source)
+        self.assertIn("601.1a-601.1g", result.decision.source)
         self.assertEqual(result.execution.stage.value, "mana_paid")
         self.assertEqual(result.paid_card_ids, ("m-fire", "m-light", "m-water"))
         self.assertEqual(result.game_state.zones[0].cards[0].instance_id, "spell")
