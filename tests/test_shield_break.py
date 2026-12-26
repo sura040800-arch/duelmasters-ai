@@ -297,3 +297,58 @@ class ShieldBreakEmptyDeclarationTests(unittest.TestCase):
         self.assertEqual(flow.phase, ShieldBreakPhase.COMPLETE)
         self.assertEqual(flow.declared_shield_ability_ids, ())
         self.assertEqual(flow.resolved_shield_ability_ids, ())
+
+
+class ShieldBreakPriority1014gTests(unittest.TestCase):
+    def _pending_flow(self):
+        return ShieldBreakFlow(
+            phase=ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES,
+            shield_count_at_start=2,
+            break_count=2,
+            selected_shield_ids=("s1", "s2"),
+            shield_ability_ids=("old-1", "old-2"),
+            declared_shield_ability_ids=("old-1", "old-2"),
+            resolved_shield_ability_ids=("old-1",),
+        )
+
+    def test_newly_waiting_shield_ability_precedes_older_pending_ability(self):
+        flow, decision = self._pending_flow().enqueue_new_shield_abilities_during_resolution(
+            ("new-1",), declarations_verified=True
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(
+            flow.declared_shield_ability_ids,
+            ("old-1", "new-1", "old-2"),
+        )
+        self.assertEqual(flow.resolved_shield_ability_ids, ("old-1",))
+        flow, decision = flow.resolve_shield_ability(
+            "new-1", resolution_confirmed=True
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(flow.resolved_shield_ability_ids, ("old-1", "new-1"))
+
+    def test_unverified_new_declaration_does_not_mutate_flow(self):
+        original = self._pending_flow()
+        flow, decision = original.enqueue_new_shield_abilities_during_resolution(
+            ("new-1",), declarations_verified=False
+        )
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(flow, original)
+
+    def test_duplicate_new_ability_id_is_rejected_without_mutation(self):
+        original = self._pending_flow()
+        flow, decision = original.enqueue_new_shield_abilities_during_resolution(
+            ("old-2",), declarations_verified=True
+        )
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(flow, original)
+
+    def test_multiple_new_abilities_keep_their_declared_order_ahead_of_old_pending(self):
+        flow, decision = self._pending_flow().enqueue_new_shield_abilities_during_resolution(
+            ("new-1", "new-2"), declarations_verified=True
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(
+            flow.declared_shield_ability_ids,
+            ("old-1", "new-1", "new-2", "old-2"),
+        )
