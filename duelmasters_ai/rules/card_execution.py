@@ -39,6 +39,35 @@ def _result(status, reason, execution):
     return ExecutionResult(RuleDecision(status, reason, SOURCE), execution)
 
 
+def _valid_execution(execution: CardExecution) -> bool:
+    return (
+        isinstance(execution, CardExecution)
+        and isinstance(execution.stage, ExecutionStage)
+        and all(isinstance(value, str) and value.strip() for value in (
+            execution.player_id, execution.card_instance_id, execution.source_zone_id,
+        ))
+        and isinstance(execution.selected_cost_effect_ids, tuple)
+        and all(isinstance(value, str) and value.strip()
+                for value in execution.selected_cost_effect_ids)
+        and len(execution.selected_cost_effect_ids)
+            == len(set(execution.selected_cost_effect_ids))
+        and (execution.effective_cost is None or (
+            isinstance(execution.effective_cost, int)
+            and not isinstance(execution.effective_cost, bool)
+            and execution.effective_cost >= 0
+        ))
+        and type(execution.from_mana_zone) is bool
+    )
+
+
+def _invalid_execution():
+    return _result(
+        DecisionStatus.UNKNOWN,
+        "カード実行記録の型または内容を検証できません",
+        None,
+    )
+
+
 def declare_card_execution(*, player_id: str, card_instance_id: str,
                            source_zone_id: str, prohibited: bool,
                            alternative_cost_payable: bool,
@@ -46,6 +75,15 @@ def declare_card_execution(*, player_id: str, card_instance_id: str,
                            selected_cost_effect_ids: tuple[str, ...] = (),
                            from_mana_zone: bool = False) -> ExecutionResult:
     """Declare execution and lock the applicable cost-effect choices (601.1a-b)."""
+    if type(cost_effects_checked) is not bool or type(prohibited) is not bool or type(alternative_cost_payable) is not bool or type(from_mana_zone) is not bool:
+        return _result(DecisionStatus.UNKNOWN, "実行可否の確認値が不正です", None)
+    if not isinstance(selected_cost_effect_ids, tuple) or any(
+        not isinstance(value, str) or not value.strip()
+        for value in selected_cost_effect_ids
+    ):
+        return _result(DecisionStatus.UNKNOWN, "コスト効果IDを検証できません", None)
+    if not isinstance(player_id, str) or not isinstance(card_instance_id, str) or not isinstance(source_zone_id, str):
+        return _result(DecisionStatus.UNKNOWN, "プレイヤー・カード・元ゾーンの識別子が不正です", None)
     if not cost_effects_checked:
         return _result(DecisionStatus.UNKNOWN, "適用するコスト変更効果を確認できません", None)
     if not all(x.strip() for x in (player_id, card_instance_id, source_zone_id)):
@@ -63,6 +101,10 @@ def declare_card_execution(*, player_id: str, card_instance_id: str,
 
 
 def mark_civilizations_paid(execution: CardExecution, *, payment_verified: bool) -> ExecutionResult:
+    if not _valid_execution(execution):
+        return _invalid_execution()
+    if type(payment_verified) is not bool:
+        return _result(DecisionStatus.UNKNOWN, "文明支払いの確認値が不正です", None)
     if execution.stage != ExecutionStage.HELD:
         return _result(DecisionStatus.ILLEGAL, "文明支払いの順序が不正です", execution)
     if not payment_verified:
@@ -72,6 +114,10 @@ def mark_civilizations_paid(execution: CardExecution, *, payment_verified: bool)
 
 def determine_execution_cost(execution: CardExecution, *, effective_cost: int | None,
                              modifiers_checked: bool) -> ExecutionResult:
+    if not _valid_execution(execution):
+        return _invalid_execution()
+    if type(modifiers_checked) is not bool:
+        return _result(DecisionStatus.UNKNOWN, "コスト変更効果の確認値が不正です", execution)
     if execution.stage != ExecutionStage.CIVILIZATIONS_PAID:
         return _result(DecisionStatus.ILLEGAL, "文明支払い後にコストを決定してください", execution)
     if not modifiers_checked or effective_cost is None or effective_cost < 0:
@@ -82,6 +128,14 @@ def determine_execution_cost(execution: CardExecution, *, effective_cost: int | 
 
 def mark_execution_mana_paid(execution: CardExecution, *, payment_verified: bool,
                              paid_card_ids: tuple[str, ...] = ()) -> ExecutionResult:
+    if not _valid_execution(execution):
+        return _invalid_execution()
+    if type(payment_verified) is not bool:
+        return _result(DecisionStatus.UNKNOWN, "マナ支払いの確認値が不正です", execution)
+    if not isinstance(paid_card_ids, tuple) or any(
+        not isinstance(value, str) or not value.strip() for value in paid_card_ids
+    ):
+        return _result(DecisionStatus.UNKNOWN, "支払いカードIDを検証できません", execution)
     if execution.stage != ExecutionStage.COST_DETERMINED:
         return _result(DecisionStatus.ILLEGAL, "コスト確定前にマナ支払いはできません", execution)
     if not payment_verified:
@@ -96,6 +150,10 @@ def mark_execution_mana_paid(execution: CardExecution, *, payment_verified: bool
 
 def mark_pre_execution_done(execution: CardExecution, *, required_actions_checked: bool,
                             required_actions_done: bool) -> ExecutionResult:
+    if not _valid_execution(execution):
+        return _invalid_execution()
+    if type(required_actions_checked) is not bool or type(required_actions_done) is not bool:
+        return _result(DecisionStatus.UNKNOWN, "実行前処理の確認値が不正です", execution)
     if execution.stage != ExecutionStage.MANA_PAID:
         return _result(DecisionStatus.ILLEGAL, "マナ支払い後の処理順序が不正です", execution)
     if not required_actions_checked:
@@ -107,6 +165,8 @@ def mark_pre_execution_done(execution: CardExecution, *, required_actions_checke
 
 
 def mark_card_executed(execution: CardExecution) -> ExecutionResult:
+    if not _valid_execution(execution):
+        return _invalid_execution()
     if execution.stage != ExecutionStage.PRE_EXECUTION_DONE:
         return _result(DecisionStatus.ILLEGAL, "コスト支払いと実行前処理の完了前には実行できません", execution)
     return _result(DecisionStatus.LEGAL, "カードを即座に実行する段階に進みました",
