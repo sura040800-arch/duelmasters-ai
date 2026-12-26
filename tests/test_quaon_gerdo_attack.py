@@ -462,3 +462,110 @@ class QuaonGerdoAttackPreflightTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QuaonGerdoQueuedResolutionTests(unittest.TestCase):
+    def test_declared_trigger_resolves_composed_element_and_closes_queue_atomically(self):
+        from duelmasters_ai.game import CardComposition
+        from duelmasters_ai.rules.quaon_gerdo_attack import resolve_declared_quaon_gerdo_attack_trigger
+        from duelmasters_ai.rules.triggers import PendingTrigger, TriggerQueue, TriggerStatus
+
+        component_ids = ("q1", "q2", "q3", "q4")
+        state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState(
+                    "battle",
+                    tuple(CardInstance(i, f"cell-{i}", "p2") for i in component_ids),
+                    None, kind=ZoneKind.BATTLE,
+                ),
+                ZoneState("p2-hand", (CardInstance("hand", "spell", "p2"),), "p2", kind=ZoneKind.HAND),
+                ZoneState("p2-mana", (CardInstance("mana", "card", "p2"),), "p2", kind=ZoneKind.MANA),
+                ZoneState("p2-deck", (), "p2", kind=ZoneKind.DECK),
+            ),
+            "p1",
+            compositions=(CardComposition(
+                "quaon-element", "dimension_super_creature", component_ids,
+                effective_face_id="quaon-combined", controller_id="p1",
+            ),),
+        )
+        queue = TriggerQueue((PendingTrigger(
+            "attack:event-1:quaon-element:attack-ability",
+            "p1", "quaon-element", "公式カード情報《境界主クゥオーン・ゲルド》",
+        ),))
+        result = resolve_declared_quaon_gerdo_attack_trigger(
+            state, queue,
+            trigger_id="attack:event-1:quaon-element:attack-ability",
+            declaring_player_id="p1",
+            turn_player_id="p1",
+            non_turn_player_id="p2",
+            opponent_id="p2",
+            battle_zone_id="battle",
+            hand_zone_id="p2-hand",
+            mana_zone_id="p2-mana",
+            deck_zone_id="p2-deck",
+            selected_element_instance_id="q1",
+            selected_hand_instance_id="hand",
+            selected_mana_instance_id="mana",
+            bottom_deck_order=("element", "hand", "mana"),
+            selected_element_composition_id="quaon-element",
+            bottom_deck_order_card_instance_ids=("hand", "q3", "q1", "mana", "q4", "q2"),
+            destination_rule_checked=True,
+            replacement_effects_checked=True,
+            no_replacement_applies=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.queue.triggers[0].status, TriggerStatus.RESOLVED)
+        deck = next(zone for zone in result.game_state.zones if zone.zone_id == "p2-deck")
+        self.assertEqual(
+            tuple(card.instance_id for card in deck.cards),
+            ("hand", "q3", "q1", "mana", "q4", "q2"),
+        )
+        self.assertEqual(result.game_state.revision, state.revision + 1)
+
+    def test_wrong_controller_cannot_declare_or_move_cards(self):
+        from duelmasters_ai.game import CardComposition
+        from duelmasters_ai.rules.quaon_gerdo_attack import resolve_declared_quaon_gerdo_attack_trigger
+        from duelmasters_ai.rules.triggers import PendingTrigger, TriggerQueue, TriggerStatus
+
+        component_ids = ("q1", "q2", "q3", "q4")
+        state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState("battle", tuple(CardInstance(i, f"cell-{i}", "p2") for i in component_ids), None, kind=ZoneKind.BATTLE),
+                ZoneState("p2-hand", (CardInstance("hand", "spell", "p2"),), "p2", kind=ZoneKind.HAND),
+                ZoneState("p2-mana", (CardInstance("mana", "card", "p2"),), "p2", kind=ZoneKind.MANA),
+                ZoneState("p2-deck", (), "p2", kind=ZoneKind.DECK),
+            ),
+            "p1",
+            compositions=(CardComposition(
+                "quaon-element", "dimension_super_creature", component_ids,
+                effective_face_id="quaon-combined", controller_id="p1",
+            ),),
+        )
+        queue = TriggerQueue((PendingTrigger("trigger-1", "p1", "quaon-element", "official"),))
+        result = resolve_declared_quaon_gerdo_attack_trigger(
+            state, queue,
+            trigger_id="trigger-1",
+            declaring_player_id="p2",
+            turn_player_id="p1",
+            non_turn_player_id="p2",
+            opponent_id="p2",
+            battle_zone_id="battle",
+            hand_zone_id="p2-hand",
+            mana_zone_id="p2-mana",
+            deck_zone_id="p2-deck",
+            selected_element_instance_id="q1",
+            selected_hand_instance_id="hand",
+            selected_mana_instance_id="mana",
+            bottom_deck_order=("element", "hand", "mana"),
+            selected_element_composition_id="quaon-element",
+            bottom_deck_order_card_instance_ids=("q1", "q2", "q3", "q4", "hand", "mana"),
+            destination_rule_checked=True,
+            replacement_effects_checked=True,
+            no_replacement_applies=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.game_state, state)
+        self.assertEqual(result.queue, queue)
+        self.assertEqual(result.queue.triggers[0].status, TriggerStatus.PENDING)
