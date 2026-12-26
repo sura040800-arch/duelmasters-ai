@@ -246,5 +246,18 @@ class ManaPaymentTests(unittest.TestCase):
         self.assertEqual(result.game_state, state)
 
 
+    def test_invalid_game_state_object_is_unknown_without_exception(self):
+        result = pay_mana_cost(
+            None, player_id="p1", mana_zone_id="mana-p1",
+            required_civilizations=("光",), effective_cost=1,
+            sources=(ManaSourceFacts("a", ("光",), False),),
+            selected_card_ids=("a",),
+            assigned_civilizations=(("a", "光"),),
+            payment_effects_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.game_state)
+
+
 if __name__ == "__main__":
     unittest.main()
