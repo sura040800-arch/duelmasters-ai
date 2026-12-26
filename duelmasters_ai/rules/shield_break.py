@@ -38,6 +38,7 @@ class ShieldBreakFlow:
     discarded_from_hand_card_instance_ids: tuple[str, ...] = ()
     sabaki_z_declared_ability_ids: tuple[str, ...] = ()
     priority_shield_ability_ids: tuple[str, ...] = ()
+    priority_shield_batches: tuple[tuple[str, ...], ...] = ()
 
     def check_direct_attack(self, *, attack_target_unchanged: bool,
                             defender_shield_count_verified: bool,
@@ -254,10 +255,20 @@ class ShieldBreakFlow:
         )
         # A newly waiting batch forms the highest-priority tier. If an earlier
         # 101.4g batch is still pending, keep it behind this newer batch.
-        updated_priority = ability_ids + tuple(
-            x for x in self.priority_shield_ability_ids
-            if x not in self.resolved_shield_ability_ids
+        existing_batches = self.priority_shield_batches
+        if not existing_batches and self.priority_shield_ability_ids:
+            # Backward-compatible state created before batch boundaries existed.
+            existing_batches = (tuple(
+                x for x in self.priority_shield_ability_ids
+                if x not in self.resolved_shield_ability_ids
+            ),)
+        remaining_batches = tuple(
+            tuple(x for x in batch if x not in self.resolved_shield_ability_ids)
+            for batch in existing_batches
         )
+        remaining_batches = tuple(batch for batch in remaining_batches if batch)
+        updated_batches = (ability_ids,) + remaining_batches
+        updated_priority = tuple(x for batch in updated_batches for x in batch)
         updated_declared = (
             self.resolved_shield_ability_ids + ability_ids + pending
         )
@@ -270,6 +281,7 @@ class ShieldBreakFlow:
             self.discarded_from_hand_card_instance_ids,
             self.sabaki_z_declared_ability_ids,
             updated_priority,
+            updated_batches,
         ), _legal(
             "総合ゲームルール101.4gに従い、新たに待機した能力を既存の未解決能力より先に処理します"
         )
@@ -279,14 +291,21 @@ class ShieldBreakFlow:
             return self, _unknown("シールド由来能力の解決段階ではありません")
         if ability_id not in self.declared_shield_ability_ids or ability_id in self.resolved_shield_ability_ids:
             return self, _unknown("宣言されていない、または解決済みの能力です")
-        if self.priority_shield_ability_ids and ability_id not in self.priority_shield_ability_ids:
-            return self, _unknown("101.4gにより、新たに待機したシールド由来能力を先に解決する必要があります")
+        active_priority_batch = (
+            self.priority_shield_batches[0]
+            if self.priority_shield_batches
+            else self.priority_shield_ability_ids
+        )
+        if active_priority_batch and ability_id not in active_priority_batch:
+            return self, _unknown("101.4gにより、最も新しく待機したシールド由来能力グループを先に解決する必要があります")
         if not resolution_confirmed:
             return self, _unknown("能力の解決完了を確認できていません")
         resolved = self.resolved_shield_ability_ids + (ability_id,)
-        remaining_priority = tuple(
-            x for x in self.priority_shield_ability_ids if x != ability_id
-        )
+        remaining_batches = self.priority_shield_batches
+        if remaining_batches:
+            first_remaining = tuple(x for x in remaining_batches[0] if x != ability_id)
+            remaining_batches = ((first_remaining,) if first_remaining else ()) + remaining_batches[1:]
+        remaining_priority = tuple(x for batch in remaining_batches for x in batch)
         phase = (ShieldBreakPhase.COMPLETE if len(resolved) == len(self.declared_shield_ability_ids)
                  else ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES)
         return ShieldBreakFlow(phase, self.shield_count_at_start, self.break_count,
@@ -295,7 +314,8 @@ class ShieldBreakFlow:
                                self.declared_shield_ability_ids, resolved,
                                self.discarded_from_hand_card_instance_ids,
                                self.sabaki_z_declared_ability_ids,
-                               remaining_priority), _legal(
+                               remaining_priority,
+                               remaining_batches), _legal(
             "シールド由来能力の解決を記録しました")
 
 
