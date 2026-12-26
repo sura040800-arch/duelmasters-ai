@@ -67,6 +67,29 @@ class CardExecutionTests(unittest.TestCase):
                                          paid_card_ids=("mana-card", "other"))
         self.assertEqual(valid.decision.status, DecisionStatus.LEGAL)
 
+    def test_malformed_execution_record_returns_unknown_without_crashing(self):
+        result = mark_civilizations_paid(None, payment_verified=True)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.execution)
+
+    def test_non_boolean_verification_flag_returns_unknown(self):
+        result = declare_card_execution(
+            player_id="p1", card_instance_id="c", source_zone_id="hand",
+            prohibited=False, alternative_cost_payable=True,
+            cost_effects_checked=1,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.execution)
+
+    def test_non_integer_or_boolean_cost_returns_unknown(self):
+        e = self.declared()
+        e = mark_civilizations_paid(e, payment_verified=True).execution
+        for cost in (True, "2"):
+            result = determine_execution_cost(
+                e, effective_cost=cost, modifiers_checked=True
+            )
+            self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+
     def test_unchecked_pre_execution_actions_fail_closed(self):
         e = self.declared()
         e = mark_civilizations_paid(e, payment_verified=True).execution
