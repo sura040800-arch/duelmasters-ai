@@ -352,3 +352,45 @@ class ShieldBreakPriority1014gTests(unittest.TestCase):
             flow.declared_shield_ability_ids,
             ("old-1", "new-1", "new-2", "old-2"),
         )
+
+    def test_old_pending_ability_cannot_resolve_before_newly_waiting_batch(self):
+        original = self._pending_flow()
+        flow, decision = original.enqueue_new_shield_abilities_during_resolution(
+            ("new-1",), declarations_verified=True
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        unchanged, blocked = flow.resolve_shield_ability(
+            "old-2", resolution_confirmed=True
+        )
+        self.assertEqual(blocked.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, flow)
+        flow, decision = flow.resolve_shield_ability(
+            "new-1", resolution_confirmed=True
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        flow, decision = flow.resolve_shield_ability(
+            "old-2", resolution_confirmed=True
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+
+    def test_newer_shield_batch_precedes_an_older_unresolved_priority_batch(self):
+        flow, _ = self._pending_flow().enqueue_new_shield_abilities_during_resolution(
+            ("new-1",), declarations_verified=True
+        )
+        flow, decision = flow.enqueue_new_shield_abilities_during_resolution(
+            ("newer-1",), declarations_verified=True
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        unchanged, blocked = flow.resolve_shield_ability(
+            "new-1", resolution_confirmed=True
+        )
+        self.assertEqual(blocked.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, flow)
+        flow, decision = flow.resolve_shield_ability(
+            "newer-1", resolution_confirmed=True
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        flow, decision = flow.resolve_shield_ability(
+            "new-1", resolution_confirmed=True
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
