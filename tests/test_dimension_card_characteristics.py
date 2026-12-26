@@ -7,6 +7,7 @@ from duelmasters_ai.game.dimension_card_characteristics import (
     project_dimension_combined_face,
     project_dimension_spell_face,
     project_verified_dimension_card_in_zone,
+    project_dimension_card_instance_in_zone,
     project_verified_dimension_card_name,
     project_verified_dimension_combined_face,
     project_verified_dimension_spell_face,
@@ -171,3 +172,76 @@ class DimensionCardCharacteristicTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_game_instance_resolves_exact_printing_from_runtime_catalog(self):
+        from duelmasters_ai.game.state import GameState, PlayerState, ZoneKind, ZoneState, CardInstance
+
+        state = GameState(
+            players=(PlayerState("p1"),),
+            zones=(ZoneState(
+                "graveyard",
+                cards=(CardInstance("physical-1", PRINT_ID, "p1"),),
+                owner_id="p1",
+                kind=ZoneKind.GRAVEYARD,
+            ),),
+            active_player_id="p1",
+        )
+        result = project_dimension_card_instance_in_zone(
+            state, "physical-1", runtime_catalog=self.runtime,
+        )
+        self.assertIsNotNone(result)
+        self.assertEqual(result.instance_id, "physical-1")
+        self.assertEqual(result.zone_id, "graveyard")
+        self.assertEqual(result.civilizations, frozenset(("闇", "火")))
+
+    def test_game_instance_rejects_wrong_zone_and_unreviewed_printing(self):
+        from duelmasters_ai.game.state import GameState, PlayerState, ZoneKind, ZoneState, CardInstance
+
+        state = GameState(
+            players=(PlayerState("p1"),),
+            zones=(ZoneState(
+                "hand",
+                cards=(CardInstance("physical-1", PRINT_ID, "p1"),),
+                owner_id="p1",
+                kind=ZoneKind.HAND,
+            ),),
+            active_player_id="p1",
+        )
+        self.assertIsNone(project_dimension_card_instance_in_zone(
+            state, "physical-1", runtime_catalog=self.runtime, zone_id="graveyard",
+        ))
+        unreviewed = GameState(
+            players=(PlayerState("p1"),),
+            zones=(ZoneState(
+                "hand",
+                cards=(CardInstance("physical-1", "unreviewed-print", "p1"),),
+                owner_id="p1",
+                kind=ZoneKind.HAND,
+            ),),
+            active_player_id="p1",
+        )
+        self.assertIsNone(project_dimension_card_instance_in_zone(
+            unreviewed, "physical-1", runtime_catalog=self.runtime,
+        ))
+
+    def test_game_instance_projection_rejects_unsealed_catalog(self):
+        from duelmasters_ai.game.state import GameState, PlayerState, ZoneKind, ZoneState, CardInstance
+
+        state = GameState(
+            players=(PlayerState("p1"),),
+            zones=(ZoneState(
+                "graveyard",
+                cards=(CardInstance("physical-1", PRINT_ID, "p1"),),
+                owner_id="p1",
+                kind=ZoneKind.GRAVEYARD,
+            ),),
+            active_player_id="p1",
+        )
+        untrusted = RuntimeDimensionCardCatalog(
+            self.runtime.physical_catalog, self.runtime.combined_results,
+            self.runtime.ingestions,
+        )
+        self.assertIsNone(project_dimension_card_instance_in_zone(
+            state, "physical-1", runtime_catalog=untrusted,
+        ))
