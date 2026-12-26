@@ -16,6 +16,8 @@ from duelmasters_ai.rules import official_dimension_card_catalog as official_cat
 from duelmasters_ai.rules.dimension_cards import (
     evaluate_verified_dimension_cell_standalone_execution,
     project_verified_dimension_cell_characteristics,
+    evaluate_dimension_cell_instance_standalone_execution,
+    project_dimension_cell_instance_characteristics,
 )
 from duelmasters_ai.rules.status import DecisionStatus
 from duelmasters_ai.rules.official_dimension_card_catalog import (
@@ -170,10 +172,6 @@ class DimensionCardCharacteristicTests(unittest.TestCase):
         ))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_game_instance_resolves_exact_printing_from_runtime_catalog(self):
         from duelmasters_ai.game.state import GameState, PlayerState, ZoneKind, ZoneState, CardInstance
 
@@ -245,3 +243,52 @@ if __name__ == "__main__":
         self.assertIsNone(project_dimension_card_instance_in_zone(
             state, "physical-1", runtime_catalog=untrusted,
         ))
+
+
+
+    def test_live_instance_cell_cannot_be_executed_and_has_zero_cost_characteristics(self):
+        from duelmasters_ai.game.state import GameState, PlayerState, ZoneKind, ZoneState, CardInstance
+
+        state = GameState(
+            players=(PlayerState("p1"),),
+            zones=(ZoneState(
+                "hand",
+                cards=(CardInstance("physical-cell", PRINT_ID, "p1"),),
+                owner_id="p1",
+                kind=ZoneKind.HAND,
+            ),),
+            active_player_id="p1",
+        )
+        result = evaluate_dimension_cell_instance_standalone_execution(
+            state, "physical-cell", runtime_catalog=self.runtime,
+        )
+        self.assertEqual(result.status, DecisionStatus.ILLEGAL)
+        decision, characteristics = project_dimension_cell_instance_characteristics(
+            state, "physical-cell", runtime_catalog=self.runtime,
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertIsNone(characteristics.name)
+        self.assertEqual(characteristics.cost, 0)
+        self.assertEqual(characteristics.tribes, ())
+
+    def test_live_instance_cell_rejects_unreviewed_printing(self):
+        from duelmasters_ai.game.state import GameState, PlayerState, ZoneKind, ZoneState, CardInstance
+
+        state = GameState(
+            players=(PlayerState("p1"),),
+            zones=(ZoneState(
+                "hand",
+                cards=(CardInstance("physical-cell", "unknown-print", "p1"),),
+                owner_id="p1",
+                kind=ZoneKind.HAND,
+            ),),
+            active_player_id="p1",
+        )
+        result = evaluate_dimension_cell_instance_standalone_execution(
+            state, "physical-cell", runtime_catalog=self.runtime,
+        )
+        self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+
+
+if __name__ == "__main__":
+    unittest.main()

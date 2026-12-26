@@ -1074,3 +1074,93 @@ def apply_quaon_gerdo_leave_replacement(
         True,
         tuple(shuffled_ids),
     )
+
+
+
+def evaluate_dimension_cell_instance_standalone_execution(
+    game_state,
+    instance_id: str,
+    *,
+    runtime_catalog,
+    zone_id: str | None = None,
+) -> RuleDecision:
+    """Apply 823.1b to an actual game-state card, not a caller-supplied face.
+
+    The physical instance must resolve to one exact printing in the live
+    runtime catalog. The helper then verifies that printing's Cell face
+    before returning ILLEGAL. Unknown or unreviewed instances remain UNKNOWN.
+    """
+    from ..game.dimension_card_characteristics import (
+        project_dimension_card_instance_in_zone,
+    )
+
+    projected = project_dimension_card_instance_in_zone(
+        game_state,
+        instance_id,
+        runtime_catalog=runtime_catalog,
+        zone_id=zone_id,
+    )
+    if projected is None:
+        return RuleDecision(
+            DecisionStatus.UNKNOWN,
+            "ゲーム状態内の物理カードと公式ディメンジョン・セル面を一意に照合できません",
+            SOURCE,
+        )
+    from ..game.state import GameState
+    if not isinstance(game_state, GameState):
+        return RuleDecision(DecisionStatus.UNKNOWN, "ゲーム状態を検証できません", SOURCE)
+    card = next(
+        card
+        for zone in game_state.zones
+        for card in zone.cards
+        if card.instance_id == instance_id
+    )
+    return evaluate_verified_dimension_cell_standalone_execution(
+        runtime_catalog=runtime_catalog,
+        official_print_id=card.card_definition_id,
+    )
+
+
+def project_dimension_cell_instance_characteristics(
+    game_state,
+    instance_id: str,
+    *,
+    runtime_catalog,
+    zone_id: str | None = None,
+) -> tuple[RuleDecision, DimensionCellCharacteristics | None]:
+    """Apply 823.1b characteristics to an exact live physical card instance."""
+    from ..game.dimension_card_characteristics import (
+        project_dimension_card_instance_in_zone,
+    )
+
+    projected = project_dimension_card_instance_in_zone(
+        game_state,
+        instance_id,
+        runtime_catalog=runtime_catalog,
+        zone_id=zone_id,
+    )
+    if projected is None:
+        return (
+            RuleDecision(
+                DecisionStatus.UNKNOWN,
+                "ゲーム状態内の物理カードと公式ディメンジョン・セル面を一意に照合できません",
+                SOURCE,
+            ),
+            None,
+        )
+    from ..game.state import GameState
+    if not isinstance(game_state, GameState):
+        return (
+            RuleDecision(DecisionStatus.UNKNOWN, "ゲーム状態を検証できません", SOURCE),
+            None,
+        )
+    card = next(
+        card
+        for zone in game_state.zones
+        for card in zone.cards
+        if card.instance_id == instance_id
+    )
+    return project_verified_dimension_cell_characteristics(
+        runtime_catalog=runtime_catalog,
+        official_print_id=card.card_definition_id,
+    )
