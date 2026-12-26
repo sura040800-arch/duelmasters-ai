@@ -7,6 +7,8 @@ those event-time facts must be supplied as verified inputs.
 from dataclasses import dataclass
 
 from duelmasters_ai.game.card_definition import CardCatalog
+from duelmasters_ai.game.state import GameState, ZoneKind
+from .attack_declaration import AttackDeclaration, AttackPhase
 from .dimension_cards import discover_quaon_gerdo_effective_triggered_abilities
 from .status import DecisionStatus, RuleDecision
 from .triggers import PendingTrigger, TriggerQueue
@@ -116,4 +118,84 @@ def collect_quaon_gerdo_attack_trigger(
             "合体エレメント1体の攻撃時能力を1件だけ待機状態にしました。効果解決は別処理です",
             SOURCE,
         ),
+    )
+
+
+
+def collect_quaon_gerdo_attack_trigger_from_declaration(
+    game_state: GameState,
+    declaration: AttackDeclaration,
+    *,
+    catalog: CardCatalog,
+    queue: TriggerQueue,
+    battle_zone_id: str,
+    attack_event_id: str,
+    ability_active_at_declaration: bool,
+) -> QuaonGerdoAttackTriggerResult:
+    """Derive the attack event from a completed declaration and tapped live Element.
+
+    Unlike the low-level collector, callers cannot assert that an attack happened
+    merely by passing boolean verification flags. The declaration must identify
+    this exact composition, and all four official physical components must be
+    present and tapped in the same verified battle zone. Ability activity at
+    declaration remains explicit because continuous-effect evaluation is not
+    yet represented by GameState.
+    """
+    def stop(reason: str, status: DecisionStatus = DecisionStatus.UNKNOWN):
+        return QuaonGerdoAttackTriggerResult(
+            queue, None, RuleDecision(status, reason, SOURCE)
+        )
+
+    if not isinstance(game_state, GameState) or game_state.validate_structure():
+        return stop("攻撃後のゲーム状態を検証できません")
+    if not isinstance(declaration, AttackDeclaration):
+        return stop("攻撃宣言記録を検証できません")
+    if declaration.phase is not AttackPhase.DECLARED:
+        return stop("攻撃先まで確定した攻撃宣言ではありません")
+    if declaration.attacker_id is None or not declaration.attacker_id.strip():
+        return stop("攻撃クリーチャーを特定できません")
+    if not isinstance(ability_active_at_declaration, bool):
+        return stop("攻撃宣言時点の能力有効性を確認できません")
+    if not all(isinstance(value, str) and value.strip() for value in (
+        battle_zone_id, attack_event_id, declaration.target_id or "",
+    )):
+        return stop("攻撃先・バトルゾーン・攻撃イベントを特定できません")
+
+    compositions = tuple(
+        item for item in game_state.compositions
+        if item.composition_id == declaration.attacker_id
+    )
+    if len(compositions) != 1:
+        return stop("宣言された攻撃者が一意な合体エレメントではありません")
+    composition = compositions[0]
+    if (
+        composition.structure_kind != "dimension_super_creature"
+        or composition.controller_id != game_state.active_player_id
+        or len(composition.component_instance_ids) != 4
+        or len(set(composition.component_instance_ids)) != 4
+    ):
+        return stop("攻撃者がターンプレイヤーの4枚構成ディメンジョン・クリーチャーではありません")
+
+    zones = tuple(z for z in game_state.zones if z.zone_id == battle_zone_id)
+    if len(zones) != 1 or zones[0].kind is not ZoneKind.BATTLE:
+        return stop("攻撃後のバトルゾーンを確認できません")
+    cards = {card.instance_id: card for card in zones[0].cards}
+    if any(
+        instance_id not in cards or not cards[instance_id].tapped
+        for instance_id in composition.component_instance_ids
+    ):
+        return stop("攻撃宣言に対応する構成4枚のタップ状態を確認できません")
+
+    return collect_quaon_gerdo_attack_trigger(
+        game_state,
+        catalog=catalog,
+        queue=queue,
+        composition_id=composition.composition_id,
+        battle_zone_id=battle_zone_id,
+        attack_event_id=attack_event_id,
+        attack_declaration_verified=True,
+        declaration_snapshot_verified=True,
+        ability_active_at_declaration=ability_active_at_declaration,
+        trigger_condition_verified=True,
+        trigger_condition_matched=True,
     )

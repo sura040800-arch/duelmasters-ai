@@ -10,6 +10,7 @@ from duelmasters_ai.rules.dimension_cards import (
 )
 from duelmasters_ai.rules.quaon_gerdo_attack_triggers import (
     QUAON_GERDO_ATTACK_TEXT, collect_quaon_gerdo_attack_trigger,
+    collect_quaon_gerdo_attack_trigger_from_declaration,
 )
 from duelmasters_ai.rules.status import DecisionStatus
 from duelmasters_ai.rules.triggers import TriggerQueue
@@ -119,6 +120,64 @@ class QuaonGerdoAttackTriggerTests(unittest.TestCase):
         result = self.collect(catalog=catalog)
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.queue.triggers, ())
+
+
+    def test_integrated_collector_requires_declared_attack_and_four_tapped_components(self):
+        from dataclasses import replace
+        from duelmasters_ai.rules.attack_declaration import AttackDeclaration, AttackPhase
+
+        ids = ("q1", "q2", "q3", "q4")
+        tapped_state = replace(
+            self.state,
+            zones=(replace(
+                self.state.zones[0],
+                cards=tuple(replace(card, tapped=True) for card in self.state.zones[0].cards),
+            ),),
+        )
+        declaration = AttackDeclaration(
+            phase=AttackPhase.DECLARED,
+            attacker_id="quaon-1",
+            target_id="p2",
+            target_is_player=True,
+        )
+        result = collect_quaon_gerdo_attack_trigger_from_declaration(
+            tapped_state, declaration, catalog=self.catalog, queue=TriggerQueue(),
+            battle_zone_id="battle", attack_event_id="attack-integrated-1",
+            ability_active_at_declaration=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(len(result.queue.triggers), 1)
+
+        untapped = collect_quaon_gerdo_attack_trigger_from_declaration(
+            self.state, declaration, catalog=self.catalog, queue=TriggerQueue(),
+            battle_zone_id="battle", attack_event_id="attack-integrated-2",
+            ability_active_at_declaration=True,
+        )
+        self.assertEqual(untapped.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(untapped.queue.triggers, ())
+
+    def test_integrated_collector_rejects_unfinished_or_wrong_attacker_declaration(self):
+        from dataclasses import replace
+        from duelmasters_ai.rules.attack_declaration import AttackDeclaration, AttackPhase
+
+        tapped_state = replace(
+            self.state,
+            zones=(replace(
+                self.state.zones[0],
+                cards=tuple(replace(card, tapped=True) for card in self.state.zones[0].cards),
+            ),),
+        )
+        for declaration in (
+            AttackDeclaration(phase=AttackPhase.DECLARE_TARGET, attacker_id="quaon-1"),
+            AttackDeclaration(phase=AttackPhase.DECLARED, attacker_id="other", target_id="p2", target_is_player=True),
+        ):
+            result = collect_quaon_gerdo_attack_trigger_from_declaration(
+                tapped_state, declaration, catalog=self.catalog, queue=TriggerQueue(),
+                battle_zone_id="battle", attack_event_id="attack-integrated-invalid",
+                ability_active_at_declaration=True,
+            )
+            self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+            self.assertEqual(result.queue.triggers, ())
 
 
 if __name__ == "__main__":
