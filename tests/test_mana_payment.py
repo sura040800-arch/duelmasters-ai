@@ -28,6 +28,30 @@ class ManaPaymentTests(unittest.TestCase):
         ), state
 
 
+    def test_malformed_input_envelopes_return_unknown_without_mutation(self):
+        state, facts = self.make_state((("a", False, ("光",)),))
+        base = dict(
+            player_id="p1", mana_zone_id="mana-p1",
+            required_civilizations=("光",), effective_cost=1,
+            sources=facts, selected_card_ids=("a",),
+            assigned_civilizations=(("a", "光"),),
+            payment_effects_checked=True,
+        )
+        invalid_calls = (
+            {**base, "player_id": None},
+            {**base, "effective_cost": True},
+            {**base, "sources": (object(),)},
+            {**base, "selected_card_ids": (None,)},
+            {**base, "assigned_civilizations": (("a",),)},
+            {**base, "payment_effects_checked": 1},
+        )
+        for kwargs in invalid_calls:
+            with self.subTest(kwargs=kwargs):
+                result = pay_mana_cost(state, **kwargs)
+                self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(result.game_state, state)
+                self.assertEqual(result.game_state.zones[0].cards[0].tapped, False)
+
     def test_unverified_mana_zone_identity_fails_closed(self):
         state, facts = self.make_state((("a", False, ("闇",)),), mana_kind=None)
         result = pay_mana_cost(
