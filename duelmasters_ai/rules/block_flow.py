@@ -32,6 +32,8 @@ class BlockFlow:
                         eligibility_verified: bool, forced_ids: tuple[str, ...]):
         if self.phase is not BlockPhase.SELECT:
             return self, _unknown("ブロッカー選択段階ではありません")
+        if type(eligibility_verified) is not bool:
+            return self, _unknown("ブロッカー適格性の確認が真偽値ではありません")
         if not eligibility_verified:
             return self, _unknown("選択可能な能力と条件を確認できていません")
         if (not isinstance(selected_ids, tuple)
