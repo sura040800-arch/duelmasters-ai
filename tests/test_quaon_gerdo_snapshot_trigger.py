@@ -101,7 +101,10 @@ class QuaonGerdoSnapshotTriggerTests(unittest.TestCase):
                     "battle",
                     tuple(
                         CardInstance(
-                            instance_id, f"component-{index}", "p1", tapped=True
+                            instance_id,
+                            ("dm26rp4-SEC001", "dm26rp4-SEC002", "dm26rp4-SEC003", "dm26rp4-SEC004")[index - 1],
+                            "p1",
+                            tapped=True,
                         )
                         for index, instance_id in enumerate(component_ids, start=1)
                     ),
