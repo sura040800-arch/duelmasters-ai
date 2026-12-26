@@ -1,10 +1,11 @@
-"""Event-time ability snapshots built from verified static-effect projections.
+"""Event-time ability snapshots built from structurally validated projections.
 
-The snapshot freezes the effective ability identifiers at the event boundary.
-It deliberately accepts only explicit, already-interpreted effect predicates;
-it does not parse card text or infer whether an effect applies.
+The snapshot freezes supplied effective ability identifiers at the event boundary.
+The factory marker proves only that this module issued the snapshot. It does
+not prove that supplied card/effect data came from official sources or a trusted
+interpreter. This module does not parse card text or infer effect applicability.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from duelmasters_ai.game.static_continuous_effects import (
     AbilityModifier,
@@ -16,6 +17,10 @@ from .status import DecisionStatus, RuleDecision
 
 SOURCE = "総合ゲームルール Ver.1.55 608.1-608.3 / 506.3a"
 
+# In-process provenance marker: snapshots must be issued by this module's
+# validated factory, not assembled directly by a caller.
+_SNAPSHOT_VERIFICATION_TOKEN = object()
+
 
 @dataclass(frozen=True)
 class AbilityEventSnapshot:
@@ -23,6 +28,10 @@ class AbilityEventSnapshot:
     event_id: str
     effective_ability_ids: frozenset[str]
     applied_effect_ids: tuple[str, ...]
+    _verification_token: object | None = field(default=None, repr=False, compare=False)
+
+    def is_verified(self) -> bool:
+        return self._verification_token is _SNAPSHOT_VERIFICATION_TOKEN
 
     def has_ability(self, ability_id: str) -> bool | None:
         if not isinstance(ability_id, str) or not ability_id.strip():
@@ -46,11 +55,12 @@ def snapshot_effective_abilities(
     source_zones: dict[str, str],
     modifiers: tuple[AbilityModifier, ...],
 ) -> AbilitySnapshotResult:
-    """Freeze effective ability IDs at a rules-defined event boundary.
+    """Freeze a structurally valid projection at an event boundary.
 
-    All predicates, modifier amounts and source locations must come from a
-    verified card/rule interpreter. Missing or conflicting information yields
-    UNKNOWN rather than treating an ability as active or inactive.
+    Callers are responsible for supplying already-interpreted predicates,
+    modifier amounts, source locations, and printed ability IDs. This function
+    validates projection structure only; it cannot authenticate those inputs.
+    Missing or conflicting information yields UNKNOWN.
     """
     if any(not isinstance(value, str) or not value.strip()
            for value in (subject_instance_id, event_id)):
@@ -96,9 +106,10 @@ def snapshot_effective_abilities(
         event_id=event_id,
         effective_ability_ids=projection.effective_ability_ids,
         applied_effect_ids=projection.applied_effect_ids,
+        _verification_token=_SNAPSHOT_VERIFICATION_TOKEN,
     )
     return AbilitySnapshotResult(RuleDecision(
         DecisionStatus.LEGAL,
-        "検証済みの常在型継続効果からイベント時点の能力を固定しました",
+        "入力された能力・効果情報の構造を検証し、イベント時点の能力スナップショットを生成しました（入力元の公式性は未検証）",
         SOURCE,
     ), snapshot)
