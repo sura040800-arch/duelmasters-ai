@@ -46,7 +46,10 @@ def collect_quaon_gerdo_attack_trigger_from_snapshot(
         return stop("攻撃宣言記録を検証できません")
     if declaration.attacker_id is None or not declaration.attacker_id.strip():
         return stop("攻撃者を特定できません")
-    if not isinstance(ability_snapshot, AbilityEventSnapshot):
+    if (
+        not isinstance(ability_snapshot, AbilityEventSnapshot)
+        or not ability_snapshot.is_verified()
+    ):
         return stop("検証済みの能力スナップショットがありません")
     if (
         ability_snapshot.subject_instance_id != declaration.attacker_id
