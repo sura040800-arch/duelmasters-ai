@@ -13,7 +13,7 @@ class EffectPriorityTests(unittest.TestCase):
         return WaitingEffect(effect_id, controller, kind)
 
     def test_shield_triggers_are_prioritized_before_other_effects(self):
-        state = EffectPriorityState("turn").enqueue(
+        state = EffectPriorityState("turn", "nonturn").enqueue(
             (
                 self._effect("turn-other", "turn"),
                 self._effect("nonturn-shield", "nonturn", WaitingEffectKind.SHIELD_TRIGGER),
@@ -29,7 +29,7 @@ class EffectPriorityTests(unittest.TestCase):
         self.assertEqual(state.eligible_effect_ids(), ("nonturn-shield",))
 
     def test_turn_player_effects_are_prioritized_after_shield_triggers(self):
-        state, _ = EffectPriorityState("turn").enqueue(
+        state, _ = EffectPriorityState("turn", "nonturn").enqueue(
             (
                 self._effect("nonturn-other", "nonturn"),
                 self._effect("turn-other-a", "turn"),
@@ -71,7 +71,7 @@ class EffectPriorityTests(unittest.TestCase):
         self.assertEqual(unchanged, state)
 
     def test_unknown_or_duplicate_waiting_effect_fails_closed(self):
-        original = EffectPriorityState("turn")
+        original = EffectPriorityState("turn", "nonturn")
         malformed, decision = original.enqueue(
             (WaitingEffect("bad", "turn", "unknown"),),
             detection_complete=True,
