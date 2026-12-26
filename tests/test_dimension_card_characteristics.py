@@ -6,7 +6,45 @@ from duelmasters_ai.game.dimension_card_characteristics import (
     project_dimension_card_name,
     project_dimension_combined_face,
     project_dimension_spell_face,
+    project_verified_dimension_card_in_zone,
+    project_verified_dimension_card_name,
+    project_verified_dimension_combined_face,
+    project_verified_dimension_spell_face,
 )
+from duelmasters_ai.rules import official_dimension_card_catalog as official_catalog
+from duelmasters_ai.rules.official_dimension_card_catalog import (
+    OfficialDimensionCardIngestion,
+    RuntimeDimensionCardCatalog,
+)
+from duelmasters_ai.game.card_definition import CardCatalog, CardDefinition
+
+
+PRINT_ID = "dm26rp4-SEC003"
+
+
+def trusted_test_catalog():
+    cell = CardFaceDefinition(
+        f"{PRINT_ID}:cell", "（セル面・ゲーム上の名前なし）",
+        ("ディメンジョン・セル",), ("闇",),
+    )
+    spell = CardFaceDefinition(
+        f"{PRINT_ID}:spell", "久遠の本質の燎火",
+        ("ディメンジョン呪文",), ("火",), cost=4,
+    )
+    combined = CardFaceDefinition(
+        f"{PRINT_ID}:combined-result", "境界主クゥオーン・ゲルド",
+        ("ディメンジョン・スーパー・クリーチャー", "クリーチャー"),
+        ("闇",), cost=1, power=0,
+    )
+    physical = CardDefinition(PRINT_ID, (cell, spell), is_twin_pact=True)
+    ingestion = OfficialDimensionCardIngestion(
+        PRINT_ID, "https://dm.takaratomy.co.jp/card/", "a" * 64,
+        physical, combined, (),
+    )
+    return RuntimeDimensionCardCatalog(
+        CardCatalog((physical,)), (combined,), (ingestion,),
+        _seal=official_catalog._RUNTIME_CATALOG_SEAL,
+    )
 
 
 class DimensionCardCharacteristicTests(unittest.TestCase):
@@ -24,26 +62,78 @@ class DimensionCardCharacteristicTests(unittest.TestCase):
             ("ディメンジョン・スーパー・クリーチャー", "クリーチャー"),
             ("闇",), cost=666, power=666666,
         )
+        self.runtime = trusted_test_catalog()
 
-    def test_zone_projection_requires_verified_physical_card_provenance(self):
+    def test_legacy_untrusted_face_projection_remains_fail_closed(self):
         self.assertIsNone(project_dimension_card_in_zone(
-            "physical-1", "graveyard",
-            spell_face=self.spell, cell_face=self.cell,
+            "physical-1", "graveyard", spell_face=self.spell, cell_face=self.cell,
         ))
-
-    def test_name_projection_requires_verified_physical_card_provenance(self):
         self.assertIsNone(project_dimension_card_name(
             spell_face=self.spell, cell_face=self.cell,
         ))
-
-    def test_spell_face_projection_requires_verified_provenance(self):
         self.assertIsNone(project_dimension_spell_face(
             "physical-1", "stack", spell_face=self.spell,
         ))
-
-    def test_combined_face_projection_requires_verified_provenance(self):
         self.assertIsNone(project_dimension_combined_face(
             "combined-1", "battle", combined_face=self.combined,
+        ))
+
+    def test_zone_projection_uses_both_official_physical_faces(self):
+        result = project_verified_dimension_card_in_zone(
+            "physical-1", "graveyard", runtime_catalog=self.runtime,
+            official_print_id=PRINT_ID,
+        )
+        self.assertEqual(result.civilizations, frozenset(("闇", "火")))
+        self.assertEqual(result.card_types, frozenset(("ディメンジョン・セル", "ディメンジョン呪文")))
+
+    def test_name_reference_uses_only_spell_face_name(self):
+        self.assertEqual(
+            project_verified_dimension_card_name(
+                runtime_catalog=self.runtime, official_print_id=PRINT_ID,
+            ),
+            "久遠の本質の燎火",
+        )
+
+    def test_spell_face_projection_excludes_cell_characteristics(self):
+        result = project_verified_dimension_spell_face(
+            "physical-1", "stack", runtime_catalog=self.runtime,
+            official_print_id=PRINT_ID,
+        )
+        self.assertEqual(result.civilizations, frozenset(("火",)))
+        self.assertEqual(result.card_types, frozenset(("ディメンジョン呪文",)))
+
+    def test_combined_projection_uses_only_virtual_combined_face(self):
+        result = project_verified_dimension_combined_face(
+            "combined-1", "battle", runtime_catalog=self.runtime,
+            official_print_id=PRINT_ID,
+        )
+        self.assertEqual(result.civilizations, frozenset(("闇",)))
+        self.assertEqual(result.card_types, frozenset(("ディメンジョン・スーパー・クリーチャー", "クリーチャー")))
+
+    def test_fixture_catalog_without_runtime_seal_cannot_project(self):
+        untrusted = RuntimeDimensionCardCatalog(
+            self.runtime.physical_catalog, self.runtime.combined_results,
+            self.runtime.ingestions,
+        )
+        self.assertIsNone(project_verified_dimension_card_in_zone(
+            "physical-1", "graveyard", runtime_catalog=untrusted,
+            official_print_id=PRINT_ID,
+        ))
+        self.assertIsNone(project_verified_dimension_card_name(
+            runtime_catalog=untrusted, official_print_id=PRINT_ID,
+        ))
+        self.assertIsNone(project_verified_dimension_combined_face(
+            "combined-1", "battle", runtime_catalog=untrusted,
+            official_print_id=PRINT_ID,
+        ))
+
+    def test_unknown_printing_and_malformed_instance_fail_closed(self):
+        self.assertIsNone(project_verified_dimension_card_in_zone(
+            "physical-1", "graveyard", runtime_catalog=self.runtime,
+            official_print_id="unknown-printing",
+        ))
+        self.assertIsNone(project_verified_dimension_spell_face(
+            "", "stack", runtime_catalog=self.runtime, official_print_id=PRINT_ID,
         ))
 
 
