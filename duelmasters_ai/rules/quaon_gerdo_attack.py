@@ -311,3 +311,124 @@ def resolve_quaon_gerdo_attack_ability(
         zone_identities_checked=zone_identities_checked,
     )
     return QuaonGerdoAttackResolution(moved.decision, moved.game_state)
+
+
+@dataclass(frozen=True)
+class QueuedQuaonGerdoAttackResolution:
+    """One declared trigger, its atomic game-state result, and updated queue."""
+    decision: RuleDecision
+    game_state: object
+    queue: object
+
+
+def resolve_declared_quaon_gerdo_attack_trigger(
+    game_state,
+    trigger_queue,
+    *,
+    trigger_id: str,
+    declaring_player_id: str,
+    turn_player_id: str,
+    non_turn_player_id: str,
+    opponent_id: str,
+    battle_zone_id: str,
+    hand_zone_id: str,
+    mana_zone_id: str,
+    deck_zone_id: str,
+    selected_element_instance_id: str,
+    selected_hand_instance_id: str,
+    selected_mana_instance_id: str,
+    bottom_deck_order: tuple[str, ...],
+    destination_rule_checked: bool,
+    replacement_effects_checked: bool,
+    no_replacement_applies: bool,
+    selected_element_composition_id: str | None = None,
+    bottom_deck_order_card_instance_ids: tuple[str, ...] | None = None,
+) -> QueuedQuaonGerdoAttackResolution:
+    """Declare and resolve the queued Quaon Gerdo trigger without losing queue state.
+
+    The trigger must already have been created by the declaration-backed
+    attack collector. The affected opponent supplies the three choices and
+    the complete bottom-deck order. A failed or unknown resolution leaves the
+    game state unchanged and leaves the trigger declared for safe retry.
+    """
+    from .triggers import TriggerQueue, TriggerStatus
+
+    def stop(decision, queue):
+        return QueuedQuaonGerdoAttackResolution(decision, game_state, queue)
+
+    if not isinstance(trigger_queue, TriggerQueue):
+        return stop(
+            RuleDecision(DecisionStatus.UNKNOWN, "誘発待機キューを検証できません", SOURCE),
+            trigger_queue,
+        )
+    if not isinstance(trigger_id, str) or not trigger_id.strip():
+        return stop(
+            RuleDecision(DecisionStatus.UNKNOWN, "誘発能力IDを特定できません", SOURCE),
+            trigger_queue,
+        )
+    matches = tuple(item for item in trigger_queue.triggers if item.trigger_id == trigger_id)
+    if len(matches) != 1:
+        return stop(
+            RuleDecision(DecisionStatus.UNKNOWN, "対象の誘発能力がキュー内で一意ではありません", SOURCE),
+            trigger_queue,
+        )
+    trigger = matches[0]
+    if trigger.source_card_id != selected_element_composition_id:
+        return stop(
+            RuleDecision(DecisionStatus.UNKNOWN, "誘発元と解決対象の合体エレメントが一致しません", SOURCE),
+            trigger_queue,
+        )
+    if trigger.controller_id != turn_player_id:
+        return stop(
+            RuleDecision(DecisionStatus.UNKNOWN, "攻撃時能力のコントローラーがターンプレイヤーと一致しません", SOURCE),
+            trigger_queue,
+        )
+
+    queue = trigger_queue
+    if trigger.status is TriggerStatus.PENDING:
+        queue, declaration_decision = queue.declare_in_turn_player_order(
+            trigger_id,
+            declaring_player_id=declaring_player_id,
+            turn_player_id=turn_player_id,
+            non_turn_player_id=non_turn_player_id,
+        )
+        if declaration_decision.status is not DecisionStatus.LEGAL:
+            return stop(declaration_decision, trigger_queue)
+    elif trigger.status is not TriggerStatus.DECLARED:
+        return stop(
+            RuleDecision(DecisionStatus.UNKNOWN, "対象の誘発能力は解決可能な待機状態ではありません", SOURCE),
+            trigger_queue,
+        )
+
+    resolved = resolve_quaon_gerdo_attack_ability(
+        game_state,
+        opponent_id=opponent_id,
+        battle_zone_id=battle_zone_id,
+        hand_zone_id=hand_zone_id,
+        mana_zone_id=mana_zone_id,
+        deck_zone_id=deck_zone_id,
+        selected_element_instance_id=selected_element_instance_id,
+        selected_hand_instance_id=selected_hand_instance_id,
+        selected_mana_instance_id=selected_mana_instance_id,
+        bottom_deck_order=bottom_deck_order,
+        attack_trigger_confirmed=True,
+        official_card_text_checked=True,
+        zone_identities_checked=True,
+        selected_element_type_verified=True,
+        effect_resolution_complete=True,
+        destination_rule_checked=destination_rule_checked,
+        replacement_effects_checked=replacement_effects_checked,
+        no_replacement_applies=no_replacement_applies,
+        selected_element_composition_id=selected_element_composition_id,
+        bottom_deck_order_card_instance_ids=bottom_deck_order_card_instance_ids,
+    )
+    if resolved.decision.status is not DecisionStatus.LEGAL:
+        return QueuedQuaonGerdoAttackResolution(resolved.decision, game_state, queue)
+
+    completed_queue, completion_decision = queue.mark_resolved(trigger_id)
+    if completion_decision.status is not DecisionStatus.LEGAL:
+        # Do not expose a moved state if its trigger cannot be closed consistently.
+        return QueuedQuaonGerdoAttackResolution(completion_decision, game_state, queue)
+    return QueuedQuaonGerdoAttackResolution(
+        resolved.decision, resolved.game_state, completed_queue
+    )
