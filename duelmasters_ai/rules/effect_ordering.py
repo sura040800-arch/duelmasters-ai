@@ -75,16 +75,15 @@ class EffectQueue:
         turn-player shield abilities before the non-turn player's, while
         101.4g can move the entire newly waiting batch ahead of older batches.
         """
+        if not isinstance(effects, tuple):
+            return RuleDecision(DecisionStatus.UNKNOWN, "効果バッチの形式を確認できません", SOURCE), self
         if type(triggered_during_special_resolution) is not bool:
             return RuleDecision(DecisionStatus.UNKNOWN, "101.4gの発生タイミング確認値が不正です", SOURCE), self
         if triggered_during_special_resolution and (
             self.resolving_effect_id is None
             or self.resolving_effect_class not in SPECIAL_CLASSES
-            or any(not isinstance(item, tuple) or len(item) != 3 or item[2] not in SPECIAL_CLASSES for item in effects)
         ):
-            return RuleDecision(DecisionStatus.UNKNOWN, "101.4gはS・トリガー等の解決中に新たに待機したS・トリガー等に限られます", SOURCE), self
-        if not isinstance(effects, tuple):
-            return RuleDecision(DecisionStatus.UNKNOWN, "効果バッチの形式を確認できません", SOURCE), self
+            return RuleDecision(DecisionStatus.UNKNOWN, "101.4gはS・トリガー等の解決中に限られます", SOURCE), self
         if not effects:
             return RuleDecision(DecisionStatus.LEGAL, "追加する待機効果はありません", SOURCE), self
         existing_ids = {item.effect_id for item in self.pending}
