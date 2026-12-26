@@ -158,3 +158,96 @@ def fetch_dimension_card_ingestion(
         raise OfficialCardSourceError("未レビューの公式印刷IDは取り込めません")
     snapshot = fetch_official_card_snapshot(official_print_id, timeout=timeout)
     return build_dimension_card_ingestion(snapshot, record, model["combined_result"])
+
+
+
+@dataclass(frozen=True)
+class ReviewedDimensionCardCatalog:
+    """One batch of source-checked physical printings plus separate virtual results.
+
+    This is a data/catalog assembly convenience only. It does not carry
+    cryptographic provenance and must not be used as gameplay authorization.
+    """
+    physical_catalog: object
+    combined_results: tuple[CardFaceDefinition, ...]
+    ingestions: tuple[OfficialDimensionCardIngestion, ...]
+
+    def validate(self) -> tuple[str, ...]:
+        from ..game.card_definition import CardCatalog
+
+        errors: list[str] = []
+        if not isinstance(self.physical_catalog, CardCatalog):
+            errors.append("physical_catalog が CardCatalog ではありません")
+        else:
+            errors.extend(self.physical_catalog.validate_instances(()))
+        if not isinstance(self.ingestions, tuple) or not self.ingestions:
+            errors.append("取り込みレコードがありません")
+            return tuple(errors)
+        ids = [item.official_print_id for item in self.ingestions]
+        if len(ids) != len(set(ids)):
+            errors.append("公式印刷IDが重複しています")
+        if len(self.combined_results) != len(self.ingestions):
+            errors.append("合体後仮想面と取り込みレコードの件数が一致しません")
+        physical_ids = {
+            definition.card_definition_id
+            for definition in self.physical_catalog.definitions
+        } if isinstance(self.physical_catalog, CardCatalog) else set()
+        if physical_ids != set(ids):
+            errors.append("物理カードカタログと取り込みレコードのIDが一致しません")
+        for item in self.ingestions:
+            errors.extend(item.validate())
+        if any(face in tuple(
+            face for definition in self.physical_catalog.definitions
+            for face in definition.faces
+        ) for face in self.combined_results):
+            errors.append("合体後仮想面が物理カードの2面に混入しています")
+        return tuple(errors)
+
+
+def build_reviewed_dimension_card_catalog(
+    ingestions: tuple[OfficialDimensionCardIngestion, ...],
+) -> ReviewedDimensionCardCatalog:
+    """Assemble already source-checked records without granting runtime authority."""
+    from ..game.card_definition import CardCatalog
+
+    if not isinstance(ingestions, tuple) or not ingestions:
+        raise OfficialCardSourceError("取り込みレコードは空でない tuple で指定してください")
+    for item in ingestions:
+        if not isinstance(item, OfficialDimensionCardIngestion):
+            raise OfficialCardSourceError("未対応の取り込みレコードが含まれています")
+        errors = item.validate()
+        if errors:
+            raise OfficialCardSourceError("取り込みレコードの検証失敗: " + " / ".join(errors))
+    ids = [item.official_print_id for item in ingestions]
+    if len(ids) != len(set(ids)):
+        raise OfficialCardSourceError("公式印刷IDが重複しています")
+    result = ReviewedDimensionCardCatalog(
+        physical_catalog=CardCatalog(tuple(item.physical_card for item in ingestions)),
+        combined_results=tuple(item.combined_result for item in ingestions),
+        ingestions=ingestions,
+    )
+    errors = result.validate()
+    if errors:
+        raise OfficialCardSourceError("統合カタログの検証失敗: " + " / ".join(errors))
+    return result
+
+
+def fetch_reviewed_dimension_card_catalog(
+    *,
+    index_path: Path = DEFAULT_INDEX,
+    timeout: float = 15.0,
+) -> ReviewedDimensionCardCatalog:
+    """Fetch and verify every printing listed in the reviewed official index.
+
+    The operation is all-or-nothing: a missing, changed, or unverified page
+    prevents construction of the batch catalog.
+    """
+    data = load_reviewed_dimension_card_index(index_path)
+    model = data["physical_card_model"]
+    ingestions = tuple(
+        fetch_dimension_card_ingestion(
+            row["official_print_id"], index_path=index_path, timeout=timeout
+        )
+        for row in model["printings"]
+    )
+    return build_reviewed_dimension_card_catalog(ingestions)
