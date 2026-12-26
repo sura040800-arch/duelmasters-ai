@@ -262,3 +262,38 @@ class ShieldBreakStateIntegrationTests(unittest.TestCase):
         self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(unchanged, flow)
         self.assertEqual(unchanged_state, state)
+
+
+class ShieldBreakEmptyDeclarationTests(unittest.TestCase):
+    def test_empty_shield_ability_declaration_completes_without_resolution_phase(self):
+        flow, decision = ShieldBreakFlow().check_direct_attack(
+            attack_target_unchanged=True,
+            defender_shield_count_verified=True,
+            defender_shield_count=1,
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        flow, decision = flow.choose_breaker(
+            breaker_abilities_verified=True,
+            chosen_break_count=1,
+            shield_ids=("shield-1",),
+            shield_selection_verified=True,
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        flow, decision = flow.collect_pre_break_triggers(detection_complete=True, count=0)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        flow, decision = flow.break_selected_shields(simultaneous_break_verified=True)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        flow, decision = flow.declare_shield_abilities(
+            (), declarations_verified=True, shield_move_ids_verified=True
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        flow, decision = flow.move_shields_to_hand(all_unreplaced_shields_moved=True)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(flow.phase, ShieldBreakPhase.DECLARE_SABAKI_Z)
+        flow, decision = flow.complete_sabaki_z_declaration_scan(
+            scan_complete=True, sabaki_z_ability_ids=()
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(flow.phase, ShieldBreakPhase.COMPLETE)
+        self.assertEqual(flow.declared_shield_ability_ids, ())
+        self.assertEqual(flow.resolved_shield_ability_ids, ())
