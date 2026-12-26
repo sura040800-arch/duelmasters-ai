@@ -52,7 +52,7 @@ def execute_main_step_payment(
 ) -> MainStepPaymentResult:
     from duelmasters_ai.game.turn import TurnStep
 
-    source = "総合ゲームルール Ver.1.54 601.1a-601.1g, 105.3-105.4a, 107.2, 112.2a-112.2c"
+    source = "総合ゲームルール Ver.1.55 601.1a-601.1g, 105.3-105.4a, 107.1-107.2, 112.2a-112.2c"
 
     def stop(status: DecisionStatus, reason: str) -> MainStepPaymentResult:
         return MainStepPaymentResult(RuleDecision(status, reason, source), game_state)
