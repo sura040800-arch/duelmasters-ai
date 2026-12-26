@@ -134,6 +134,20 @@ class PreShieldBreakTriggerTests(unittest.TestCase):
         self.assertEqual(active.status, TriggerStatus.RESOLVED)
         self.assertEqual(next_flow.phase, ShieldBreakPhase.PRE_BREAK_TRIGGERS)
 
+    def test_no_declared_shield_abilities_completes_without_stuck_resolution_phase(self):
+        flow = ShieldBreakFlow(
+            phase=ShieldBreakPhase.DECLARE_SABAKI_Z,
+            shield_count_at_start=1, break_count=1,
+            selected_shield_ids=("s1",),
+        )
+        next_flow, decision = flow.complete_sabaki_z_declaration_scan(
+            scan_complete=True, sabaki_z_ability_ids=()
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(next_flow.phase, ShieldBreakPhase.COMPLETE)
+        self.assertEqual(next_flow.declared_shield_ability_ids, ())
+        self.assertEqual(next_flow.resolved_shield_ability_ids, ())
+
     def test_prebreak_resolution_requires_confirmed_effect_completion(self):
         flow = ShieldBreakFlow(
             phase=ShieldBreakPhase.PRE_BREAK_TRIGGERS,
