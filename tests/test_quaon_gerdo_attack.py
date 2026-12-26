@@ -486,7 +486,7 @@ class QuaonGerdoQueuedResolutionTests(unittest.TestCase):
             "p1",
             compositions=(CardComposition(
                 "quaon-element", "dimension_super_creature", component_ids,
-                effective_face_id="quaon-combined", controller_id="p1",
+                effective_face_id="quaon-combined", controller_id="p2",
             ),),
         )
         queue = TriggerQueue((PendingTrigger(
