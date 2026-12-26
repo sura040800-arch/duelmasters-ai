@@ -1,8 +1,9 @@
-"""Event-time ability snapshots built from verified static-effect projections.
+"""Event-time ability snapshots built from structurally validated projections.
 
-The snapshot freezes the effective ability identifiers at the event boundary.
-It deliberately accepts only explicit, already-interpreted effect predicates;
-it does not parse card text or infer whether an effect applies.
+The snapshot freezes supplied effective ability identifiers at the event boundary.
+The factory marker proves only that this module issued the snapshot. It does
+not prove that supplied card/effect data came from official sources or a trusted
+interpreter. This module does not parse card text or infer effect applicability.
 """
 from dataclasses import dataclass, field
 
@@ -54,11 +55,12 @@ def snapshot_effective_abilities(
     source_zones: dict[str, str],
     modifiers: tuple[AbilityModifier, ...],
 ) -> AbilitySnapshotResult:
-    """Freeze effective ability IDs at a rules-defined event boundary.
+    """Freeze a structurally valid projection at an event boundary.
 
-    All predicates, modifier amounts and source locations must come from a
-    verified card/rule interpreter. Missing or conflicting information yields
-    UNKNOWN rather than treating an ability as active or inactive.
+    Callers are responsible for supplying already-interpreted predicates,
+    modifier amounts, source locations, and printed ability IDs. This function
+    validates projection structure only; it cannot authenticate those inputs.
+    Missing or conflicting information yields UNKNOWN.
     """
     if any(not isinstance(value, str) or not value.strip()
            for value in (subject_instance_id, event_id)):
@@ -108,6 +110,6 @@ def snapshot_effective_abilities(
     )
     return AbilitySnapshotResult(RuleDecision(
         DecisionStatus.LEGAL,
-        "検証済みの常在型継続効果からイベント時点の能力を固定しました",
+        "入力された能力・効果情報の構造を検証し、イベント時点の能力スナップショットを生成しました（入力元の公式性は未検証）",
         SOURCE,
     ), snapshot)
