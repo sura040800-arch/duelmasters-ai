@@ -1,7 +1,11 @@
 """Blocker declaration sequencing from Comprehensive Game Rules Ver.1.55, 507.1-507.2c.
 
-The caller supplies verified eligibility and each resolved redirection result.
-This module does not discover abilities or execute card text.
+This is a non-authoritative sequencing adapter. Caller-supplied booleans and
+redirection values are not trusted provenance and cannot authorize live-game
+legality or prove that card abilities resolved. A LEGAL result here means only
+that this local immutable flow accepted its inputs. Production integration must
+also require the integration-owned, state/event-bound evidence issuer. This
+module does not mutate GameState.
 """
 from dataclasses import dataclass
 from enum import Enum
@@ -71,7 +75,6 @@ class BlockFlow:
         if target_changed_to is None and target_change_is_blocker:
             return self, _unknown("攻撃先変更なしでブロッカー指定だけが与えられています")
         resolved = self.resolved_ids + (creature_id,)
-        # The last resolving ability that changes the target determines its final state.
         final_target = self.final_target_id
         final_is_blocker = self.final_target_is_blocker
         if target_changed_to is not None:
