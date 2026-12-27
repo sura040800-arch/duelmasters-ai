@@ -11,6 +11,8 @@ against arbitrary code execution inside the process.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from enum import Enum
+import re
 
 from .status import DecisionStatus, RuleDecision
 
@@ -19,6 +21,16 @@ OFFICIAL_RULE_PDF = "https://dm.takaratomy.co.jp/img/dm_rule_20261214.pdf"
 _RULE_PREFIX = f"総合ゲームルール Ver.{OFFICIAL_RULE_VERSION} "
 
 _AUTHORITY_SEAL = object()
+
+
+class EvidenceActionKind(str, Enum):
+    CARD_EXECUTION = "card_execution"
+    MANA_CHARGE = "mana_charge"
+    MANA_PAYMENT = "mana_payment"
+    ZONE_MOVE = "zone_move"
+    ATTACK_DECLARATION = "attack_declaration"
+    BATTLE_COMMIT = "battle_commit"
+    SHIELD_MOVE = "shield_move"
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,7 +42,7 @@ class EvidenceBinding:
     card_instance_id: str
     execution_id: str
     event_id: str
-    action_kind: str
+    action_kind: EvidenceActionKind
     source_zone_id: str
     effective_face_id: str | None
     rule_version: str
@@ -42,11 +54,13 @@ class EvidenceBinding:
             raise ValueError("state_revision は0以上の整数である必要があります")
         for name in (
             "player_id", "card_instance_id", "execution_id", "event_id",
-            "action_kind", "source_zone_id",
+            "source_zone_id",
         ):
             value = getattr(self, name)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} は空でない文字列である必要があります")
+        if not isinstance(self.action_kind, EvidenceActionKind):
+            raise ValueError("action_kind は EvidenceActionKind である必要があります")
         if self.effective_face_id is not None and (
             not isinstance(self.effective_face_id, str) or not self.effective_face_id.strip()
         ):
@@ -116,7 +130,12 @@ def _make_verified_rule_evaluation(
         or not decision.rule_reference.startswith(_RULE_PREFIX)
         or not isinstance(evaluator_id, str)
         or not evaluator_id.strip()
-        or any(clause not in decision.rule_reference for clause in binding.rule_clauses)
+        or not set(binding.rule_clauses).issubset(set(
+            re.findall(
+                r"(?<![A-Za-z0-9])\\d+(?:\\.\\d+)*[a-z]?(?![A-Za-z0-9])",
+                decision.rule_reference,
+            )
+        ))
     ):
         return None
     return _VerifiedRuleEvaluation(
