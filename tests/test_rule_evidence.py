@@ -6,6 +6,7 @@ from duelmasters_ai.rules.evidence import (
     EvidenceBinding,
     EvidenceIssuer,
     RuleEvidence,
+    _VerifiedRuleEvaluation,
     _make_verified_rule_evaluation,
 )
 from duelmasters_ai.rules.status import DecisionStatus, RuleDecision
@@ -131,6 +132,13 @@ class EvidenceIssuerTests(unittest.TestCase):
         self.assertIs(issuer.consume(None, binding()).status, DecisionStatus.UNKNOWN)
         forged = object.__new__(RuleEvidence)
         self.assertIs(issuer.consume(forged, binding()).status, DecisionStatus.UNKNOWN)
+
+    def test_forged_evaluation_object_cannot_issue(self):
+        issuer = EvidenceIssuer()
+        forged = object.__new__(_VerifiedRuleEvaluation)
+        receipt, decision = issuer.issue(forged)
+        self.assertIsNone(receipt)
+        self.assertIs(decision.status, DecisionStatus.UNKNOWN)
 
 
 if __name__ == "__main__":
