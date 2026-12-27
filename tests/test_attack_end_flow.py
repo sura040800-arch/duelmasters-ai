@@ -57,7 +57,7 @@ class AttackEndFlowTests(unittest.TestCase):
     def test_non_boolean_or_false_resolution_acknowledgement_is_unknown_and_immutable(self):
         for value in (False, 1, "yes", None):
             with self.subTest(value=value):
-                flow, _ = AttackEndFlow().collect_triggers(("t1",), ())
+                flow, _ = AttackEndFlow().collect_triggers(("t1",), (), detection_complete=True)
                 flow, _ = flow.start_effect("t1")
                 next_flow, result = flow.finish_effect("t1", resolution_confirmed=value)
                 self.assertEqual(result.status, DecisionStatus.UNKNOWN)
@@ -66,7 +66,7 @@ class AttackEndFlowTests(unittest.TestCase):
     def test_non_boolean_or_false_expiry_acknowledgement_is_unknown_and_immutable(self):
         for value in (False, 1, "yes", None):
             with self.subTest(value=value):
-                flow, _ = AttackEndFlow().collect_triggers((), ())
+                flow, _ = AttackEndFlow().collect_triggers((), (), detection_complete=True)
                 next_flow, result = flow.expire_combat_effects(
                     all_attack_and_block_effects_expired=value
                 )
