@@ -114,5 +114,77 @@ class BattleFlowTests(unittest.TestCase):
         self.assertEqual(next_flow, flow)
 
 
+    def test_truthy_non_boolean_before_battle_evidence_fails_closed(self):
+        flow = BattleFlow()
+        for value in (1, "yes", None, False):
+            unchanged, decision = flow.submit_before_battle_triggers(all_resolved=value)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, flow)
+        advanced, decision = flow.submit_before_battle_triggers(all_resolved=True)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(advanced.phase, BattlePhase.POWER_COMPARISON)
+
+    def test_malformed_power_evidence_and_values_fail_closed(self):
+        flow = self.start()
+        for verified, modifiers, attacker_power, defender_power in (
+            (1, True, 5000, 4000), (True, "yes", 5000, 4000),
+            (True, True, True, 4000), (True, True, 5000, False),
+        ):
+            unchanged, decision = flow.compare_power(
+                "attacker", "defender", power_values_verified=verified,
+                attacker_power=attacker_power, defender_power=defender_power,
+                battle_result_modifiers_checked=modifiers)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, flow)
+
+    def test_non_boolean_battle_resolution_evidence_fails_closed(self):
+        flow = self.compared()
+        for kwargs in (
+            {"destruction_and_replacements_checked": 1,
+             "loser_destroyed_or_replacement_applied": True},
+            {"destruction_and_replacements_checked": True,
+             "loser_destroyed_or_replacement_applied": "yes"},
+        ):
+            unchanged, decision = flow.submit_loser_destruction(**kwargs)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, flow)
+
+        flow, _ = flow.submit_loser_destruction(
+            destruction_and_replacements_checked=True,
+            loser_destroyed_or_replacement_applied=True)
+        for count, detected in ((True, True), (-1, True), (1, 1)):
+            unchanged, decision = flow.collect_result_triggers(
+                detection_complete=detected, count=count)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, flow)
+
+    def test_non_boolean_trigger_resolution_and_battle_end_evidence_fails_closed(self):
+        flow = self.compared()
+        flow, _ = flow.submit_loser_destruction(
+            destruction_and_replacements_checked=True,
+            loser_destroyed_or_replacement_applied=True)
+        flow, _ = flow.collect_result_triggers(detection_complete=True, count=1)
+        for value in (1, "yes", None, False):
+            unchanged, decision = flow.resolve_result_trigger(resolution_confirmed=value)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, flow)
+        flow, _ = flow.resolve_result_trigger(resolution_confirmed=True)
+        for value in (1, "yes", None, False):
+            unchanged, decision = flow.end_battle(battle_end_effects_checked=value)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, flow)
+        flow, _ = flow.end_battle(battle_end_effects_checked=True)
+        for count, detected in ((True, True), (-1, True), (1, 1)):
+            unchanged, decision = flow.collect_after_battle_triggers(
+                detection_complete=detected, count=count)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, flow)
+        flow, _ = flow.collect_after_battle_triggers(detection_complete=True, count=1)
+        for value in (1, "yes", None, False):
+            unchanged, decision = flow.resolve_after_battle_trigger(resolution_confirmed=value)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, flow)
+
+
 if __name__ == "__main__":
     unittest.main()
