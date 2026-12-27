@@ -150,8 +150,14 @@ def select_with_strategy(
                 or candidate.candidate_id in seen_ids):
             return _unknown("行動候補IDが空・不正または重複しています")
         seen_ids.add(candidate.candidate_id)
-        if candidate.state_revision != current_state_revision:
+        if (isinstance(candidate.state_revision, bool)
+                or not isinstance(candidate.state_revision, int)
+                or candidate.state_revision != current_state_revision):
             return _unknown("行動候補が現在のゲーム状態revisionに基づいていません")
+        if not hasattr(candidate.rule_decision, "status") or not isinstance(
+            candidate.rule_decision.status, DecisionStatus
+        ):
+            return _unknown("行動候補に有効なルール判定結果がありません")
         if candidate.rule_decision.status is DecisionStatus.LEGAL:
             snapshot = snapshot_map.get(candidate.candidate_id)
             if snapshot is None:
