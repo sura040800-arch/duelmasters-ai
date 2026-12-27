@@ -1,10 +1,16 @@
 import unittest
 
+import duelmasters_ai.rules.block_flow as block_flow_module
 from duelmasters_ai.rules.block_flow import BlockFlow, BlockPhase, SOURCE
 from duelmasters_ai.rules.status import DecisionStatus
 
 
 class BlockFlowTests(unittest.TestCase):
+    def test_flow_is_explicitly_non_authoritative_for_live_game_legality(self):
+        self.assertIn("non-authoritative sequencing adapter", block_flow_module.__doc__)
+        self.assertIn("cannot authorize live-game", block_flow_module.__doc__)
+        self.assertIn("integration-owned, state/event-bound evidence issuer", block_flow_module.__doc__)
+
     def test_source_tracks_current_official_rules_version(self):
         self.assertIn("Ver.1.55", SOURCE)
         self.assertIn("507.1-507.2c", SOURCE)
