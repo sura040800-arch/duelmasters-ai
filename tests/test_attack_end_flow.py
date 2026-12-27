@@ -73,6 +73,47 @@ class AttackEndFlowTests(unittest.TestCase):
                 self.assertEqual(result.status, DecisionStatus.UNKNOWN)
                 self.assertIs(next_flow, flow)
 
+    def test_malformed_trigger_collection_containers_fail_closed(self):
+        flow = AttackEndFlow()
+        cases = (
+            (None, ()), (1, ()), (["t1"], ()), (("t1",), None),
+            (("t1",), 1), (("t1",), ["n1"]),
+        )
+        for turn_ids, non_turn_ids in cases:
+            with self.subTest(turn_ids=turn_ids, non_turn_ids=non_turn_ids):
+                unchanged, result = flow.collect_triggers(
+                    turn_ids, non_turn_ids, detection_complete=True)
+                self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
+
+    def test_malformed_trigger_ids_fail_closed_without_raising(self):
+        flow = AttackEndFlow()
+        cases = ((None,), (1,), ("",), ("t1", 2), ("t1", None))
+        for ids in cases:
+            with self.subTest(ids=ids):
+                unchanged, result = flow.collect_triggers(
+                    ids, (), detection_complete=True)
+                self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
+
+    def test_malformed_new_trigger_collections_fail_closed_without_mutation(self):
+        initial = AttackEndFlow()
+        flow, _ = initial.collect_triggers(("t1",), (), detection_complete=True)
+        flow, _ = flow.start_effect("t1")
+        cases = (
+            (None, ()), (1, ()), (["new"], ()), (("new",), None),
+            (("new",), 1), (("new",), ["other"]),
+            ((None,), ()), ((2,), ()), (("",), ()),
+        )
+        for turn_ids, non_turn_ids in cases:
+            with self.subTest(turn_ids=turn_ids, non_turn_ids=non_turn_ids):
+                unchanged, result = flow.finish_effect(
+                    "t1", resolution_confirmed=True,
+                    newly_triggered_turn_ids=turn_ids,
+                    newly_triggered_non_turn_ids=non_turn_ids)
+                self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
+
 
 if __name__ == "__main__":
     unittest.main()
