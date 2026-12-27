@@ -46,5 +46,24 @@ class AttackTargetActionTests(unittest.TestCase):
         self.assertEqual(result.declaration, self.flow)
 
 
+    def test_non_boolean_target_acknowledgements_are_unknown_and_unchanged(self):
+        for value in (1, "yes", None, False):
+            with self.subTest(value=value):
+                result = declare_target_from_state(
+                    self.tapped, self.flow, target_id="p2", target_is_player=True,
+                    target_legality_verified=value, battle_zone_id="battle",
+                )
+                self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(result.declaration, self.flow)
+
+    def test_non_boolean_target_kind_is_unknown_and_unchanged(self):
+        result = declare_target_from_state(
+            self.tapped, self.flow, target_id="p2", target_is_player=1,
+            target_legality_verified=True, battle_zone_id="battle",
+        )
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.declaration, self.flow)
+
+
 if __name__ == "__main__":
     unittest.main()
