@@ -36,7 +36,7 @@ class AttackEndFlowTests(unittest.TestCase):
         flow, _ = flow.collect_triggers(("t1",), (), detection_complete=True)
         next_flow, result = flow.expire_combat_effects(all_attack_and_block_effects_expired=True)
         self.assertEqual(result.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(next_flow, flow)
+        self.assertIs(next_flow, flow)
 
     def test_no_triggers_moves_to_expiration(self):
         flow, result = AttackEndFlow().collect_triggers((), (), detection_complete=True)
@@ -45,6 +45,33 @@ class AttackEndFlowTests(unittest.TestCase):
         flow, result = flow.expire_combat_effects(all_attack_and_block_effects_expired=True)
         self.assertEqual(result.status, DecisionStatus.LEGAL)
         self.assertEqual(flow.phase, AttackEndPhase.COMPLETE)
+
+    def test_non_boolean_or_false_detection_acknowledgement_is_unknown_and_immutable(self):
+        for value in (False, 1, "yes", None):
+            with self.subTest(value=value):
+                flow = AttackEndFlow()
+                next_flow, result = flow.collect_triggers((), (), detection_complete=value)
+                self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+                self.assertIs(next_flow, flow)
+
+    def test_non_boolean_or_false_resolution_acknowledgement_is_unknown_and_immutable(self):
+        for value in (False, 1, "yes", None):
+            with self.subTest(value=value):
+                flow, _ = AttackEndFlow().collect_triggers(("t1",), ())
+                flow, _ = flow.start_effect("t1")
+                next_flow, result = flow.finish_effect("t1", resolution_confirmed=value)
+                self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+                self.assertIs(next_flow, flow)
+
+    def test_non_boolean_or_false_expiry_acknowledgement_is_unknown_and_immutable(self):
+        for value in (False, 1, "yes", None):
+            with self.subTest(value=value):
+                flow, _ = AttackEndFlow().collect_triggers((), ())
+                next_flow, result = flow.expire_combat_effects(
+                    all_attack_and_block_effects_expired=value
+                )
+                self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+                self.assertIs(next_flow, flow)
 
 
 if __name__ == "__main__":
