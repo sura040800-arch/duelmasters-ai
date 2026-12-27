@@ -87,6 +87,8 @@ class BlockFlow:
     def confirm_block_status(self, *, all_abilities_resolved: bool):
         if self.phase is not BlockPhase.COMPLETE:
             return self, _unknown("選択した能力がすべて解決していません")
+        if type(all_abilities_resolved) is not bool:
+            return self, _unknown("能力解決完了の確認が真偽値ではありません")
         if not all_abilities_resolved:
             return self, _unknown("能力解決の完了を確認できていません")
         return self, _legal("攻撃がブロックされたかどうかを確定しました")
