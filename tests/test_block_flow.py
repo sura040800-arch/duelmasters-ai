@@ -129,7 +129,6 @@ class BlockFlowTests(unittest.TestCase):
         self.assertEqual(next_flow.phase, BlockPhase.RESOLVE)
         self.assertEqual(next_flow.selected_ids, ("blocker",))
 
-
     def test_non_boolean_completion_confirmation_returns_unknown_without_mutation(self):
         flow = BlockFlow("attacker")
         flow, decision = flow.select_blockers(
@@ -143,6 +142,15 @@ class BlockFlowTests(unittest.TestCase):
             self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
             self.assertIs(unchanged, flow)
 
+    def test_missing_completion_confirmation_returns_unknown_without_mutation(self):
+        flow = BlockFlow("attacker")
+        flow, _ = flow.select_blockers(
+            (), eligibility_verified=True, forced_ids=()
+        )
+        unchanged, decision = flow.confirm_block_status()
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(unchanged, flow)
+
     def test_true_completion_confirmation_is_legal_without_replacing_flow(self):
         flow = BlockFlow("attacker")
         flow, _ = flow.select_blockers(
@@ -153,6 +161,7 @@ class BlockFlowTests(unittest.TestCase):
         )
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
         self.assertIs(unchanged, flow)
+
 
 if __name__ == "__main__":
     unittest.main()
