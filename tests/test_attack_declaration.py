@@ -100,6 +100,25 @@ class AttackDeclarationTests(unittest.TestCase):
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
         self.assertEqual(advanced.phase, AttackPhase.SELECT_ATTACKER)
 
+    def test_malformed_forced_attacker_collections_fail_closed_without_mutation(self):
+        flow = AttackDeclaration()
+        cases = (None, 1, ["forced"], ("",), (None,), (1,), ("forced", ""))
+        for value in cases:
+            with self.subTest(value=value):
+                unchanged, decision = flow.select_attacker(
+                    "attacker", eligibility_verified=True,
+                    forced_attackers_remaining=value)
+                self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
+
+    def test_forced_attacker_collection_must_be_tuple_before_duplicate_check(self):
+        flow = AttackDeclaration()
+        unchanged, decision = flow.select_attacker(
+            "attacker", eligibility_verified=True,
+            forced_attackers_remaining=["forced", "forced"])
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(unchanged, flow)
+
 
 if __name__ == "__main__":
     unittest.main()
