@@ -1,6 +1,6 @@
 """AI decision components."""
 
-from .decision_policy import (
+from .strategy_evaluation import (\n    LinearStrategyEvaluator,\n    StrategyFeatureSnapshot,\n    select_with_strategy,\n)\n\nfrom .decision_policy import (
     ActionCandidate,
     ActionSelection,
     select_legal_action,
@@ -8,7 +8,7 @@ from .decision_policy import (
 )
 
 __all__ = [
-    "ActionCandidate",
+    "LinearStrategyEvaluator",\n    "StrategyFeatureSnapshot",\n    "select_with_strategy",\n    "ActionCandidate",
     "ActionSelection",
     "select_legal_action",
     "select_legal_action_for_state",
