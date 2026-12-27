@@ -143,13 +143,14 @@ class ManaPaymentTests(unittest.TestCase):
             ("water", False, ("水",)),
             ("fire", False, ("火",)),
         )
-        result, _ = self.pay(
+        result, original = self.pay(
             specs, ("光", "水", "火"), 1,
             ("light", "water", "fire"),
             (("light", "光"), ("water", "水"), ("fire", "火")),
         )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(len(result.paid_card_ids), 3)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, original)
+        self.assertEqual(result.paid_card_ids, ())
 
     def test_extra_mana_cannot_be_tapped(self):
         specs = tuple((c, False, (civ,)) for c, civ in
