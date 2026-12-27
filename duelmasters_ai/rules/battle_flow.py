@@ -1,7 +1,12 @@
 """Battle sequencing from Comprehensive Game Rules Ver.1.55, 701.13a-e.
 
-This is a control-flow gate. It does not calculate modified power, detect abilities,
-apply destruction replacements, or move cards between zones.
+This is a non-authoritative sequencing adapter. Caller-supplied booleans and
+power values are not trusted provenance and cannot authorize live-game legality
+or prove that abilities, modifiers, destruction, or replacements were resolved.
+A LEGAL result here means only that this local immutable flow accepted its
+sequencing inputs. Production integration must additionally require the single
+integration-owned, state/event-bound evidence issuer. This module does not
+mutate GameState, calculate authoritative power, or move cards between zones.
 """
 from dataclasses import dataclass
 from enum import Enum
