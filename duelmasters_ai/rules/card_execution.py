@@ -120,8 +120,9 @@ def determine_execution_cost(execution: CardExecution, *, effective_cost: int | 
         return _result(DecisionStatus.UNKNOWN, "コスト変更効果の確認値が不正です", execution)
     if execution.stage != ExecutionStage.CIVILIZATIONS_PAID:
         return _result(DecisionStatus.ILLEGAL, "文明支払い後にコストを決定してください", execution)
-    if not modifiers_checked or effective_cost is None or effective_cost < 0:
-        return _result(DecisionStatus.UNKNOWN, "コスト変更効果または実際のコストが未確定です", execution)
+    if (type(effective_cost) is not int or effective_cost < 0
+            or not modifiers_checked):
+        return _result(DecisionStatus.UNKNOWN, "コスト変更効果または実際の整数コストが未確定です", execution)
     return _result(DecisionStatus.LEGAL, "適用後のマナコストを確定しました",
                    replace(execution, stage=ExecutionStage.COST_DETERMINED, effective_cost=effective_cost))
 
