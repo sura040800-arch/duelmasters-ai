@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 import re
+from threading import Lock
 
 from .status import DecisionStatus, RuleDecision
 
@@ -37,6 +38,7 @@ class EvidenceActionKind(str, Enum):
 class EvidenceBinding:
     """Exact identity of the state transition a rule evaluation authorized."""
 
+    game_id: str
     state_revision: int
     player_id: str
     card_instance_id: str
@@ -50,6 +52,8 @@ class EvidenceBinding:
     official_source_url: str = OFFICIAL_RULE_PDF
 
     def __post_init__(self) -> None:
+        if not isinstance(self.game_id, str) or not self.game_id.strip():
+            raise ValueError("game_id は空でない文字列である必要があります")
         if type(self.state_revision) is not int or self.state_revision < 0:
             raise ValueError("state_revision は0以上の整数である必要があります")
         for name in (
@@ -156,6 +160,7 @@ class EvidenceIssuer:
         self._next_nonce = 1
         self._issued: dict[int, RuleEvidence] = {}
         self._consumed: set[int] = set()
+        self._lock = Lock()
 
     def issue(
         self, evaluation: _VerifiedRuleEvaluation | None
@@ -173,39 +178,41 @@ class EvidenceIssuer:
                 "信頼済み公式ルール評価がありません。状態変更を許可しません",
                 f"総合ゲームルール Ver.{OFFICIAL_RULE_VERSION}",
             )
-        nonce = self._next_nonce
-        self._next_nonce += 1
-        receipt = RuleEvidence(
-            evaluation.binding, self._issuer_id, nonce, evaluation.evaluator_id,
-            _seal=_AUTHORITY_SEAL,
-        )
-        self._issued[nonce] = receipt
-        return receipt, evaluation.decision
+        with self._lock:
+            nonce = self._next_nonce
+            self._next_nonce += 1
+            receipt = RuleEvidence(
+                evaluation.binding, self._issuer_id, nonce, evaluation.evaluator_id,
+                _seal=_AUTHORITY_SEAL,
+            )
+            self._issued[nonce] = receipt
+            return receipt, evaluation.decision
 
     def consume(
         self, evidence: RuleEvidence | None, expected: EvidenceBinding
     ) -> RuleDecision:
         if not isinstance(expected, EvidenceBinding):
             return self._unknown("期待する状態・実行バインディングが不正です")
-        if (
-            not isinstance(evidence, RuleEvidence)
-            or getattr(evidence, "_seal", None) is not _AUTHORITY_SEAL
-            or getattr(evidence, "issuer_id", None) != self._issuer_id
-            or type(getattr(evidence, "nonce", None)) is not int
-            or self._issued.get(evidence.nonce) is not evidence
-            or not isinstance(getattr(evidence, "binding", None), EvidenceBinding)
-        ):
-            return self._unknown("発行元が不明、偽造、または別の発行器の証拠です")
-        if evidence.nonce in self._consumed:
-            return self._unknown("証拠は既に使用済みです")
-        if evidence.binding != expected:
-            return self._unknown("Revision・プレイヤー・物理カード・実行・イベント等が一致しません")
-        self._consumed.add(evidence.nonce)
-        return RuleDecision(
-            DecisionStatus.LEGAL,
-            "一致する状態バインディングの証拠を一度だけ消費しました",
-            evidence.binding.official_source_url + " / " + ", ".join(evidence.binding.rule_clauses),
-        )
+        with self._lock:
+            if (
+                not isinstance(evidence, RuleEvidence)
+                or getattr(evidence, "_seal", None) is not _AUTHORITY_SEAL
+                or getattr(evidence, "issuer_id", None) != self._issuer_id
+                or type(getattr(evidence, "nonce", None)) is not int
+                or self._issued.get(evidence.nonce) is not evidence
+                or not isinstance(getattr(evidence, "binding", None), EvidenceBinding)
+            ):
+                return self._unknown("発行元が不明、偽造、または別の発行器の証拠です")
+            if evidence.nonce in self._consumed:
+                return self._unknown("証拠は既に使用済みです")
+            if evidence.binding != expected:
+                return self._unknown("Game ID・Revision・プレイヤー・物理カード・実行・イベント等が一致しません")
+            self._consumed.add(evidence.nonce)
+            return RuleDecision(
+                DecisionStatus.LEGAL,
+                "一致する状態バインディングの証拠を一度だけ消費しました",
+                evidence.binding.official_source_url + " / " + ", ".join(evidence.binding.rule_clauses),
+            )
 
     @staticmethod
     def _unknown(reason: str) -> RuleDecision:
