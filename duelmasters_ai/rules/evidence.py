@@ -143,8 +143,11 @@ class EvidenceIssuer:
     ) -> tuple[RuleEvidence | None, RuleDecision]:
         if (
             not isinstance(evaluation, _VerifiedRuleEvaluation)
-            or evaluation._seal is not _AUTHORITY_SEAL
+            or getattr(evaluation, "_seal", None) is not _AUTHORITY_SEAL
+            or not isinstance(getattr(evaluation, "decision", None), RuleDecision)
             or evaluation.decision.status is not DecisionStatus.LEGAL
+            or not isinstance(getattr(evaluation, "binding", None), EvidenceBinding)
+            or not isinstance(getattr(evaluation, "evaluator_id", None), str)
         ):
             return None, RuleDecision(
                 DecisionStatus.UNKNOWN,
@@ -167,9 +170,11 @@ class EvidenceIssuer:
             return self._unknown("期待する状態・実行バインディングが不正です")
         if (
             not isinstance(evidence, RuleEvidence)
-            or evidence._seal is not _AUTHORITY_SEAL
-            or evidence.issuer_id != self._issuer_id
+            or getattr(evidence, "_seal", None) is not _AUTHORITY_SEAL
+            or getattr(evidence, "issuer_id", None) != self._issuer_id
+            or type(getattr(evidence, "nonce", None)) is not int
             or self._issued.get(evidence.nonce) is not evidence
+            or not isinstance(getattr(evidence, "binding", None), EvidenceBinding)
         ):
             return self._unknown("発行元が不明、偽造、または別の発行器の証拠です")
         if evidence.nonce in self._consumed:
