@@ -1,0 +1,192 @@
+"""State-bound, one-use rule evidence shared by card-use and battle adapters.
+
+This module is an integration boundary, not a rule evaluator. Only an
+integration-owned adapter that has completed an authoritative, versioned
+rules evaluation may call the private _make_verified_rule_evaluation factory.
+Until such adapters exist, callers receive UNKNOWN and must not mutate state.
+
+Python module privacy is an internal code-ownership boundary, not protection
+against arbitrary code execution inside the process.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from .status import DecisionStatus, RuleDecision
+
+OFFICIAL_RULE_VERSION = "1.55"
+OFFICIAL_RULE_PDF = "https://dm.takaratomy.co.jp/img/dm_rule_20261214.pdf"
+_RULE_PREFIX = f"総合ゲームルール Ver.{OFFICIAL_RULE_VERSION} "
+
+_AUTHORITY_SEAL = object()
+
+
+@dataclass(frozen=True, slots=True)
+class EvidenceBinding:
+    """Exact identity of the state transition a rule evaluation authorized."""
+
+    state_revision: int
+    player_id: str
+    card_instance_id: str
+    execution_id: str
+    event_id: str
+    action_kind: str
+    source_zone_id: str
+    effective_face_id: str | None
+    rule_version: str
+    rule_clauses: tuple[str, ...]
+    official_source_url: str = OFFICIAL_RULE_PDF
+
+    def __post_init__(self) -> None:
+        if type(self.state_revision) is not int or self.state_revision < 0:
+            raise ValueError("state_revision は0以上の整数である必要があります")
+        for name in (
+            "player_id", "card_instance_id", "execution_id", "event_id",
+            "action_kind", "source_zone_id",
+        ):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} は空でない文字列である必要があります")
+        if self.effective_face_id is not None and (
+            not isinstance(self.effective_face_id, str) or not self.effective_face_id.strip()
+        ):
+            raise ValueError("effective_face_id が不正です")
+        if self.rule_version != OFFICIAL_RULE_VERSION:
+            raise ValueError("未承認の総合ゲームルール版です")
+        if (
+            not isinstance(self.rule_clauses, tuple)
+            or not self.rule_clauses
+            or any(not isinstance(x, str) or not x.strip() for x in self.rule_clauses)
+        ):
+            raise ValueError("rule_clauses は空でない文字列tupleである必要があります")
+        if (
+            not isinstance(self.official_source_url, str)
+            or not self.official_source_url.startswith("https://dm.takaratomy.co.jp/")
+        ):
+            raise ValueError("公式タカラトミー資料のURLが必要です")
+
+
+@dataclass(frozen=True, slots=True, init=False)
+class _VerifiedRuleEvaluation:
+    binding: EvidenceBinding
+    decision: RuleDecision
+    evaluator_id: str
+    _seal: object = field(repr=False, compare=False)
+
+    def __init__(self, binding: EvidenceBinding, decision: RuleDecision,
+                 evaluator_id: str, *, _seal: object = None) -> None:
+        if _seal is not _AUTHORITY_SEAL:
+            raise TypeError("VerifiedRuleEvaluation は信頼済みルールアダプターのみ生成できます")
+        object.__setattr__(self, "binding", binding)
+        object.__setattr__(self, "decision", decision)
+        object.__setattr__(self, "evaluator_id", evaluator_id)
+        object.__setattr__(self, "_seal", _seal)
+
+
+@dataclass(frozen=True, slots=True, init=False)
+class RuleEvidence:
+    """Opaque receipt; identity is checked against the issuing issuer's ledger."""
+
+    binding: EvidenceBinding
+    issuer_id: int
+    nonce: int
+    evaluator_id: str
+    _seal: object = field(repr=False, compare=False)
+
+    def __init__(self, binding: EvidenceBinding, issuer_id: int, nonce: int,
+                 evaluator_id: str, *, _seal: object = None) -> None:
+        if _seal is not _AUTHORITY_SEAL:
+            raise TypeError("RuleEvidence は EvidenceIssuer のみ生成できます")
+        object.__setattr__(self, "binding", binding)
+        object.__setattr__(self, "issuer_id", issuer_id)
+        object.__setattr__(self, "nonce", nonce)
+        object.__setattr__(self, "evaluator_id", evaluator_id)
+        object.__setattr__(self, "_seal", _seal)
+
+
+def _make_verified_rule_evaluation(
+    binding: EvidenceBinding, decision: RuleDecision, evaluator_id: str
+) -> _VerifiedRuleEvaluation | None:
+    """Private factory reserved for audited, integration-owned rule adapters."""
+    if (
+        not isinstance(binding, EvidenceBinding)
+        or not isinstance(decision, RuleDecision)
+        or decision.status is not DecisionStatus.LEGAL
+        or not isinstance(decision.rule_reference, str)
+        or not decision.rule_reference.startswith(_RULE_PREFIX)
+        or not isinstance(evaluator_id, str)
+        or not evaluator_id.strip()
+        or any(clause not in decision.rule_reference for clause in binding.rule_clauses)
+    ):
+        return None
+    return _VerifiedRuleEvaluation(
+        binding, decision, evaluator_id, _seal=_AUTHORITY_SEAL
+    )
+
+
+class EvidenceIssuer:
+    """Single shared issuer/consumer ledger injected into action subsystems.
+
+    issue() accepts only a sealed evaluation produced by an audited adapter;
+    caller booleans, plain RuleDecision values, and card catalog data cannot
+    mint evidence. consume() is exact-binding and one-use.
+    """
+
+    def __init__(self) -> None:
+        self._issuer_id = id(self)
+        self._next_nonce = 1
+        self._issued: dict[int, RuleEvidence] = {}
+        self._consumed: set[int] = set()
+
+    def issue(
+        self, evaluation: _VerifiedRuleEvaluation | None
+    ) -> tuple[RuleEvidence | None, RuleDecision]:
+        if (
+            not isinstance(evaluation, _VerifiedRuleEvaluation)
+            or evaluation._seal is not _AUTHORITY_SEAL
+            or evaluation.decision.status is not DecisionStatus.LEGAL
+        ):
+            return None, RuleDecision(
+                DecisionStatus.UNKNOWN,
+                "信頼済み公式ルール評価がありません。状態変更を許可しません",
+                f"総合ゲームルール Ver.{OFFICIAL_RULE_VERSION}",
+            )
+        nonce = self._next_nonce
+        self._next_nonce += 1
+        receipt = RuleEvidence(
+            evaluation.binding, self._issuer_id, nonce, evaluation.evaluator_id,
+            _seal=_AUTHORITY_SEAL,
+        )
+        self._issued[nonce] = receipt
+        return receipt, evaluation.decision
+
+    def consume(
+        self, evidence: RuleEvidence | None, expected: EvidenceBinding
+    ) -> RuleDecision:
+        if not isinstance(expected, EvidenceBinding):
+            return self._unknown("期待する状態・実行バインディングが不正です")
+        if (
+            not isinstance(evidence, RuleEvidence)
+            or evidence._seal is not _AUTHORITY_SEAL
+            or evidence.issuer_id != self._issuer_id
+            or self._issued.get(evidence.nonce) is not evidence
+        ):
+            return self._unknown("発行元が不明、偽造、または別の発行器の証拠です")
+        if evidence.nonce in self._consumed:
+            return self._unknown("証拠は既に使用済みです")
+        if evidence.binding != expected:
+            return self._unknown("Revision・プレイヤー・物理カード・実行・イベント等が一致しません")
+        self._consumed.add(evidence.nonce)
+        return RuleDecision(
+            DecisionStatus.LEGAL,
+            "一致する状態バインディングの証拠を一度だけ消費しました",
+            evidence.binding.official_source_url + " / " + ", ".join(evidence.binding.rule_clauses),
+        )
+
+    @staticmethod
+    def _unknown(reason: str) -> RuleDecision:
+        return RuleDecision(
+            DecisionStatus.UNKNOWN,
+            reason,
+            f"総合ゲームルール Ver.{OFFICIAL_RULE_VERSION}",
+        )
