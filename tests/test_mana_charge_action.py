@@ -81,5 +81,25 @@ class ManaChargeActionIntegrationTests(unittest.TestCase):
         self.assertEqual(result.charges_made, 0)
 
 
+    def test_unknown_preserves_exact_physical_card_identity_and_orientation(self):
+        original_card = self.state.zones[0].cards[0]
+        original_orientation = original_card.physical_orientation
+        original_tapped = original_card.tapped
+
+        result = execute_mana_charge_action(self.state, self.turn, **self.args)
+
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertIs(result.game_state.zones[0].cards[0], original_card)
+        self.assertEqual(result.game_state.zones[0].cards[0].instance_id, "c1")
+        self.assertEqual(result.game_state.zones[0].cards[0].physical_orientation,
+                         original_orientation)
+        self.assertEqual(result.game_state.zones[0].cards[0].tapped, original_tapped)
+        self.assertEqual(result.game_state.zones[1].cards, ())
+        self.assertEqual(result.game_state.revision, 0)
+        self.assertEqual(result.charges_made, 0)
+
+
+
 if __name__ == "__main__":
     unittest.main()
