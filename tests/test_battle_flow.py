@@ -1,10 +1,16 @@
 import unittest
 
+import duelmasters_ai.rules.battle_flow as battle_flow_module
 from duelmasters_ai.rules.battle_flow import BattleFlow, BattlePhase
 from duelmasters_ai.rules.status import DecisionStatus
 
 
 class BattleFlowTests(unittest.TestCase):
+    def test_flow_is_explicitly_non_authoritative_for_live_game_legality(self):
+        self.assertIn("non-authoritative sequencing adapter", battle_flow_module.__doc__)
+        self.assertIn("cannot authorize live-game legality", battle_flow_module.__doc__)
+        self.assertIn("integration-owned, state/event-bound evidence issuer", battle_flow_module.__doc__)
+
     def start(self):
         flow = BattleFlow()
         flow, decision = flow.submit_before_battle_triggers(all_resolved=True)
