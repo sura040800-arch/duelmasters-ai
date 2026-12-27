@@ -3,6 +3,7 @@ from dataclasses import replace
 
 from duelmasters_ai.rules.evidence import (
     OFFICIAL_RULE_PDF,
+    EvidenceActionKind,
     EvidenceBinding,
     EvidenceIssuer,
     RuleEvidence,
@@ -19,7 +20,7 @@ def binding():
         card_instance_id="physical-card-7",
         execution_id="execution-3",
         event_id="event-9",
-        action_kind="card_execution",
+        action_kind=EvidenceActionKind.CARD_EXECUTION,
         source_zone_id="p1-hand",
         effective_face_id="face-a",
         rule_version="1.55",
@@ -55,6 +56,21 @@ class EvidenceBindingTests(unittest.TestCase):
             DecisionStatus.LEGAL,
             "not enough cited authority",
             "総合ゲームルール Ver.1.55 601.1a",
+        )
+        self.assertIsNone(
+            _make_verified_rule_evaluation(current, decision, "adapter")
+        )
+
+    def test_rejects_untyped_action_kind(self):
+        with self.assertRaises(ValueError):
+            replace(binding(), action_kind="card_execution")
+
+    def test_clause_match_uses_complete_tokens_not_substrings(self):
+        current = binding()
+        decision = RuleDecision(
+            DecisionStatus.LEGAL,
+            "incorrect clause token",
+            "総合ゲームルール Ver.1.55 1601.1a-1601.1g",
         )
         self.assertIsNone(
             _make_verified_rule_evaluation(current, decision, "adapter")
@@ -109,7 +125,7 @@ class EvidenceIssuerTests(unittest.TestCase):
             replace(expected, card_instance_id="different-card"),
             replace(expected, execution_id="different-execution"),
             replace(expected, event_id="different-event"),
-            replace(expected, action_kind="battle"),
+            replace(expected, action_kind=EvidenceActionKind.BATTLE_COMMIT),
             replace(expected, source_zone_id="other-zone"),
             replace(expected, effective_face_id="other-face"),
         )
