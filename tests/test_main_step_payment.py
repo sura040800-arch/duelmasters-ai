@@ -35,14 +35,14 @@ class MainStepPaymentTests(unittest.TestCase):
             payment_effects_checked=True,
         )
 
-    def test_declares_and_pays_without_moving_card_out_of_hand(self):
+    def test_missing_authoritative_cost_provenance_blocks_live_payment(self):
         result = execute_main_step_payment(self.state, self.turn, **self.args)
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(result.execution.stage.value, "mana_paid")
-        self.assertEqual(result.paid_card_ids, ("m-fire", "m-light", "m-water"))
-        self.assertEqual(result.game_state.zones[0].cards[0].instance_id, "spell")
-        self.assertEqual(sum(c.tapped for c in result.game_state.zones[1].cards), 3)
-        self.assertEqual(sum(c.tapped for c in self.state.zones[1].cards), 0)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.game_state.revision, self.state.revision)
+        self.assertEqual(sum(c.tapped for c in result.game_state.zones[1].cards), 0)
+        self.assertIsNone(result.execution)
+        self.assertEqual(result.paid_card_ids, ())
 
     def test_wrong_step_does_not_pay(self):
         result = execute_main_step_payment(
@@ -61,8 +61,10 @@ class MainStepPaymentTests(unittest.TestCase):
             self.state, self.turn,
             **dict(self.args, selected_mana_card_ids=("m-light", "m-water"),
                    assigned_civilizations=(("m-light", "光"), ("m-water", "水"))))
-        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
-        self.assertEqual(result.game_state, self.state)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.game_state.revision, self.state.revision)
+        self.assertEqual(sum(c.tapped for c in result.game_state.zones[1].cards), 0)
 
     def test_card_must_exist_in_hand(self):
         result = execute_main_step_payment(
