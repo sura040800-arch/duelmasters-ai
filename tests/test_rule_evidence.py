@@ -1,4 +1,5 @@
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
 from duelmasters_ai.rules.evidence import (
@@ -15,6 +16,7 @@ from duelmasters_ai.rules.status import DecisionStatus, RuleDecision
 
 def binding():
     return EvidenceBinding(
+        game_id="game-2026-12-28-1",
         state_revision=12,
         player_id="p1",
         card_instance_id="physical-card-7",
@@ -120,6 +122,7 @@ class EvidenceIssuerTests(unittest.TestCase):
         expected = binding()
         receipt, _ = issuer.issue(verified_evaluation(expected))
         mismatches = (
+            replace(expected, game_id="another-game"),
             replace(expected, state_revision=13),
             replace(expected, player_id="p2"),
             replace(expected, card_instance_id="different-card"),
@@ -155,6 +158,17 @@ class EvidenceIssuerTests(unittest.TestCase):
         receipt, decision = issuer.issue(forged)
         self.assertIsNone(receipt)
         self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+
+    def test_concurrent_consumption_succeeds_exactly_once(self):
+        issuer = EvidenceIssuer()
+        expected = binding()
+        receipt, _ = issuer.issue(verified_evaluation(expected))
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(lambda _: issuer.consume(receipt, expected), range(8)))
+        legal_count = sum(result.status is DecisionStatus.LEGAL for result in results)
+        unknown_count = sum(result.status is DecisionStatus.UNKNOWN for result in results)
+        self.assertEqual(legal_count, 1)
+        self.assertEqual(unknown_count, 7)
 
 
 if __name__ == "__main__":
