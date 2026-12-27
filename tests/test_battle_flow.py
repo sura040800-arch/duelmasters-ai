@@ -58,6 +58,25 @@ class BattleFlowTests(unittest.TestCase):
         self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(next_flow, flow)
 
+    def test_power_comparison_rejects_participant_identity_mismatch(self):
+        flow = BattleFlow(attacker_id="attacker", defender_id="defender")
+        unchanged, decision = flow.compare_power(
+            "other-attacker", "other-defender", power_values_verified=True,
+            attacker_power=5000, defender_power=4000,
+            battle_result_modifiers_checked=True)
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(unchanged, flow)
+
+    def test_power_comparison_accepts_matching_recorded_participants(self):
+        flow = BattleFlow(attacker_id="attacker", defender_id="defender")
+        next_flow, decision = flow.compare_power(
+            "attacker", "defender", power_values_verified=True,
+            attacker_power=5000, defender_power=4000,
+            battle_result_modifiers_checked=True)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(next_flow.winner_id, "attacker")
+        self.assertEqual(next_flow.loser_id, "defender")
+
     def test_destroyed_loser_and_result_triggers_before_battle_end(self):
         flow = self.through_result_triggers(self.compared())
         self.assertEqual(flow.phase, BattlePhase.BATTLE_END)
