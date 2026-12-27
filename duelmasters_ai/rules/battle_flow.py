@@ -58,6 +58,9 @@ class BattleFlow:
             or attacker_id == defender_id
             or type(attacker_power) is not int or type(defender_power) is not int):
             return self, _unknown("バトルする2体を特定できません")
+        if ((self.attacker_id and attacker_id != self.attacker_id)
+            or (self.defender_id and defender_id != self.defender_id)):
+            return self, _unknown("開始時に記録したバトル参加者と一致しません")
         if attacker_power > defender_power:
             winner, loser, both_lost = attacker_id, defender_id, False
         elif defender_power > attacker_power:
