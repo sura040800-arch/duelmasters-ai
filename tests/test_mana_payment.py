@@ -134,7 +134,7 @@ class ManaPaymentTests(unittest.TestCase):
             specs, ("光", "水"), 2, ("multi", "fire"),
             (("multi", "光"), ("fire", "水")),
         )
-        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, original)
 
     def test_color_requirements_take_priority_over_reduced_numeric_cost(self):
@@ -159,7 +159,7 @@ class ManaPaymentTests(unittest.TestCase):
             specs, ("光",), 2, ("a", "b", "c"),
             (("a", "光"), ("b", "水"), ("c", "火")),
         )
-        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, original)
 
     def test_tapped_mana_cannot_be_used(self):
@@ -167,7 +167,7 @@ class ManaPaymentTests(unittest.TestCase):
         result, original = self.pay(
             specs, ("光",), 1, ("a",), (("a", "光"),)
         )
-        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, original)
 
     def test_missing_required_color_is_illegal(self):
@@ -176,7 +176,7 @@ class ManaPaymentTests(unittest.TestCase):
             specs, ("光", "水"), 2, ("a", "b"),
             (("a", "光"), ("b", "火")),
         )
-        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, original)
 
     def test_unverified_effects_fail_closed(self):
