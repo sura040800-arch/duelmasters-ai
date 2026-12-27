@@ -36,9 +36,14 @@ class AttackEndFlow:
             return self, _unknown("攻撃終了時の誘発収集段階ではありません")
         if type(detection_complete) is not bool or detection_complete is not True:
             return self, _unknown("攻撃終了時能力の検出完了を確認できていません")
+        if (type(turn_effect_ids) is not tuple
+                or type(non_turn_effect_ids) is not tuple
+                or any(not isinstance(x, str) or not x.strip()
+                       for x in turn_effect_ids + non_turn_effect_ids)):
+            return self, _unknown("誘発効果IDコレクションまたはIDが不正です")
         all_ids = turn_effect_ids + non_turn_effect_ids
-        if any(not x.strip() for x in all_ids) or len(set(all_ids)) != len(all_ids):
-            return self, _unknown("誘発効果IDが空または重複しています")
+        if len(set(all_ids)) != len(all_ids):
+            return self, _unknown("誘発効果IDが重複しています")
         if turn_effect_ids:
             phase = AttackEndPhase.RESOLVE_TURN_PLAYER
         elif non_turn_effect_ids:
@@ -57,7 +62,7 @@ class AttackEndFlow:
             candidates = tuple(x for x in self.non_turn_effect_ids if x not in self.resolved_non_turn_ids)
         else:
             return self, _unknown("攻撃終了時能力を解決する段階ではありません")
-        if effect_id not in candidates:
+        if not isinstance(effect_id, str) or effect_id not in candidates:
             return self, _unknown("この段階で解決できない効果です")
         return AttackEndFlow(self.phase, self.turn_effect_ids, self.non_turn_effect_ids,
                              self.resolved_turn_ids, self.resolved_non_turn_ids,
@@ -70,9 +75,14 @@ class AttackEndFlow:
             return self, _unknown("解決中の効果IDと一致しません")
         if type(resolution_confirmed) is not bool or resolution_confirmed is not True:
             return self, _unknown("効果の解決完了を確認できていません")
+        if (type(newly_triggered_turn_ids) is not tuple
+                or type(newly_triggered_non_turn_ids) is not tuple
+                or any(not isinstance(x, str) or not x.strip()
+                       for x in newly_triggered_turn_ids + newly_triggered_non_turn_ids)):
+            return self, _unknown("新たな誘発効果IDコレクションまたはIDが不正です")
         additions = newly_triggered_turn_ids + newly_triggered_non_turn_ids
-        if any(not x.strip() for x in additions) or len(set(additions)) != len(additions):
-            return self, _unknown("新たな誘発効果IDが不正です")
+        if len(set(additions)) != len(additions):
+            return self, _unknown("新たな誘発効果IDが重複しています")
         if set(additions) & (set(self.turn_effect_ids) | set(self.non_turn_effect_ids)):
             return self, _unknown("既存の誘発効果IDと重複しています")
         turns = self.turn_effect_ids
