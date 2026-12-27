@@ -32,7 +32,10 @@ def declare_target_from_state(
             RuleDecision(DecisionStatus.UNKNOWN, "攻撃クリーチャーが選択されていません", SOURCE),
             declaration,
         )
-    if not target_legality_verified:
+    if (type(target_legality_verified) is not bool or target_legality_verified is not True
+            or type(target_is_player) is not bool
+            or not isinstance(target_id, str) or not target_id.strip()
+            or not isinstance(battle_zone_id, str) or not battle_zone_id.strip()):
         return AttackTargetResult(
             RuleDecision(DecisionStatus.UNKNOWN, "攻撃先の適正性が未確認です", SOURCE),
             declaration,
