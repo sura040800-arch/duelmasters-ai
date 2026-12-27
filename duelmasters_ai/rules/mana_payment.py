@@ -57,6 +57,12 @@ def pay_mana_cost(
     def stop(status, reason):
         return ManaPaymentResult(RuleDecision(status, reason, source), game_state)
 
+    # No authoritative cost/effect provenance issuer exists in the current
+    # architecture. Caller-supplied effective_cost/payment_effects_checked
+    # cannot authorize a live payment. Keep this path non-authoritative until
+    # the integration-owned 601.1 resolver supplies bound, one-use evidence.
+    return stop(DecisionStatus.UNKNOWN, "信頼できるコスト・効果解決の証明がないため、マナ支払いを確定できません")
+
     if not isinstance(game_state, GameState):
         return stop(DecisionStatus.UNKNOWN, "ゲーム状態オブジェクトの形式が不正です")
 
