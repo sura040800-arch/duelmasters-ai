@@ -84,7 +84,7 @@ class BlockFlow:
                          final_target, final_is_blocker, blocked), _legal(
             "選択能力の解決結果を記録しました")
 
-    def confirm_block_status(self, *, all_abilities_resolved: bool):
+    def confirm_block_status(self, *, all_abilities_resolved: bool | None = None):
         if self.phase is not BlockPhase.COMPLETE:
             return self, _unknown("選択した能力がすべて解決していません")
         if type(all_abilities_resolved) is not bool:
