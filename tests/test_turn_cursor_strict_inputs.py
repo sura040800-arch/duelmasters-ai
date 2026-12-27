@@ -61,6 +61,22 @@ class TurnCursorStrictInputTests(unittest.TestCase):
         self.assertEqual(next_cursor.turn_number, 1)
         self.assertEqual(next_cursor.active_player_id, "p1")
 
+    def test_constructor_rejects_bool_and_non_integer_turn_numbers(self):
+        for value in (True, False, "1", 1.0, None):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    TurnCursor(value, "p1", TurnStep.TURN_START)
+
+    def test_constructor_rejects_non_string_or_blank_player_ids(self):
+        for value in (None, 1, "", "   "):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    TurnCursor(1, value, TurnStep.TURN_START)
+
+    def test_constructor_rejects_untyped_steps(self):
+        with self.assertRaises(ValueError):
+            TurnCursor(1, "p1", "main")
+
 
 if __name__ == "__main__":
     unittest.main()
