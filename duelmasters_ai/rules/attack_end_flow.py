@@ -1,7 +1,8 @@
 """Attack-end step sequencing from Comprehensive Game Rules Ver.1.55, 510.1-510.2.
 
-Trigger discovery and effect execution are supplied/verified by the caller.
-Temporary attack/block-duration effects expire only after attack-end triggers finish.
+This immutable adapter records ordering only. Caller acknowledgements are not
+trusted provenance and cannot authorize live GameState transitions. Trigger
+discovery, effect execution, and effect expiry must be independently verified.
 """
 from dataclasses import dataclass
 from enum import Enum
@@ -33,8 +34,8 @@ class AttackEndFlow:
                          detection_complete: bool):
         if self.phase is not AttackEndPhase.COLLECT_TRIGGERS:
             return self, _unknown("攻撃終了時の誘発収集段階ではありません")
-        if not detection_complete:
-            return self, _unknown("攻撃終了時能力の検出が完了していません")
+        if type(detection_complete) is not bool or detection_complete is not True:
+            return self, _unknown("攻撃終了時能力の検出完了を確認できていません")
         all_ids = turn_effect_ids + non_turn_effect_ids
         if any(not x.strip() for x in all_ids) or len(set(all_ids)) != len(all_ids):
             return self, _unknown("誘発効果IDが空または重複しています")
@@ -67,7 +68,7 @@ class AttackEndFlow:
                       newly_triggered_non_turn_ids: tuple[str, ...] = ()):
         if self.resolving_id != effect_id:
             return self, _unknown("解決中の効果IDと一致しません")
-        if not resolution_confirmed:
+        if type(resolution_confirmed) is not bool or resolution_confirmed is not True:
             return self, _unknown("効果の解決完了を確認できていません")
         additions = newly_triggered_turn_ids + newly_triggered_non_turn_ids
         if any(not x.strip() for x in additions) or len(set(additions)) != len(additions):
@@ -90,7 +91,6 @@ class AttackEndFlow:
                      else AttackEndPhase.RESOLVE_NON_TURN_PLAYER if non_turns
                      else AttackEndPhase.EXPIRE_COMBAT_EFFECTS)
         else:
-            # Any new turn-player triggers take priority before remaining non-turn effects.
             phase = (AttackEndPhase.RESOLVE_TURN_PLAYER
                      if len(resolved_turn) < len(turns)
                      else AttackEndPhase.RESOLVE_NON_TURN_PLAYER
@@ -102,7 +102,8 @@ class AttackEndFlow:
     def expire_combat_effects(self, *, all_attack_and_block_effects_expired: bool):
         if self.phase is not AttackEndPhase.EXPIRE_COMBAT_EFFECTS or self.resolving_id is not None:
             return self, _unknown("攻撃・ブロック中効果を消滅させる段階ではありません")
-        if not all_attack_and_block_effects_expired:
+        if (type(all_attack_and_block_effects_expired) is not bool
+                or all_attack_and_block_effects_expired is not True):
             return self, _unknown("攻撃中・ブロック中の効果がすべて消滅したことを確認できていません")
         return AttackEndFlow(AttackEndPhase.COMPLETE, self.turn_effect_ids,
                              self.non_turn_effect_ids, self.resolved_turn_ids,
