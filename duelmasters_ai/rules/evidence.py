@@ -132,7 +132,7 @@ def _make_verified_rule_evaluation(
         or not evaluator_id.strip()
         or not set(binding.rule_clauses).issubset(set(
             re.findall(
-                r"(?<![A-Za-z0-9])\\d+(?:\\.\\d+)*[a-z]?(?![A-Za-z0-9])",
+                r"(?<![A-Za-z0-9])\d+(?:\.\d+)*[a-z]?(?![A-Za-z0-9])",
                 decision.rule_reference,
             )
         ))
