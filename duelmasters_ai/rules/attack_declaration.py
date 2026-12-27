@@ -36,6 +36,10 @@ class AttackDeclaration:
             return self, _unknown("攻撃クリーチャー選択段階ではありません")
         if type(eligibility_verified) is not bool or not eligibility_verified:
             return self, _unknown("攻撃可能条件・攻撃制限・強制攻撃の確認がありません")
+        if (type(forced_attackers_remaining) is not tuple
+                or any(not isinstance(x, str) or not x.strip()
+                       for x in forced_attackers_remaining)):
+            return self, _unknown("強制攻撃対象のコレクションまたはIDが不正です")
         if len(set(forced_attackers_remaining)) != len(forced_attackers_remaining):
             return self, _unknown("強制攻撃対象が重複しています")
         if attacker_id is None:
