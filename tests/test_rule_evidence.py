@@ -1,0 +1,137 @@
+import unittest
+from dataclasses import replace
+
+from duelmasters_ai.rules.evidence import (
+    OFFICIAL_RULE_PDF,
+    EvidenceBinding,
+    EvidenceIssuer,
+    RuleEvidence,
+    _make_verified_rule_evaluation,
+)
+from duelmasters_ai.rules.status import DecisionStatus, RuleDecision
+
+
+def binding():
+    return EvidenceBinding(
+        state_revision=12,
+        player_id="p1",
+        card_instance_id="physical-card-7",
+        execution_id="execution-3",
+        event_id="event-9",
+        action_kind="card_execution",
+        source_zone_id="p1-hand",
+        effective_face_id="face-a",
+        rule_version="1.55",
+        rule_clauses=("601.1a", "601.1g"),
+        official_source_url=OFFICIAL_RULE_PDF,
+    )
+
+
+def verified_evaluation(value=None):
+    current = value or binding()
+    decision = RuleDecision(
+        DecisionStatus.LEGAL,
+        "テスト用の信頼済み評価",
+        "総合ゲームルール Ver.1.55 601.1a-601.1g",
+    )
+    return _make_verified_rule_evaluation(current, decision, "integration.card-execution")
+
+
+class EvidenceBindingTests(unittest.TestCase):
+    def test_rejects_bool_revision_and_untrusted_rule_version(self):
+        with self.assertRaises(ValueError):
+            replace(binding(), state_revision=True)
+        with self.assertRaises(ValueError):
+            replace(binding(), rule_version="1.54")
+
+    def test_rejects_non_official_source(self):
+        with self.assertRaises(ValueError):
+            replace(binding(), official_source_url="https://example.invalid/rules.pdf")
+
+    def test_requires_exact_official_clause_in_evaluation(self):
+        current = binding()
+        decision = RuleDecision(
+            DecisionStatus.LEGAL,
+            "not enough cited authority",
+            "総合ゲームルール Ver.1.55 601.1a",
+        )
+        self.assertIsNone(
+            _make_verified_rule_evaluation(current, decision, "adapter")
+        )
+
+    def test_unknown_or_illegal_decision_cannot_mint(self):
+        issuer = EvidenceIssuer()
+        for status in (DecisionStatus.UNKNOWN, DecisionStatus.ILLEGAL):
+            evaluation = _make_verified_rule_evaluation(
+                binding(),
+                RuleDecision(status, "not legal", "総合ゲームルール Ver.1.55 601.1a-601.1g"),
+                "adapter",
+            )
+            self.assertIsNone(evaluation)
+            receipt, decision = issuer.issue(evaluation)
+            self.assertIsNone(receipt)
+            self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+
+
+class EvidenceIssuerTests(unittest.TestCase):
+    def test_plain_decision_and_caller_boolean_cannot_issue(self):
+        issuer = EvidenceIssuer()
+        for value in (None, True, False, RuleDecision(
+            DecisionStatus.LEGAL, "caller claim", "総合ゲームルール Ver.1.55 601.1a-601.1g"
+        )):
+            receipt, decision = issuer.issue(value)
+            self.assertIsNone(receipt)
+            self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+
+    def test_receipt_constructor_is_not_public(self):
+        with self.assertRaises(TypeError):
+            RuleEvidence(binding(), 1, 1, "forged")
+
+    def test_exact_binding_is_consumed_once(self):
+        issuer = EvidenceIssuer()
+        expected = binding()
+        receipt, issued = issuer.issue(verified_evaluation(expected))
+        self.assertIs(issued.status, DecisionStatus.LEGAL)
+        self.assertIsNotNone(receipt)
+        consumed = issuer.consume(receipt, expected)
+        self.assertIs(consumed.status, DecisionStatus.LEGAL)
+        replay = issuer.consume(receipt, expected)
+        self.assertIs(replay.status, DecisionStatus.UNKNOWN)
+
+    def test_mismatched_binding_does_not_consume_valid_receipt(self):
+        issuer = EvidenceIssuer()
+        expected = binding()
+        receipt, _ = issuer.issue(verified_evaluation(expected))
+        mismatches = (
+            replace(expected, state_revision=13),
+            replace(expected, player_id="p2"),
+            replace(expected, card_instance_id="different-card"),
+            replace(expected, execution_id="different-execution"),
+            replace(expected, event_id="different-event"),
+            replace(expected, action_kind="battle"),
+            replace(expected, source_zone_id="other-zone"),
+            replace(expected, effective_face_id="other-face"),
+        )
+        for mismatch in mismatches:
+            with self.subTest(mismatch=mismatch):
+                result = issuer.consume(receipt, mismatch)
+                self.assertIs(result.status, DecisionStatus.UNKNOWN)
+        self.assertIs(issuer.consume(receipt, expected).status, DecisionStatus.LEGAL)
+
+    def test_other_issuer_cannot_consume_receipt(self):
+        issuer = EvidenceIssuer()
+        other = EvidenceIssuer()
+        expected = binding()
+        receipt, _ = issuer.issue(verified_evaluation(expected))
+        self.assertIs(other.consume(receipt, expected).status, DecisionStatus.UNKNOWN)
+        self.assertIs(issuer.consume(receipt, expected).status, DecisionStatus.LEGAL)
+
+    def test_forged_or_unknown_receipt_fails_closed(self):
+        issuer = EvidenceIssuer()
+        self.assertIs(issuer.consume(None, binding()).status, DecisionStatus.UNKNOWN)
+        forged = object.__new__(RuleEvidence)
+        self.assertIs(issuer.consume(forged, binding()).status, DecisionStatus.UNKNOWN)
+
+
+if __name__ == "__main__":
+    unittest.main()
