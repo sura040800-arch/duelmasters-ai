@@ -1,9 +1,9 @@
 """Turn-step-gated mana charge action.
 
-This is an integration boundary for the ordinary mana-charge action only.
-It checks the turn cursor and active player, then delegates the actual
-immutable zone move to the Ver.1.55 baseline implementation. It does not
-infer replacement effects, card identity, or civilization classification.
+This is a fail-closed integration boundary for the ordinary mana-charge action only.
+It checks the turn cursor and active player. Until authoritative card-characteristic,
+placement-effect, and charge-limit provenance is available, it returns UNKNOWN
+without moving the card. Caller booleans and counts are not proof.
 """
 from __future__ import annotations
 
@@ -40,7 +40,6 @@ def execute_mana_charge_action(
 ) -> ManaChargeActionResult:
     """Execute one ordinary charge only during the active player's charge step."""
     from duelmasters_ai.game.turn import TurnStep
-    from .mana_charge import perform_mana_charge
 
     source = "総合ゲームルール Ver.1.55 500.1, 503.1-503.2"
 
@@ -56,28 +55,10 @@ def execute_mana_charge_action(
         return stop(DecisionStatus.UNKNOWN, "ターンカーソルとゲーム状態のターンプレイヤーが一致しません")
     if player_id != turn.active_player_id:
         return stop(DecisionStatus.ILLEGAL, "ターンプレイヤー以外は通常のマナチャージを行えません")
-    if not card_civilizations_checked or civilization_count is None or civilization_count < 0:
-        return stop(DecisionStatus.UNKNOWN, "カード全体の文明数を公式カード情報から確認できていません")
-    if charges_made < 0 or allowed_charges < 0:
-        return stop(DecisionStatus.UNKNOWN, "マナチャージ回数が不正です")
-
-    moved = perform_mana_charge(
-        game_state,
-        player_id=player_id,
-        hand_zone_id=hand_zone_id,
-        mana_zone_id=mana_zone_id,
-        card_instance_id=card_instance_id,
-        charges_already_made=charges_made,
-        allowed_charges_this_step=allowed_charges,
-        is_multicolor_card=civilization_count > 1,
-        placement_effects_checked=placement_effects_checked,
-    )
-    if moved.decision.status is not DecisionStatus.LEGAL:
-        return ManaChargeActionResult(moved.decision, game_state, charges_made)
-    return ManaChargeActionResult(
-        RuleDecision(DecisionStatus.LEGAL,
-                     "マナチャージステップ中の通常チャージを実行しました",
-                     source + "; " + (moved.decision.rule_reference or "")),
-        moved.game_state,
-        charges_made + 1,
+    # Caller booleans/counts are acknowledgements, not provenance. The current
+    # architecture has no authoritative card-characteristics/placement-effect
+    # issuer bound to this state and turn, so the live action must not move a card.
+    return stop(
+        DecisionStatus.UNKNOWN,
+        "公式カード特性・置き方への効果・チャージ可能回数を、この状態とカードに束縛した信頼できる証明がありません",
     )
