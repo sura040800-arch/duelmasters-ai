@@ -193,6 +193,8 @@ class EvidenceBinding:
                 roles != (EvidenceParticipantRole.ATTACKER, EvidenceParticipantRole.BLOCKER)
                 or len(set(participant_ids)) != 2
                 or self.participants[0].player_id != self.player_id
+                or self.participants[1].player_id == self.player_id
+                or any(p.effective_face_id is None for p in self.participants)
                 or self.participants[0].card_instance_id != self.card_instance_id
                 or self.batch_id is not None
                 or self.ordered_card_instance_ids != ()
