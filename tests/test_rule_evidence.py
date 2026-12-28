@@ -28,6 +28,9 @@ def binding():
         rule_version="1.55",
         rule_clauses=("601.1a", "601.1g"),
         official_source_url=OFFICIAL_RULE_PDF,
+        effective_cost=2,
+        required_civilizations=("闇",),
+        applied_effect_ids=("cost-reduction-1",),
     )
 
 
@@ -137,6 +140,20 @@ class EvidenceBindingTests(unittest.TestCase):
             _make_verified_rule_evaluation(current, decision, "adapter")
         )
 
+    def test_cost_provenance_fields_are_strict_and_unique(self):
+        with self.assertRaises(ValueError):
+            replace(binding(), effective_cost=True)
+        with self.assertRaises(ValueError):
+            replace(binding(), effective_cost=-1)
+        with self.assertRaises(ValueError):
+            replace(binding(), required_civilizations=["闇"])
+        with self.assertRaises(ValueError):
+            replace(binding(), required_civilizations=("闇", "闇"))
+        with self.assertRaises(ValueError):
+            replace(binding(), applied_effect_ids=("effect-1", "effect-1"))
+        with self.assertRaises(ValueError):
+            replace(binding(), applied_effect_ids=["effect-1"])
+
     def test_rejects_untyped_action_kind(self):
         with self.assertRaises(ValueError):
             replace(binding(), action_kind="card_execution")
@@ -205,6 +222,9 @@ class EvidenceIssuerTests(unittest.TestCase):
             replace(expected, action_kind=EvidenceActionKind.BATTLE_COMMIT),
             replace(expected, source_zone_id="other-zone"),
             replace(expected, effective_face_id="other-face"),
+            replace(expected, effective_cost=3),
+            replace(expected, required_civilizations=("火",)),
+            replace(expected, applied_effect_ids=("different-effect",)),
         )
         for mismatch in mismatches:
             with self.subTest(mismatch=mismatch):
