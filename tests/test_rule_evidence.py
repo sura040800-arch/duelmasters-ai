@@ -88,6 +88,33 @@ class EvidenceBindingTests(unittest.TestCase):
             _make_verified_rule_evaluation(forged, decision, "integration.card-execution")
         )
 
+    def test_rejects_unregistered_evaluator_identity(self):
+        self.assertIsNone(
+            _make_verified_rule_evaluation(binding(), verified_evaluation().decision, "arbitrary.adapter")
+        )
+
+    def test_rejects_evaluator_action_kind_mismatch(self):
+        mismatched = replace(binding(), action_kind=EvidenceActionKind.MANA_PAYMENT)
+        decision = RuleDecision(
+            DecisionStatus.LEGAL,
+            "test",
+            "総合ゲームルール Ver.1.55 601.1a-601.1g",
+        )
+        self.assertIsNone(
+            _make_verified_rule_evaluation(mismatched, decision, "integration.card-execution")
+        )
+
+    def test_rejects_clause_outside_registered_action_allowlist(self):
+        mismatched = replace(binding(), rule_clauses=("601.1a", "601.1z"))
+        decision = RuleDecision(
+            DecisionStatus.LEGAL,
+            "test",
+            "総合ゲームルール Ver.1.55 601.1a-601.1g 601.1z",
+        )
+        self.assertIsNone(
+            _make_verified_rule_evaluation(mismatched, decision, "integration.card-execution")
+        )
+
     def test_requires_exact_official_clause_in_evaluation(self):
         current = binding()
         decision = RuleDecision(
