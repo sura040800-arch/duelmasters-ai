@@ -34,6 +34,34 @@ class EvidenceActionKind(str, Enum):
     SHIELD_MOVE = "shield_move"
 
 
+class EvidenceParticipantRole(str, Enum):
+    ATTACKER = "attacker"
+    BLOCKER = "blocker"
+
+
+@dataclass(frozen=True, slots=True)
+class EvidenceParticipant:
+    """One physical combat participant, ordered by role in the battle receipt."""
+
+    role: EvidenceParticipantRole
+    player_id: str
+    card_instance_id: str
+    zone_id: str
+    effective_face_id: str | None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.role, EvidenceParticipantRole):
+            raise ValueError("participant role は EvidenceParticipantRole である必要があります")
+        for name in ("player_id", "card_instance_id", "zone_id"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"participant {name} は空でない文字列である必要があります")
+        if self.effective_face_id is not None and (
+            not isinstance(self.effective_face_id, str) or not self.effective_face_id.strip()
+        ):
+            raise ValueError("participant effective_face_id が不正です")
+
+
 # Closed authorization registry. Entries exist only for adapters whose rule
 # mapping has been reviewed. Other action kinds remain non-issuable (UNKNOWN).
 _AUDITED_EVALUATOR_RULES = {
@@ -98,6 +126,10 @@ class EvidenceBinding:
     effective_cost: int | None = None
     required_civilizations: tuple[str, ...] | None = None
     applied_effect_ids: tuple[str, ...] = ()
+    # Multi-card bindings are reserved for atomic combat and shield transitions.
+    participants: tuple[EvidenceParticipant, ...] = ()
+    batch_id: str | None = None
+    ordered_card_instance_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.game_id, str) or not self.game_id.strip():
@@ -149,6 +181,36 @@ class EvidenceBinding:
             or len(self.applied_effect_ids) != len(set(self.applied_effect_ids))
         ):
             raise ValueError("applied_effect_ids は重複のない空でないIDのtupleである必要があります")
+        if (
+            not isinstance(self.participants, tuple)
+            or any(not isinstance(p, EvidenceParticipant) for p in self.participants)
+        ):
+            raise ValueError("participants は EvidenceParticipant のtupleである必要があります")
+        if self.action_kind is EvidenceActionKind.BATTLE_COMMIT:
+            roles = tuple(p.role for p in self.participants)
+            participant_ids = tuple(p.card_instance_id for p in self.participants)
+            if (
+                roles != (EvidenceParticipantRole.ATTACKER, EvidenceParticipantRole.BLOCKER)
+                or len(set(participant_ids)) != 2
+                or self.participants[0].player_id != self.player_id
+                or self.participants[0].card_instance_id != self.card_instance_id
+                or self.batch_id is not None
+                or self.ordered_card_instance_ids != ()
+            ):
+                raise ValueError("BATTLE_COMMIT には攻撃者・ブロッカーの順序付き2参加者が必要です")
+        elif self.action_kind is EvidenceActionKind.SHIELD_MOVE:
+            ids = self.ordered_card_instance_ids
+            if (
+                self.participants != ()
+                or not isinstance(self.batch_id, str) or not self.batch_id.strip()
+                or not isinstance(ids, tuple) or not ids
+                or any(not isinstance(x, str) or not x.strip() for x in ids)
+                or len(ids) != len(set(ids))
+                or ids[0] != self.card_instance_id
+            ):
+                raise ValueError("SHIELD_MOVE には一意な順序付き盾カードIDとbatch_idが必要です")
+        elif self.participants != () or self.batch_id is not None or self.ordered_card_instance_ids != ():
+            raise ValueError("単一カード操作に戦闘参加者または盾バッチを指定できません")
         if self.action_kind in {
             EvidenceActionKind.CARD_EXECUTION,
             EvidenceActionKind.MANA_PAYMENT,
