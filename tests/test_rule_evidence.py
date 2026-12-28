@@ -7,6 +7,8 @@ from duelmasters_ai.rules.evidence import (
     EvidenceActionKind,
     EvidenceBinding,
     EvidenceIssuer,
+    EvidenceParticipant,
+    EvidenceParticipantRole,
     RuleEvidence,
     _VerifiedRuleEvaluation,
     _make_verified_rule_evaluation,
@@ -42,6 +44,32 @@ def verified_evaluation(value=None):
         "総合ゲームルール Ver.1.55 601.1a-601.1g",
     )
     return _make_verified_rule_evaluation(current, decision, "integration.card-execution")
+
+
+def battle_binding():
+    attacker = EvidenceParticipant(
+        EvidenceParticipantRole.ATTACKER, "p1", "physical-card-7", "battle-zone-p1", "face-a"
+    )
+    blocker = EvidenceParticipant(
+        EvidenceParticipantRole.BLOCKER, "p2", "physical-card-8", "battle-zone-p2", "face-b"
+    )
+    return replace(
+        binding(),
+        action_kind=EvidenceActionKind.BATTLE_COMMIT,
+        rule_clauses=("115.3a", "115.3b"),
+        participants=(attacker, blocker),
+    )
+
+
+def shield_binding():
+    return replace(
+        binding(),
+        card_instance_id="shield-1",
+        action_kind=EvidenceActionKind.SHIELD_MOVE,
+        rule_clauses=("509.2", "509.3"),
+        batch_id="shield-break-event-4",
+        ordered_card_instance_ids=("shield-1", "shield-2", "shield-3"),
+    )
 
 
 class EvidenceBindingTests(unittest.TestCase):
@@ -153,6 +181,55 @@ class EvidenceBindingTests(unittest.TestCase):
             replace(binding(), applied_effect_ids=("effect-1", "effect-1"))
         with self.assertRaises(ValueError):
             replace(binding(), applied_effect_ids=["effect-1"])
+
+    def test_battle_binding_requires_canonical_distinct_participants(self):
+        valid = battle_binding()
+        self.assertEqual(
+            tuple(p.role for p in valid.participants),
+            (EvidenceParticipantRole.ATTACKER, EvidenceParticipantRole.BLOCKER),
+        )
+        with self.assertRaises(ValueError):
+            replace(valid, participants=())
+        with self.assertRaises(ValueError):
+            replace(valid, participants=(valid.participants[0], replace(
+                valid.participants[1], card_instance_id=valid.participants[0].card_instance_id
+            )))
+        with self.assertRaises(ValueError):
+            replace(valid, participants=tuple(reversed(valid.participants)))
+        with self.assertRaises(ValueError):
+            replace(valid, participants=(replace(valid.participants[0], player_id="p2"), valid.participants[1]))
+        with self.assertRaises(ValueError):
+            replace(valid, card_instance_id="different-attacker")
+
+    def test_shield_binding_requires_complete_ordered_unique_batch(self):
+        valid = shield_binding()
+        self.assertEqual(valid.ordered_card_instance_ids, ("shield-1", "shield-2", "shield-3"))
+        with self.assertRaises(ValueError):
+            replace(valid, batch_id=None)
+        with self.assertRaises(ValueError):
+            replace(valid, ordered_card_instance_ids=("shield-1", "shield-1"))
+        with self.assertRaises(ValueError):
+            replace(valid, ordered_card_instance_ids=("other-first", "shield-2"))
+        with self.assertRaises(ValueError):
+            replace(valid, participants=(battle_binding().participants[0],))
+
+    def test_battle_and_shield_bindings_are_not_yet_issuable(self):
+        issuer = EvidenceIssuer()
+        decision = RuleDecision(
+            DecisionStatus.LEGAL,
+            "caller-created decision is not an audited evaluator",
+            "総合ゲームルール Ver.1.55 115.3a 115.3b 509.2 509.3",
+        )
+        for candidate in (battle_binding(), shield_binding()):
+            with self.subTest(action_kind=candidate.action_kind):
+                self.assertIsNone(
+                    _make_verified_rule_evaluation(
+                        candidate, decision, "integration.card-execution"
+                    )
+                )
+                receipt, result = issuer.issue(None)
+                self.assertIsNone(receipt)
+                self.assertIs(result.status, DecisionStatus.UNKNOWN)
 
     def test_rejects_untyped_action_kind(self):
         with self.assertRaises(ValueError):
