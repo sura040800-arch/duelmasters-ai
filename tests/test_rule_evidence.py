@@ -88,6 +88,17 @@ class EvidenceBindingTests(unittest.TestCase):
             _make_verified_rule_evaluation(forged, decision, "integration.card-execution")
         )
 
+    def test_rejects_malformed_binding_missing_required_fields(self):
+        forged = object.__new__(EvidenceBinding)
+        decision = RuleDecision(
+            DecisionStatus.LEGAL,
+            "test",
+            "総合ゲームルール Ver.1.55 601.1a-601.1g",
+        )
+        self.assertIsNone(
+            _make_verified_rule_evaluation(forged, decision, "integration.card-execution")
+        )
+
     def test_rejects_unregistered_evaluator_identity(self):
         self.assertIsNone(
             _make_verified_rule_evaluation(binding(), verified_evaluation().decision, "arbitrary.adapter")
