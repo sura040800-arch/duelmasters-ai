@@ -52,6 +52,42 @@ class EvidenceBindingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             replace(binding(), official_source_url="https://example.invalid/rules.pdf")
 
+    def test_rejects_same_domain_but_unapproved_official_urls(self):
+        for url in (
+            "https://dm.takaratomy.co.jp/other.pdf",
+            "https://dm.takaratomy.co.jp.evil.invalid/img/dm_rule_20261214.pdf",
+            OFFICIAL_RULE_PDF + "?download=1",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(ValueError):
+                    replace(binding(), official_source_url=url)
+
+    def test_forged_binding_with_unapproved_url_cannot_mint(self):
+        forged = object.__new__(EvidenceBinding)
+        for name, value in (
+            ("game_id", "forged-game"),
+            ("state_revision", 1),
+            ("player_id", "p1"),
+            ("card_instance_id", "card-1"),
+            ("execution_id", "exec-1"),
+            ("event_id", "event-1"),
+            ("action_kind", EvidenceActionKind.CARD_EXECUTION),
+            ("source_zone_id", "hand"),
+            ("effective_face_id", "face-1"),
+            ("rule_version", "1.55"),
+            ("rule_clauses", ("601.1a",)),
+            ("official_source_url", "https://dm.takaratomy.co.jp/other.pdf"),
+        ):
+            object.__setattr__(forged, name, value)
+        decision = RuleDecision(
+            DecisionStatus.LEGAL,
+            "forged binding",
+            "総合ゲームルール Ver.1.55 601.1a",
+        )
+        self.assertIsNone(
+            _make_verified_rule_evaluation(forged, decision, "integration.card-execution")
+        )
+
     def test_requires_exact_official_clause_in_evaluation(self):
         current = binding()
         decision = RuleDecision(
