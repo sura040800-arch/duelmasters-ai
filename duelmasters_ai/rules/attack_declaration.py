@@ -76,8 +76,8 @@ class AttackDeclaration:
     def next_attack(self, *, attack_triggers_resolved: bool):
         if self.phase is not AttackPhase.DECLARED:
             return self, _unknown("攻撃宣言が完了していません")
-        if not attack_triggers_resolved:
-            return self, _unknown("攻撃宣言による誘発能力が未解決です")
+        if type(attack_triggers_resolved) is not bool or attack_triggers_resolved is not True:
+            return self, _unknown("攻撃宣言による誘発能力の解決を確認できていません")
         return AttackDeclaration(AttackPhase.SELECT_ATTACKER,
                                  forced_attackers_remaining=self.forced_attackers_remaining), _legal(
             "次の攻撃宣言へ進みます")
