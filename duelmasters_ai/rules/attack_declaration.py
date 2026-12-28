@@ -60,8 +60,13 @@ class AttackDeclaration:
                        attacker_tapped: bool):
         if self.phase is not AttackPhase.DECLARE_TARGET:
             return self, _unknown("攻撃先を指定する段階ではありません")
-        if not target_id.strip() or not target_legality_verified or not attacker_tapped:
-            return self, _unknown("攻撃先の適正性または攻撃クリーチャーのタップを確認できていません")
+        if (
+            type(target_id) is not str or not target_id.strip()
+            or type(target_is_player) is not bool
+            or type(target_legality_verified) is not bool or target_legality_verified is not True
+            or type(attacker_tapped) is not bool or attacker_tapped is not True
+        ):
+            return self, _unknown("攻撃先の型・適正性または攻撃クリーチャーのタップを確認できていません")
         remaining = tuple(x for x in self.forced_attackers_remaining
                           if x != self.attacker_id)
         return AttackDeclaration(AttackPhase.DECLARED, self.attacker_id,
