@@ -1,7 +1,9 @@
 """Attack declaration sequencing from Comprehensive Game Rules Ver.1.55, 506.1-506.2.
 
 All card-specific legality and attack restrictions are supplied as verified facts.
-This module records one attack at a time; it does not mutate game state.
+This module records one attack at a time; it does not mutate game state. A caller-
+supplied eligibility flag or forced-attacker tuple is sequencing input only and
+is not production provenance for a live attack.
 """
 from dataclasses import dataclass
 from enum import Enum
@@ -31,8 +33,13 @@ class AttackDeclaration:
                         forced_attackers_remaining: tuple[str, ...] = ()):
         if self.phase is not AttackPhase.SELECT_ATTACKER:
             return self, _unknown("攻撃クリーチャー選択段階ではありません")
-        if not eligibility_verified:
+        if type(eligibility_verified) is not bool or eligibility_verified is not True:
             return self, _unknown("攻撃可能条件・攻撃制限・強制攻撃を確認できていません")
+        if type(forced_attackers_remaining) is not tuple:
+            return self, _unknown("強制攻撃対象の形式を確認できません")
+        if any(type(card_id) is not str or not card_id.strip()
+               for card_id in forced_attackers_remaining):
+            return self, _unknown("強制攻撃対象IDが不正です")
         if len(set(forced_attackers_remaining)) != len(forced_attackers_remaining):
             return self, _unknown("強制攻撃対象が重複しています")
         if attacker_id is None:
@@ -40,10 +47,10 @@ class AttackDeclaration:
                 return self, _unknown("攻撃を強制されているクリーチャーが残っています")
             return AttackDeclaration(AttackPhase.SKIPPED), _legal(
                 "攻撃クリーチャーを指定せず、残りのサブステップを飛ばします")
-        if not attacker_id.strip():
+        if type(attacker_id) is not str or not attacker_id.strip():
             return self, _unknown("攻撃クリーチャーを特定できません")
-        if attacker_id not in forced_attackers_remaining and not eligibility_verified:
-            return self, _unknown("攻撃可能性を確認できていません")
+        if forced_attackers_remaining and attacker_id not in forced_attackers_remaining:
+            return self, _unknown("強制攻撃対象が残っているため、別のクリーチャーを選択できません")
         return AttackDeclaration(AttackPhase.DECLARE_TARGET, attacker_id,
                                  None, None, forced_attackers_remaining), _legal(
             "攻撃クリーチャーを選択しました。タップと攻撃先指定へ進みます")
