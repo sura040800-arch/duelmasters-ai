@@ -94,6 +94,10 @@ class EvidenceBinding:
     rule_version: str
     rule_clauses: tuple[str, ...]
     official_source_url: str = OFFICIAL_RULE_PDF
+    # Cost provenance is part of the same single-card execution receipt.
+    effective_cost: int | None = None
+    required_civilizations: tuple[str, ...] | None = None
+    applied_effect_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.game_id, str) or not self.game_id.strip():
@@ -126,6 +130,32 @@ class EvidenceBinding:
             or self.official_source_url != OFFICIAL_RULE_PDF
         ):
             raise ValueError("承認済み公式総合ルールPDFの完全一致URLが必要です")
+        if self.effective_cost is not None and (
+            type(self.effective_cost) is not int or self.effective_cost < 0
+        ):
+            raise ValueError("effective_cost は0以上の整数またはNoneである必要があります")
+        if self.required_civilizations is not None:
+            valid_civilizations = {"光", "水", "闇", "火", "自然"}
+            if (
+                not isinstance(self.required_civilizations, tuple)
+                or any(not isinstance(c, str) or c not in valid_civilizations
+                       for c in self.required_civilizations)
+                or len(self.required_civilizations) != len(set(self.required_civilizations))
+            ):
+                raise ValueError("required_civilizations は重複のない既知文明tupleである必要があります")
+        if (
+            not isinstance(self.applied_effect_ids, tuple)
+            or any(not isinstance(x, str) or not x.strip() for x in self.applied_effect_ids)
+            or len(self.applied_effect_ids) != len(set(self.applied_effect_ids))
+        ):
+            raise ValueError("applied_effect_ids は重複のない空でないIDのtupleである必要があります")
+        if self.action_kind in {
+            EvidenceActionKind.CARD_EXECUTION,
+            EvidenceActionKind.MANA_PAYMENT,
+        } and (
+            self.effective_cost is None or self.required_civilizations is None
+        ):
+            raise ValueError("カード実行・マナ支払い証明には実効コストと必要文明が必要です")
 
 
 @dataclass(frozen=True, slots=True, init=False)
