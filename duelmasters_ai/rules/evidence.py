@@ -79,9 +79,9 @@ class EvidenceBinding:
             raise ValueError("rule_clauses は空でない文字列tupleである必要があります")
         if (
             not isinstance(self.official_source_url, str)
-            or not self.official_source_url.startswith("https://dm.takaratomy.co.jp/")
+            or self.official_source_url != OFFICIAL_RULE_PDF
         ):
-            raise ValueError("公式タカラトミー資料のURLが必要です")
+            raise ValueError("承認済み公式総合ルールPDFの完全一致URLが必要です")
 
 
 @dataclass(frozen=True, slots=True, init=False)
@@ -128,6 +128,7 @@ def _make_verified_rule_evaluation(
     """Private factory reserved for audited, integration-owned rule adapters."""
     if (
         not isinstance(binding, EvidenceBinding)
+        or getattr(binding, "official_source_url", None) != OFFICIAL_RULE_PDF
         or not isinstance(decision, RuleDecision)
         or decision.status is not DecisionStatus.LEGAL
         or not isinstance(decision.rule_reference, str)
