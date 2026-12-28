@@ -95,5 +95,39 @@ class AttackDeclarationTests(unittest.TestCase):
                 self.assertIs(unchanged, flow)
 
 
+    def test_target_inputs_require_exact_types_and_preserve_declaration(self):
+        flow = AttackDeclaration()
+        flow, _ = flow.select_attacker("attacker", eligibility_verified=True)
+        invalid = (
+            (1, True, True, True),
+            ("opponent", 1, True, True),
+            ("opponent", True, 1, True),
+            ("opponent", True, True, 1),
+            ("opponent", True, "yes", True),
+            ("opponent", True, True, "yes"),
+        )
+        for target_id, is_player, verified, tapped in invalid:
+            with self.subTest(target_id=target_id, is_player=is_player,
+                              verified=verified, tapped=tapped):
+                unchanged, decision = flow.declare_target(
+                    target_id, target_is_player=is_player,
+                    target_legality_verified=verified, attacker_tapped=tapped)
+                self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
+
+    def test_next_attack_requires_exact_trigger_completion_boolean(self):
+        flow = AttackDeclaration()
+        flow, _ = flow.select_attacker("attacker", eligibility_verified=True)
+        flow, _ = flow.declare_target(
+            "opponent", target_is_player=True,
+            target_legality_verified=True, attacker_tapped=True)
+        for value in (1, "yes", None, False):
+            with self.subTest(value=value):
+                unchanged, decision = flow.next_attack(
+                    attack_triggers_resolved=value)
+                self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
+
+
 if __name__ == "__main__":
     unittest.main()
