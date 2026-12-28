@@ -199,6 +199,10 @@ class EvidenceBindingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             replace(valid, participants=(replace(valid.participants[0], player_id="p2"), valid.participants[1]))
         with self.assertRaises(ValueError):
+            replace(valid, participants=(valid.participants[0], replace(valid.participants[1], player_id="p1")))
+        with self.assertRaises(ValueError):
+            replace(valid, participants=(replace(valid.participants[0], effective_face_id=None), valid.participants[1]))
+        with self.assertRaises(ValueError):
             replace(valid, card_instance_id="different-attacker")
 
     def test_shield_binding_requires_complete_ordered_unique_batch(self):
