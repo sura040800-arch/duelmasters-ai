@@ -296,7 +296,7 @@ class EvidenceIssuerTests(unittest.TestCase):
             replace(expected, card_instance_id="different-card"),
             replace(expected, execution_id="different-execution"),
             replace(expected, event_id="different-event"),
-            replace(expected, action_kind=EvidenceActionKind.BATTLE_COMMIT),
+            replace(expected, action_kind=EvidenceActionKind.MANA_PAYMENT),
             replace(expected, source_zone_id="other-zone"),
             replace(expected, effective_face_id="other-face"),
             replace(expected, effective_cost=3),
