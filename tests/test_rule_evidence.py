@@ -56,7 +56,7 @@ def battle_binding():
     return replace(
         binding(),
         action_kind=EvidenceActionKind.BATTLE_COMMIT,
-        rule_clauses=("115.3a", "115.3b"),
+        rule_clauses=("115.2", "115.3a", "115.3b", "115.3c", "115.3d"),
         participants=(attacker, blocker),
     )
 
@@ -66,7 +66,7 @@ def shield_binding():
         binding(),
         card_instance_id="shield-1",
         action_kind=EvidenceActionKind.SHIELD_MOVE,
-        rule_clauses=("509.2", "509.3"),
+        rule_clauses=("509.2", "509.5", "509.6"),
         batch_id="shield-break-event-4",
         ordered_card_instance_ids=("shield-1", "shield-2", "shield-3"),
     )
