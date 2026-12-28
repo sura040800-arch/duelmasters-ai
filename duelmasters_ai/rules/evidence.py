@@ -46,7 +46,7 @@ _AUDITED_EVALUATOR_RULES = {
 }
 
 _RULE_CLAUSE_TOKEN_RE = re.compile(
-    r"(?<![A-Za-z0-9])\\d+(?:\\.\\d+)*[a-z]?(?![A-Za-z0-9])"
+    r"(?<![A-Za-z0-9])\d+(?:\.\d+)*[a-z]?(?![A-Za-z0-9])"
 )
 
 
@@ -58,7 +58,7 @@ def _is_approved_evaluation(
         return False
     try:
         binding.__post_init__()
-    except (TypeError, ValueError):
+    except (AttributeError, TypeError, ValueError):
         return False
     allowed_actions = _AUDITED_EVALUATOR_RULES.get(evaluator_id)
     if not isinstance(allowed_actions, dict):
