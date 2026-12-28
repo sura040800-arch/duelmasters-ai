@@ -34,6 +34,50 @@ class EvidenceActionKind(str, Enum):
     SHIELD_MOVE = "shield_move"
 
 
+# Closed authorization registry. Entries exist only for adapters whose rule
+# mapping has been reviewed. Other action kinds remain non-issuable (UNKNOWN).
+_AUDITED_EVALUATOR_RULES = {
+    "integration.card-execution": {
+        EvidenceActionKind.CARD_EXECUTION: frozenset({
+            "601.1a", "601.1b", "601.1c", "601.1d",
+            "601.1e", "601.1f", "601.1g",
+        }),
+    },
+}
+
+_RULE_CLAUSE_TOKEN_RE = re.compile(
+    r"(?<![A-Za-z0-9])\\d+(?:\\.\\d+)*[a-z]?(?![A-Za-z0-9])"
+)
+
+
+def _is_approved_evaluation(
+    binding: EvidenceBinding, decision: RuleDecision, evaluator_id: str
+) -> bool:
+    """Validate the closed evaluator/action/clause contract at every boundary."""
+    if not isinstance(binding, EvidenceBinding) or not isinstance(decision, RuleDecision):
+        return False
+    try:
+        binding.__post_init__()
+    except (TypeError, ValueError):
+        return False
+    allowed_actions = _AUDITED_EVALUATOR_RULES.get(evaluator_id)
+    if not isinstance(allowed_actions, dict):
+        return False
+    allowed_clauses = allowed_actions.get(binding.action_kind)
+    if not isinstance(allowed_clauses, frozenset):
+        return False
+    requested = set(binding.rule_clauses)
+    if not requested or not requested.issubset(allowed_clauses):
+        return False
+    if decision.status is not DecisionStatus.LEGAL:
+        return False
+    reference = decision.rule_reference
+    if not isinstance(reference, str) or not reference.startswith(_RULE_PREFIX):
+        return False
+    cited = set(_RULE_CLAUSE_TOKEN_RE.findall(reference))
+    return requested.issubset(cited)
+
+
 @dataclass(frozen=True, slots=True)
 class EvidenceBinding:
     """Exact identity of the state transition a rule evaluation authorized."""
@@ -125,28 +169,12 @@ class RuleEvidence:
 def _make_verified_rule_evaluation(
     binding: EvidenceBinding, decision: RuleDecision, evaluator_id: str
 ) -> _VerifiedRuleEvaluation | None:
-    """Private factory reserved for audited, integration-owned rule adapters."""
-    if (
-        not isinstance(binding, EvidenceBinding)
-        or getattr(binding, "official_source_url", None) != OFFICIAL_RULE_PDF
-        or not isinstance(decision, RuleDecision)
-        or decision.status is not DecisionStatus.LEGAL
-        or not isinstance(decision.rule_reference, str)
-        or not decision.rule_reference.startswith(_RULE_PREFIX)
-        or not isinstance(evaluator_id, str)
-        or not evaluator_id.strip()
-        or not set(binding.rule_clauses).issubset(set(
-            re.findall(
-                r"(?<![A-Za-z0-9])\d+(?:\.\d+)*[a-z]?(?![A-Za-z0-9])",
-                decision.rule_reference,
-            )
-        ))
-    ):
+    """Private factory reserved for explicitly registered rule adapters."""
+    if not _is_approved_evaluation(binding, decision, evaluator_id):
         return None
     return _VerifiedRuleEvaluation(
         binding, decision, evaluator_id, _seal=_AUTHORITY_SEAL
     )
-
 
 class EvidenceIssuer:
     """Single shared issuer/consumer ledger injected into action subsystems.
@@ -173,6 +201,9 @@ class EvidenceIssuer:
             or evaluation.decision.status is not DecisionStatus.LEGAL
             or not isinstance(getattr(evaluation, "binding", None), EvidenceBinding)
             or not isinstance(getattr(evaluation, "evaluator_id", None), str)
+            or not _is_approved_evaluation(
+                evaluation.binding, evaluation.decision, evaluation.evaluator_id
+            )
         ):
             return None, RuleDecision(
                 DecisionStatus.UNKNOWN,
