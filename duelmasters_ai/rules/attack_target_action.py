@@ -2,13 +2,15 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from duelmasters_ai.game.state import ZoneKind
+
 from .attack_declaration import AttackDeclaration
 from .status import DecisionStatus, RuleDecision
 
 if TYPE_CHECKING:
     from duelmasters_ai.game.state import GameState
 
-SOURCE = "総合ゲームルール Ver.1.55 506.1-506.2"
+SOURCE = "総合ゲームルール Ver.1.55 403.1; 506.1a, 506.1c, 506.1e"
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,11 @@ def declare_target_from_state(
     if zone is None:
         return AttackTargetResult(
             RuleDecision(DecisionStatus.UNKNOWN, "攻撃クリーチャーのバトルゾーンがありません", SOURCE),
+            declaration,
+        )
+    if zone.kind is not ZoneKind.BATTLE:
+        return AttackTargetResult(
+            RuleDecision(DecisionStatus.UNKNOWN, "攻撃クリーチャーの所属先が公式バトルゾーンではありません", SOURCE),
             declaration,
         )
     matches = [c for c in zone.cards if c.instance_id == declaration.attacker_id]
