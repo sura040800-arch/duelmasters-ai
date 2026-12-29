@@ -152,6 +152,28 @@ class ShieldBreakTests(unittest.TestCase):
         flow, _ = flow.resolve_pre_break_trigger(resolution_confirmed=True)
         self.assertEqual(flow.phase, ShieldBreakPhase.BREAK_SHIELDS)
 
+    def test_prebreak_trigger_inputs_require_exact_types(self):
+        flow, _ = ShieldBreakFlow().check_direct_attack(
+            attack_target_unchanged=True, defender_shield_count_verified=True,
+            defender_shield_count=1)
+        flow, _ = flow.choose_breaker(
+            breaker_abilities_verified=True, chosen_break_count=1,
+            shield_ids=("s1",), shield_selection_verified=True)
+        for detection_complete, count in ((1, 0), (True, True), (True, -1)):
+            unchanged, decision = flow.collect_pre_break_triggers(
+                detection_complete=detection_complete, count=count)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, flow)
+
+        resolving, _ = flow.collect_pre_break_triggers(
+            detection_complete=True, count=1)
+        for confirmed, newly_detected in ((1, 0), (True, True), (True, -1)):
+            unchanged, decision = resolving.resolve_pre_break_trigger(
+                resolution_confirmed=confirmed,
+                newly_detected_count=newly_detected)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, resolving)
+
     def test_declared_abilities_then_move_then_resolve(self):
         flow, _ = ShieldBreakFlow().check_direct_attack(
             attack_target_unchanged=True, defender_shield_count_verified=True,
