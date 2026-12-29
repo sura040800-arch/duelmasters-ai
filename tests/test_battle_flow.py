@@ -1,7 +1,7 @@
 import unittest
 
 import duelmasters_ai.rules.battle_flow as battle_flow_module
-from duelmasters_ai.rules.battle_flow import BattleFlow, BattlePhase
+from duelmasters_ai.rules.battle_flow import (\n    BattleFlow, BattleParticipantStatus, BattlePhase,\n)
 from duelmasters_ai.rules.status import DecisionStatus
 
 
@@ -14,6 +14,11 @@ class BattleFlowTests(unittest.TestCase):
     def start(self):
         flow = BattleFlow(attacker_id="attacker", defender_id="defender")
         flow, decision = flow.submit_before_battle_triggers(all_resolved=True)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        flow, decision = flow.confirm_participants_remain(
+            attacker_status=BattleParticipantStatus.PRESENT_IN_BATTLE_ZONE,
+            defender_status=BattleParticipantStatus.PRESENT_IN_BATTLE_ZONE,
+        )
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
         return flow
 
@@ -52,7 +57,7 @@ class BattleFlowTests(unittest.TestCase):
         valid = BattleFlow(attacker_id="attacker", defender_id="defender")
         advanced, decision = valid.submit_before_battle_triggers(all_resolved=True)
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(advanced.phase, BattlePhase.POWER_COMPARISON)
+        self.assertEqual(advanced.phase, BattlePhase.CHECK_PARTICIPATION)
         self.assertEqual(advanced.attacker_id, "attacker")
         self.assertEqual(advanced.defender_id, "defender")
 
@@ -168,7 +173,57 @@ class BattleFlowTests(unittest.TestCase):
             self.assertIs(unchanged, flow)
         advanced, decision = flow.submit_before_battle_triggers(all_resolved=True)
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(advanced.phase, BattlePhase.POWER_COMPARISON)
+        self.assertEqual(advanced.phase, BattlePhase.CHECK_PARTICIPATION)
+        checked, decision = advanced.confirm_participants_remain(
+            attacker_status=BattleParticipantStatus.PRESENT_IN_BATTLE_ZONE,
+            defender_status=BattleParticipantStatus.PRESENT_IN_BATTLE_ZONE,
+        )
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(checked.phase, BattlePhase.POWER_COMPARISON)
+
+    def test_115_3a_removed_participant_skips_power_comparison(self):
+        flow = BattleFlow(attacker_id="attacker", defender_id="defender")
+        flow, _ = flow.submit_before_battle_triggers(all_resolved=True)
+        for attacker, defender in (
+            (BattleParticipantStatus.REMOVED_OR_EXCLUDED,
+             BattleParticipantStatus.PRESENT_IN_BATTLE_ZONE),
+            (BattleParticipantStatus.PRESENT_IN_BATTLE_ZONE,
+             BattleParticipantStatus.REMOVED_OR_EXCLUDED),
+            (BattleParticipantStatus.REMOVED_OR_EXCLUDED,
+             BattleParticipantStatus.REMOVED_OR_EXCLUDED),
+        ):
+            ended, decision = flow.confirm_participants_remain(
+                attacker_status=attacker, defender_status=defender)
+            self.assertEqual(decision.status, DecisionStatus.LEGAL)
+            self.assertEqual(ended.phase, BattlePhase.BATTLE_NOT_PERFORMED)
+            unchanged, blocked = ended.compare_power(
+                "attacker", "defender", power_values_verified=True,
+                attacker_power=9000, defender_power=1000,
+                battle_result_modifiers_checked=True)
+            self.assertEqual(blocked.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, ended)
+
+    def test_115_3a_unknown_or_untyped_participation_preserves_flow(self):
+        flow = BattleFlow(attacker_id="attacker", defender_id="defender")
+        flow, _ = flow.submit_before_battle_triggers(all_resolved=True)
+        for attacker, defender in (
+            (BattleParticipantStatus.UNKNOWN, BattleParticipantStatus.PRESENT_IN_BATTLE_ZONE),
+            (True, BattleParticipantStatus.PRESENT_IN_BATTLE_ZONE),
+            (BattleParticipantStatus.PRESENT_IN_BATTLE_ZONE, "present"),
+        ):
+            unchanged, decision = flow.confirm_participants_remain(
+                attacker_status=attacker, defender_status=defender)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, flow)
+
+    def test_115_3a_both_present_allows_sequence_to_power_comparison(self):
+        flow = BattleFlow(attacker_id="attacker", defender_id="defender")
+        flow, _ = flow.submit_before_battle_triggers(all_resolved=True)
+        next_flow, decision = flow.confirm_participants_remain(
+            attacker_status=BattleParticipantStatus.PRESENT_IN_BATTLE_ZONE,
+            defender_status=BattleParticipantStatus.PRESENT_IN_BATTLE_ZONE)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(next_flow.phase, BattlePhase.POWER_COMPARISON)
 
     def test_malformed_power_evidence_and_values_fail_closed(self):
         flow = self.start()
