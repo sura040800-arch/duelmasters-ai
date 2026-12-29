@@ -173,7 +173,8 @@ class EvidenceBindingTests(unittest.TestCase):
                 )),
                 replace(expected, payment_sources=(
                     expected.payment_sources[0],
-                    EvidencePaymentSource("mana-water", "闇"),
+                    EvidencePaymentSource("mana-light", "水"),
+                    EvidencePaymentSource("mana-water", "光"),
                     expected.payment_sources[2],
                 )),
             )
@@ -212,6 +213,8 @@ class EvidenceBindingTests(unittest.TestCase):
             ))
         with self.assertRaises(ValueError):
             replace(valid, payment_mana_zone_id="")
+        with self.assertRaises(ValueError):
+            EvidencePaymentSource("mana-bad", [])
 
     def test_payment_source_is_revalidated_when_nested_object_is_forged(self):
         valid = payment_binding()
@@ -456,7 +459,7 @@ class EvidenceBindingTests(unittest.TestCase):
         self.assertIs(result.status, DecisionStatus.UNKNOWN)
 
     def test_rejects_evaluator_action_kind_mismatch(self):
-        mismatched = replace(binding(), action_kind=EvidenceActionKind.MANA_PAYMENT)
+        mismatched = payment_binding()
         decision = RuleDecision(
             DecisionStatus.LEGAL,
             "test",
@@ -624,7 +627,7 @@ class EvidenceIssuerTests(unittest.TestCase):
                 replace(expected, card_instance_id="different-card"),
                 replace(expected, execution_id="different-execution"),
                 replace(expected, event_id="different-event"),
-                replace(expected, action_kind=EvidenceActionKind.MANA_PAYMENT),
+                payment_binding(),
                 replace(expected, source_zone_id="other-zone"),
                 replace(expected, effective_face_id="other-face"),
                 replace(expected, effective_cost=3),
