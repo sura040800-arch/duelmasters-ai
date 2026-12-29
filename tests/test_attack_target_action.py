@@ -2,7 +2,7 @@ import unittest
 
 from duelmasters_ai.game.state import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
 from duelmasters_ai.rules.attack_target_action import declare_target_from_state
-from duelmasters_ai.rules.attack_declaration import AttackDeclaration, AttackPhase
+from duelmasters_ai.rules.attack_declaration import AttackDeclaration
 from duelmasters_ai.rules.status import DecisionStatus
 
 
@@ -20,14 +20,14 @@ class AttackTargetActionTests(unittest.TestCase):
             "p1", 1,
         )
 
-    def test_target_is_committed_only_when_attacker_is_tapped_in_state(self):
+    def test_caller_boolean_cannot_authorize_attack_target(self):
         result = declare_target_from_state(
             self.tapped, self.flow, target_id="p2", target_is_player=True,
             target_legality_verified=True, battle_zone_id="battle",
         )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(result.declaration.phase, AttackPhase.DECLARED)
-        self.assertEqual(result.declaration.target_id, "p2")
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.declaration, self.flow)
+        self.assertEqual(result.declaration.phase.value, "declare_target")
 
     def test_attacker_must_be_in_verified_battle_zone(self):
         for kind in (ZoneKind.HAND, None):
@@ -72,16 +72,16 @@ class AttackTargetActionTests(unittest.TestCase):
             self.untapped, self.flow, target_id="p2", target_is_player=True,
             target_legality_verified=True, battle_zone_id="battle",
         )
-        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(result.declaration, self.flow)
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.declaration, self.flow)
 
     def test_unverified_target_is_not_committed(self):
         result = declare_target_from_state(
             self.tapped, self.flow, target_id="p2", target_is_player=True,
             target_legality_verified=False, battle_zone_id="battle",
         )
-        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(result.declaration, self.flow)
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.declaration, self.flow)
 
     def test_non_boolean_target_acknowledgements_are_unknown_and_unchanged(self):
         for value in (1, "yes", None, False):
@@ -100,6 +100,19 @@ class AttackTargetActionTests(unittest.TestCase):
         )
         self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertIs(result.declaration, self.flow)
+
+    def test_repeated_attempt_is_deterministic_and_does_not_advance(self):
+        first = declare_target_from_state(
+            self.tapped, self.flow, target_id="p2", target_is_player=True,
+            target_legality_verified=True, battle_zone_id="battle",
+        )
+        second = declare_target_from_state(
+            self.tapped, self.flow, target_id="p2", target_is_player=True,
+            target_legality_verified=True, battle_zone_id="battle",
+        )
+        self.assertEqual(first.decision, second.decision)
+        self.assertIs(first.declaration, self.flow)
+        self.assertIs(second.declaration, self.flow)
 
 
 if __name__ == "__main__":
