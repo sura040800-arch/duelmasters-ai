@@ -148,6 +148,11 @@ class EvidenceBindingTests(unittest.TestCase):
             _make_verified_rule_evaluation(forged, decision, "integration.card-execution")
         )
 
+    def test_production_evaluator_registry_is_read_only(self):
+        self.assertEqual(dict(_AUDITED_EVALUATOR_RULES), {})
+        with self.assertRaises(TypeError):
+            _AUDITED_EVALUATOR_RULES["caller-injected"] = {}
+
     def test_production_has_no_registered_evaluator_and_fails_closed(self):
         self.assertEqual(_AUDITED_EVALUATOR_RULES, {})
         decision = RuleDecision(
