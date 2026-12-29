@@ -43,8 +43,12 @@ class ShieldBreakFlow:
                             defender_shield_count: int):
         if self.phase is not ShieldBreakPhase.CHECK_DIRECT_ATTACK:
             return self, _unknown("ダイレクトアタックステップの確認段階ではありません")
-        if not defender_shield_count_verified or defender_shield_count < 0:
-            return self, _unknown("相手のシールド枚数を確認できていません")
+        if (type(attack_target_unchanged) is not bool
+            or type(defender_shield_count_verified) is not bool
+            or type(defender_shield_count) is not int
+            or not defender_shield_count_verified
+            or defender_shield_count < 0):
+            return self, _unknown("相手のシールド枚数または攻撃先の確認入力が不正・未確認です")
         if attack_target_unchanged and defender_shield_count == 0:
             return ShieldBreakFlow(ShieldBreakPhase.DIRECT_ATTACK_WIN), _legal(
                 "シールド0枚へのダイレクトアタックによる勝利条件を確認しました")
@@ -59,12 +63,19 @@ class ShieldBreakFlow:
                        shield_selection_verified: bool):
         if self.phase is not ShieldBreakPhase.CHOOSE_SHIELDS:
             return self, _unknown("ブレイク数とシールドを選ぶ段階ではありません")
-        if not breaker_abilities_verified or not shield_selection_verified:
+        if (type(breaker_abilities_verified) is not bool
+            or type(shield_selection_verified) is not bool
+            or not breaker_abilities_verified or not shield_selection_verified):
             return self, _unknown("ブレイカー能力またはシールド選択の適正性が未確認です")
-        if chosen_break_count <= 0 or chosen_break_count > self.shield_count_at_start:
+        if (type(chosen_break_count) is not int
+            or chosen_break_count <= 0
+            or chosen_break_count > self.shield_count_at_start):
             return self, _unknown("ブレイク枚数がシールド枚数と整合しません")
-        if len(shield_ids) != chosen_break_count or len(set(shield_ids)) != len(shield_ids):
-            return self, _unknown("ブレイクするシールドの選択数が不正または重複しています")
+        if (not isinstance(shield_ids, tuple)
+            or any(not isinstance(value, str) or not value.strip() for value in shield_ids)
+            or len(shield_ids) != chosen_break_count
+            or len(set(shield_ids)) != len(shield_ids)):
+            return self, _unknown("ブレイクするシールドの選択数・IDが不正または重複しています")
         return ShieldBreakFlow(ShieldBreakPhase.PRE_BREAK_TRIGGERS,
                                self.shield_count_at_start, chosen_break_count,
                                tuple(shield_ids), 0), _legal(
