@@ -119,6 +119,13 @@ def attack_binding(target):
     )
 
 
+def forge_dataclass(instance, **overrides):
+    forged = object.__new__(type(instance))
+    for name in type(instance).__dataclass_fields__:
+        object.__setattr__(forged, name, overrides.get(name, getattr(instance, name)))
+    return forged
+
+
 class EvidenceBindingTests(unittest.TestCase):
     def test_combat_and_shield_receipts_require_distinct_parent_attack_event(self):
         for candidate in (battle_binding(), shield_binding()):
@@ -215,6 +222,46 @@ class EvidenceBindingTests(unittest.TestCase):
                         issuer.consume(receipt, expected).status,
                         DecisionStatus.UNKNOWN,
                     )
+
+    def test_revalidates_forged_nested_attack_target_before_mint(self):
+        valid = attack_binding(
+            EvidenceTarget(EvidenceTargetKind.PLAYER, player_id="p2")
+        )
+        forged_target = forge_dataclass(
+            valid.attack_target, card_instance_id="forged-extra-card"
+        )
+        forged_binding = forge_dataclass(valid, attack_target=forged_target)
+        decision = RuleDecision(
+            DecisionStatus.LEGAL,
+            "test",
+            "総合ゲームルール Ver.1.55 " + " ".join(valid.rule_clauses),
+        )
+        with _test_evaluator():
+            self.assertIsNone(
+                _make_verified_rule_evaluation(
+                    forged_binding, decision, "test-only.evidence-ledger"
+                )
+            )
+
+    def test_revalidates_forged_nested_battle_participant_before_mint(self):
+        valid = battle_binding()
+        forged_attacker = forge_dataclass(
+            valid.participants[0], effective_face_id=None
+        )
+        forged_binding = forge_dataclass(
+            valid, participants=(forged_attacker, valid.participants[1])
+        )
+        decision = RuleDecision(
+            DecisionStatus.LEGAL,
+            "test",
+            "総合ゲームルール Ver.1.55 " + " ".join(valid.rule_clauses),
+        )
+        with _test_evaluator():
+            self.assertIsNone(
+                _make_verified_rule_evaluation(
+                    forged_binding, decision, "test-only.evidence-ledger"
+                )
+            )
 
     def test_rejects_bool_revision_and_untrusted_rule_version(self):
         with self.assertRaises(ValueError):
