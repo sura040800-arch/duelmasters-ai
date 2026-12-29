@@ -41,6 +41,14 @@ class AttackDeclarationTests(unittest.TestCase):
         self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
         self.assertIs(unchanged, flow)
 
+    def test_cannot_select_optional_attacker_while_forced_attacker_remains(self):
+        flow = AttackDeclaration()
+        unchanged, decision = flow.select_attacker(
+            "optional", eligibility_verified=True,
+            forced_attackers_remaining=("forced",))
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(unchanged, flow)
+
     def test_forced_attacker_is_removed_after_declaring(self):
         flow = AttackDeclaration()
         flow, _ = flow.select_attacker(
