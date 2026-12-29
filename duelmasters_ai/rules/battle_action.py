@@ -6,7 +6,7 @@ from .battle_flow import BattleFlow, BattlePhase
 from .status import DecisionStatus, RuleDecision
 
 if TYPE_CHECKING:
-    from duelmasters_ai.game.state import GameState
+    from duelmasters_ai.game.state import GameState, ZoneKind
 
 SOURCE = "総合ゲームルール Ver.1.55 701.13a-e; 115.3b"
 
@@ -61,6 +61,8 @@ def commit_battle_losers(
     defender_zone = zones.get(defender_zone_id)
     if attacker_zone is None or defender_zone is None or attacker_zone_id == defender_zone_id:
         return stop(DecisionStatus.UNKNOWN, "攻撃側・防御側のバトルゾーンを特定できません")
+    if attacker_zone.kind is not ZoneKind.BATTLE or defender_zone.kind is not ZoneKind.BATTLE:
+        return stop(DecisionStatus.UNKNOWN, "バトル参加カードの所属先が公式バトルゾーンとして確認できません")
 
     participants = {}
     for zone, card_id in ((attacker_zone, flow.attacker_id),
