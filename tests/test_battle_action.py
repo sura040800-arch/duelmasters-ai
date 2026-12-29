@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game.state import (AuraAttachment, CardComposition, CardInstance, CrossgearAttachment, GameState, PlayerState, WeaponAttachment, ZoneState)
+from duelmasters_ai.game.state import (AuraAttachment, CardComposition, CardInstance, CrossgearAttachment, GameState, PlayerState, WeaponAttachment, ZoneKind, ZoneState)
 from duelmasters_ai.rules.battle_action import commit_battle_losers
 from duelmasters_ai.rules.battle_flow import BattleFlow
 from duelmasters_ai.rules.status import DecisionStatus
@@ -11,10 +11,10 @@ class BattleActionTests(unittest.TestCase):
         return GameState(
             (PlayerState("p1"), PlayerState("p2")),
             (
-                ZoneState("battle-p1", (CardInstance("a", "creature-a", "p1", True),), "p1"),
-                ZoneState("battle-p2", (CardInstance("b", "creature-b", "p2", True),), "p2"),
-                ZoneState("grave-p1", (), "p1"),
-                ZoneState("grave-p2", (), "p2"),
+                ZoneState("battle-p1", (CardInstance("a", "creature-a", "p1", True),), "p1", ZoneKind.BATTLE),
+                ZoneState("battle-p2", (CardInstance("b", "creature-b", "p2", True),), "p2", ZoneKind.BATTLE),
+                ZoneState("grave-p1", (), "p1", ZoneKind.GRAVEYARD),
+                ZoneState("grave-p2", (), "p2", ZoneKind.GRAVEYARD),
             ),
             "p1",
         )
@@ -67,7 +67,7 @@ class BattleActionTests(unittest.TestCase):
         state = self.make_state()
         gear = CardInstance("g", "crossgear", "p2")
         zones = list(state.zones)
-        zones[1] = ZoneState("battle-p2", (zones[1].cards[0], gear), "p2")
+        zones[1] = ZoneState("battle-p2", (zones[1].cards[0], gear), "p2", ZoneKind.BATTLE)
         state = GameState(state.players, tuple(zones), state.active_player_id,
                           crossgear_attachments=(CrossgearAttachment("g", "b"),))
         result = commit_battle_losers(
@@ -85,7 +85,7 @@ class BattleActionTests(unittest.TestCase):
         state = self.make_state()
         weapon = CardInstance("w", "weapon", "p2")
         zones = list(state.zones)
-        zones[1] = ZoneState("battle-p2", (zones[1].cards[0], weapon), "p2")
+        zones[1] = ZoneState("battle-p2", (zones[1].cards[0], weapon), "p2", ZoneKind.BATTLE)
         state = GameState(state.players, tuple(zones), state.active_player_id,
                           weapon_attachments=(WeaponAttachment("w", "b"),))
         result = commit_battle_losers(
@@ -103,7 +103,7 @@ class BattleActionTests(unittest.TestCase):
         state = self.make_state()
         aura = CardInstance("au", "aura", "p2")
         zones = list(state.zones)
-        zones[1] = ZoneState("battle-p2", (zones[1].cards[0], aura), "p2")
+        zones[1] = ZoneState("battle-p2", (zones[1].cards[0], aura), "p2", ZoneKind.BATTLE)
         state = GameState(state.players, tuple(zones), state.active_player_id,
                           aura_attachments=(AuraAttachment("au", "b", 0),))
         result = commit_battle_losers(
@@ -120,7 +120,7 @@ class BattleActionTests(unittest.TestCase):
         state = self.make_state()
         extra = CardInstance("x", "other", "p1")
         zones = list(state.zones)
-        zones[0] = ZoneState("battle-p1", (zones[0].cards[0], extra), "p1")
+        zones[0] = ZoneState("battle-p1", (zones[0].cards[0], extra), "p1", ZoneKind.BATTLE)
         state = GameState(state.players, tuple(zones), state.active_player_id,
                           compositions=(CardComposition("unrelated", "opaque", ("x",)),))
         result = commit_battle_losers(
@@ -198,6 +198,24 @@ class BattleActionTests(unittest.TestCase):
         )
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, state)
+
+    def test_battle_loser_commit_requires_verified_battle_zone_kinds(self):
+        state = self.make_state()
+        for invalid_kind in (None, ZoneKind.GRAVEYARD):
+            zones = list(state.zones)
+            zones[0] = ZoneState("battle-p1", zones[0].cards, "p1", invalid_kind)
+            invalid_state = GameState(state.players, tuple(zones), state.active_player_id)
+            result = commit_battle_losers(
+                invalid_state, self.make_flow(),
+                attacker_zone_id="battle-p1", defender_zone_id="battle-p2",
+                loser_destination_by_card={"b": "grave-p2"},
+                destruction_or_leave_prevention_by_card={"b": False},
+                destruction_and_replacements_checked=True,
+                destination_authorization_checked=True,
+            )
+            self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(result.game_state, invalid_state)
+            self.assertIs(result.game_state.zones[0].cards[0], invalid_state.zones[0].cards[0])
 
 
 if __name__ == "__main__":
