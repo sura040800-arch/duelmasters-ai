@@ -119,6 +119,9 @@ class EvidenceBinding:
     effective_face_id: str | None
     rule_version: str
     rule_clauses: tuple[str, ...]
+    # Distinct parent attack event for atomic battle/shield-break receipts.
+    # event_id identifies this receipt's battle or shield-break event.
+    parent_event_id: str | None = None
     official_source_url: str = OFFICIAL_RULE_PDF
     # Cost provenance is part of the same single-card execution receipt.
     effective_cost: int | None = None
@@ -143,6 +146,18 @@ class EvidenceBinding:
                 raise ValueError(f"{name} は空でない文字列である必要があります")
         if not isinstance(self.action_kind, EvidenceActionKind):
             raise ValueError("action_kind は EvidenceActionKind である必要があります")
+        if self.action_kind in {
+            EvidenceActionKind.BATTLE_COMMIT,
+            EvidenceActionKind.SHIELD_MOVE,
+        }:
+            if (
+                not isinstance(self.parent_event_id, str)
+                or not self.parent_event_id.strip()
+                or self.parent_event_id == self.event_id
+            ):
+                raise ValueError("BATTLE_COMMIT/SHIELD_MOVE には event_id と異なる親攻撃 event_id が必要です")
+        elif self.parent_event_id is not None:
+            raise ValueError("攻撃に属さない操作に parent_event_id を指定できません")
         if self.effective_face_id is not None and (
             not isinstance(self.effective_face_id, str) or not self.effective_face_id.strip()
         ):
