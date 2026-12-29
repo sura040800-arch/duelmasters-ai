@@ -11,6 +11,7 @@ from duelmasters_ai.rules.evidence import (
     EvidenceParticipant,
     EvidenceParticipantRole,
     EvidencePaymentSource,
+    EvidencePlacementOutcome,
     EvidenceTarget,
     EvidenceTargetKind,
     RuleEvidence,
@@ -60,6 +61,23 @@ def payment_binding():
     )
 
 
+def mana_charge_binding():
+    return replace(
+        binding(),
+        action_kind=EvidenceActionKind.MANA_CHARGE,
+        source_zone_id="p1-hand",
+        rule_clauses=(
+            "106.2a", "106.2b", "106.2c", "106.4",
+            "405.1", "503.1", "503.2", "609.1", "609.1a",
+            "609.2", "609.3", "609.4", "701.8a",
+        ),
+        destination_zone_id="p1-mana",
+        whole_card_civilizations=("火", "闇"),
+        placement_outcome=EvidencePlacementOutcome.NO_REPLACEMENT,
+        placement_effect_ids=(),
+    )
+
+
 def verified_evaluation(value=None):
     current = value or binding()
     decision = RuleDecision(
@@ -81,6 +99,11 @@ def _test_evaluator():
                 EvidenceActionKind.CARD_EXECUTION: frozenset({
                     "601.1a", "601.1b", "601.1c", "601.1d",
                     "601.1e", "601.1f", "601.1g",
+                }),
+                EvidenceActionKind.MANA_CHARGE: frozenset({
+                    "106.2a", "106.2b", "106.2c", "106.4",
+                    "405.1", "503.1", "503.2", "609.1", "609.1a",
+                    "609.2", "609.3", "609.4", "701.8a",
                 }),
                 EvidenceActionKind.MANA_PAYMENT: frozenset({
                     "105.3", "105.4a", "107.2",
@@ -152,6 +175,50 @@ def forge_dataclass(instance, **overrides):
 
 
 class EvidenceBindingTests(unittest.TestCase):
+    def test_mana_charge_receipt_binds_destination_card_civilizations_and_replacement(self):
+        expected = mana_charge_binding()
+        with _test_evaluator():
+            issuer = EvidenceIssuer()
+            receipt, issued = issuer.issue(verified_evaluation(expected))
+            self.assertIs(issued.status, DecisionStatus.LEGAL)
+            self.assertIsNotNone(receipt)
+            mismatches = (
+                replace(expected, destination_zone_id="other-mana-zone"),
+                replace(expected, whole_card_civilizations=("火",)),
+                replace(expected, placement_outcome=EvidencePlacementOutcome.REPLACEMENT_APPLIED,
+                        placement_effect_ids=("replacement-1",)),
+            )
+            for mismatch in mismatches:
+                self.assertIs(issuer.consume(receipt, mismatch).status, DecisionStatus.UNKNOWN)
+            self.assertIs(issuer.consume(receipt, expected).status, DecisionStatus.LEGAL)
+            self.assertIs(issuer.consume(receipt, expected).status, DecisionStatus.UNKNOWN)
+
+    def test_mana_charge_rejects_incomplete_or_inconsistent_placement_facts(self):
+        valid = mana_charge_binding()
+        with self.assertRaises(ValueError):
+            replace(valid, destination_zone_id=None)
+        with self.assertRaises(ValueError):
+            replace(valid, whole_card_civilizations=("火", "火"))
+        with self.assertRaises(ValueError):
+            replace(valid, whole_card_civilizations=("無色",))
+        with self.assertRaises(ValueError):
+            replace(valid, placement_outcome=None)
+        with self.assertRaises(ValueError):
+            replace(valid, placement_outcome=EvidencePlacementOutcome.REPLACEMENT_APPLIED)
+        with self.assertRaises(ValueError):
+            replace(valid, placement_effect_ids=("replacement-1",))
+        with self.assertRaises(ValueError):
+            replace(valid, destination_zone_id="p1-hand")
+
+    def test_non_mana_charge_action_cannot_carry_placement_facts(self):
+        with self.assertRaises(ValueError):
+            replace(binding(), destination_zone_id="p1-mana")
+        with self.assertRaises(ValueError):
+            replace(binding(), whole_card_civilizations=("火",))
+        with self.assertRaises(ValueError):
+            replace(binding(), placement_outcome=EvidencePlacementOutcome.NO_REPLACEMENT)
+
+
     def test_mana_payment_binds_exact_zone_and_physical_sources(self):
         expected = payment_binding()
         self.assertEqual(expected.payment_mana_zone_id, "p1-mana")
