@@ -49,6 +49,8 @@ class AttackDeclaration:
                 "攻撃クリーチャーを指定せず、残りのサブステップを飛ばします")
         if not isinstance(attacker_id, str) or not attacker_id.strip():
             return self, _unknown("攻撃クリーチャーを特定できません")
+        if forced_attackers_remaining and attacker_id not in forced_attackers_remaining:
+            return self, _unknown("攻撃を強制されているクリーチャーを先に指定する必要があります")
         return AttackDeclaration(AttackPhase.DECLARE_TARGET, attacker_id,
                                  None, None, forced_attackers_remaining), _legal(
             "攻撃クリーチャーを選択しました。タップと攻撃先指定へ進みます")
