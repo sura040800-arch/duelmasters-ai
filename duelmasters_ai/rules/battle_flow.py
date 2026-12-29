@@ -42,6 +42,10 @@ class BattleFlow:
     def submit_before_battle_triggers(self, *, all_resolved: bool):
         if self.phase is not BattlePhase.BEFORE_BATTLE_TRIGGERS:
             return self, _unknown("バトル前能力を受け付ける段階ではありません")
+        if (type(self.attacker_id) is not str or not self.attacker_id.strip()
+                or type(self.defender_id) is not str or not self.defender_id.strip()
+                or self.attacker_id == self.defender_id):
+            return self, _unknown("バトル参加者2体の異なる物理カードIDを確認できていません")
         if type(all_resolved) is not bool or not all_resolved:
             return self, _unknown("バトルする時の能力解決完了を確認できていません")
         return BattleFlow(BattlePhase.POWER_COMPARISON, self.attacker_id, self.defender_id), _legal(
