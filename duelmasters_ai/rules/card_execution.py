@@ -97,7 +97,7 @@ def declare_card_execution(
     selected_cost_effect_ids: tuple[str, ...] = (),
     from_mana_zone: bool = False,
 ) -> ExecutionResult:
-    """Check declaration shape; caller claims cannot establish legality (601.1a-b)."""
+    """Validate request shape only; caller claims cannot establish legality."""
     if (
         type(prohibited) is not bool
         or type(alternative_cost_payable) is not bool
@@ -117,15 +117,11 @@ def declare_card_execution(
         return _unverified(None, "プレイヤー・カード・元ゾーンを特定できません")
     if len(selected_cost_effect_ids) != len(set(selected_cost_effect_ids)):
         return _unverified(None, "コスト効果の選択が重複しています")
-    if prohibited:
-        return _result(DecisionStatus.ILLEGAL, "カードの実行が禁止されています", None)
     if not cost_effects_checked:
         return _unverified(None, "適用するコスト変更効果を確認できません")
-    if not alternative_cost_payable:
-        return _result(DecisionStatus.ILLEGAL, "代替コストを支払えないという判定です", None)
     return _unverified(
         None,
-        "呼び出し側の確認値だけでは公式の実行宣言を認定できません",
+        "禁止状態・代替コスト・カード特性を公式評価器で確認できません",
     )
 
 
@@ -186,10 +182,9 @@ def mark_execution_mana_paid(
     if len(paid_card_ids) != len(set(paid_card_ids)):
         return _unverified(execution, "支払いカードIDが重複しています")
     if execution.from_mana_zone and execution.card_instance_id not in paid_card_ids:
-        return _result(
-            DecisionStatus.ILLEGAL,
-            "マナゾーンから実行するカード自身を支払い対象に含める必要があります",
+        return _unverified(
             execution,
+            "マナゾーンから実行するカード自身の支払い情報を証明できません",
         )
     return _unverified(
         execution,
@@ -212,13 +207,10 @@ def mark_pre_execution_done(
         or type(required_actions_done) is not bool
     ):
         return _unverified(execution, "実行前処理の確認値が不正です")
-    if not required_actions_checked:
-        return _unverified(execution, "実行前に必要な処理を確認できません")
-    if not required_actions_done:
-        return _result(
-            DecisionStatus.ILLEGAL,
-            "実行前に必要な処理が完了していないという判定です",
+    if not required_actions_checked or not required_actions_done:
+        return _unverified(
             execution,
+            "実行前処理の必要性と完了を公式評価器で確認できません",
         )
     return _unverified(
         execution,
