@@ -128,7 +128,7 @@ class ShieldBreakFlow:
     def collect_pre_break_triggers(self, *, detection_complete: bool, count: int):
         if self.phase is not ShieldBreakPhase.PRE_BREAK_TRIGGERS:
             return self, _unknown("ブレイク前能力の収集段階ではありません")
-        if not detection_complete or count < 0:
+        if type(detection_complete) is not bool or type(count) is not int or not detection_complete or count < 0:
             return self, _unknown("ブレイク前能力を完全に検出できていません")
         phase = ShieldBreakPhase.BREAK_SHIELDS if count == 0 else ShieldBreakPhase.PRE_BREAK_TRIGGERS
         return ShieldBreakFlow(phase, self.shield_count_at_start, self.break_count,
@@ -139,7 +139,7 @@ class ShieldBreakFlow:
                                   newly_detected_count: int = 0):
         if self.phase is not ShieldBreakPhase.PRE_BREAK_TRIGGERS or self.pre_break_trigger_count is None:
             return self, _unknown("ブレイク前能力の解決段階ではありません")
-        if not resolution_confirmed or newly_detected_count < 0:
+        if type(resolution_confirmed) is not bool or type(newly_detected_count) is not int or not resolution_confirmed or newly_detected_count < 0:
             return self, _unknown("能力の解決または新規誘発を確認できていません")
         resolved = self.pre_break_resolved + 1
         total = self.pre_break_trigger_count + newly_detected_count
