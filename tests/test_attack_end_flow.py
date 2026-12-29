@@ -73,6 +73,16 @@ class AttackEndFlowTests(unittest.TestCase):
                 self.assertEqual(result.status, DecisionStatus.UNKNOWN)
                 self.assertIs(next_flow, flow)
 
+    def test_finish_effect_rejects_corrupt_non_resolution_phase_immutably(self):
+        flow = AttackEndFlow(
+            phase=AttackEndPhase.COMPLETE,
+            turn_effect_ids=("t1",),
+            resolving_id="t1",
+        )
+        unchanged, result = flow.finish_effect("t1", resolution_confirmed=True)
+        self.assertEqual(result.status, DecisionStatus.UNKNOWN)
+        self.assertIs(unchanged, flow)
+
     def test_malformed_trigger_collection_containers_fail_closed(self):
         flow = AttackEndFlow()
         cases = (
