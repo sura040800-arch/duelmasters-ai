@@ -2,10 +2,7 @@ import unittest
 
 from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
 from duelmasters_ai.rules import DecisionStatus
-from duelmasters_ai.rules.card_execution import (
-    declare_card_execution, mark_civilizations_paid, determine_execution_cost,
-    mark_execution_mana_paid,
-)
+from duelmasters_ai.rules.card_execution import CardExecution, ExecutionStage
 from duelmasters_ai.rules.main_step_resolution import resolve_paid_main_step_card
 
 
@@ -19,13 +16,12 @@ class MainStepResolutionTests(unittest.TestCase):
                 ZoneState("grave", (), "p1", kind=ZoneKind.GRAVEYARD),
             ), "p1",
         )
-        e = declare_card_execution(
+        # A manually constructed record is a negative-test fixture only. It
+        # does not represent trusted evidence or authorize production play.
+        self.execution = CardExecution(
             player_id="p1", card_instance_id="card", source_zone_id="hand",
-            prohibited=False, alternative_cost_payable=True, cost_effects_checked=True,
-        ).execution
-        e = mark_civilizations_paid(e, payment_verified=True).execution
-        e = determine_execution_cost(e, effective_cost=2, modifiers_checked=True).execution
-        self.execution = mark_execution_mana_paid(e, payment_verified=True).execution
+            stage=ExecutionStage.MANA_PAID,
+        )
         self.args = dict(
             card_kind="creature", card_kind_checked=True,
             required_actions_checked=True, required_actions_done=True,
@@ -35,47 +31,50 @@ class MainStepResolutionTests(unittest.TestCase):
             movement_authorized=True, creature_enters_tapped=False,
         )
 
-    def test_creature_moves_to_battle_after_verified_summon(self):
-        result = resolve_paid_main_step_card(self.state, self.execution, **self.args)
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(result.game_state.zones[0].cards, ())
-        self.assertEqual(result.game_state.zones[1].cards[0].instance_id, "card")
-        self.assertEqual(result.execution.stage.value, "executed")
+    def assert_unchanged(self, result):
+        self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.game_state.revision, self.state.revision)
+        self.assertEqual(result.game_state.zones, self.state.zones)
 
-    def test_spell_moves_to_grave_after_ordered_text_processing(self):
+    def test_caller_claimed_creature_summon_cannot_move_card(self):
+        result = resolve_paid_main_step_card(self.state, self.execution, **self.args)
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assert_unchanged(result)
+
+    def test_caller_claimed_spell_resolution_cannot_move_card(self):
         args = dict(self.args, card_kind="spell", summon_completed=False,
                     spell_text_processed_in_order=True)
         result = resolve_paid_main_step_card(self.state, self.execution, **args)
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(result.game_state.zones[2].cards[0].instance_id, "card")
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assert_unchanged(result)
 
-    def test_unprocessed_spell_does_not_move(self):
+    def test_unprocessed_spell_is_unknown_without_trusted_execution(self):
         args = dict(self.args, card_kind="spell", summon_completed=False,
                     spell_text_processed_in_order=False)
         result = resolve_paid_main_step_card(self.state, self.execution, **args)
-        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
-        self.assertEqual(result.game_state, self.state)
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assert_unchanged(result)
 
     def test_unverified_replacement_effect_does_not_move(self):
         result = resolve_paid_main_step_card(
             self.state, self.execution,
             **dict(self.args, replacement_effects_checked=False))
-        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(result.game_state, self.state)
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assert_unchanged(result)
 
-    def test_unpaid_card_does_not_move(self):
+    def test_unpaid_or_untrusted_execution_does_not_move(self):
         result = resolve_paid_main_step_card(
             self.state, self.execution,
             **dict(self.args, required_actions_checked=False))
-        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(result.game_state, self.state)
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assert_unchanged(result)
 
     def test_unknown_card_kind_does_not_move(self):
         result = resolve_paid_main_step_card(
             self.state, self.execution,
             **dict(self.args, card_kind_checked=False))
-        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(result.game_state, self.state)
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assert_unchanged(result)
 
 
 if __name__ == "__main__":
