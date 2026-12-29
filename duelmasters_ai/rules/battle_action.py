@@ -29,7 +29,7 @@ def commit_battle_losers(
     destination_authorization_checked: bool,
 ) -> BattleCommitResult:
     """Move exactly the battle loser(s); do not infer destruction destinations."""
-    from duelmasters_ai.game.state import GameState
+    from duelmasters_ai.game.state import GameState, ZoneKind
 
     def stop(status, reason):
         return BattleCommitResult(RuleDecision(status, reason, SOURCE), game_state)
