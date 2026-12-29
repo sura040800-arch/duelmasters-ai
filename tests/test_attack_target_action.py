@@ -44,6 +44,29 @@ class AttackTargetActionTests(unittest.TestCase):
                 self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
                 self.assertIs(result.declaration, self.flow)
 
+    def test_attacker_must_be_in_active_players_battle_zone(self):
+        state = GameState(
+            self.tapped.players,
+            (ZoneState("battle", (CardInstance("a", "creature", "p1", True),), "p2", ZoneKind.BATTLE),),
+            "p1", 1,
+        )
+        result = declare_target_from_state(
+            state, self.flow, target_id="p2", target_is_player=True,
+            target_legality_verified=True, battle_zone_id="battle",
+        )
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.declaration, self.flow)
+
+    def test_player_target_must_be_a_known_opponent(self):
+        for target in ("p1", "missing"):
+            with self.subTest(target=target):
+                result = declare_target_from_state(
+                    self.tapped, self.flow, target_id=target, target_is_player=True,
+                    target_legality_verified=True, battle_zone_id="battle",
+                )
+                self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(result.declaration, self.flow)
+
     def test_caller_cannot_claim_attacker_tapped_when_state_says_untapped(self):
         result = declare_target_from_state(
             self.untapped, self.flow, target_id="p2", target_is_player=True,
@@ -59,7 +82,6 @@ class AttackTargetActionTests(unittest.TestCase):
         )
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.declaration, self.flow)
-
 
     def test_non_boolean_target_acknowledgements_are_unknown_and_unchanged(self):
         for value in (1, "yes", None, False):
