@@ -63,6 +63,11 @@ def execute_normal_draw(
             RuleDecision(DecisionStatus.LEGAL, "先攻プレイヤーの第1ターンはドローを行いません", source),
             game_state, 0,
         )
+    # Ver.1.55 114.1-114.6a: caller booleans are not rule provenance.
+    # Until the shared audited evaluator/issuer is wired, a live draw must stop
+    # before changing deck order, hand contents, or GameState revision.
+    return stop(DecisionStatus.UNKNOWN, "正規のドロー置換・誘発・移動認証が未接続です")
+
     if not replacement_and_prevention_checked:
         return stop(DecisionStatus.UNKNOWN, "ドロー置換・禁止効果が未確認です")
     if not draw_triggers_checked_and_resolved:

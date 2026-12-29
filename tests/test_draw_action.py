@@ -28,11 +28,12 @@ class NormalDrawActionTests(unittest.TestCase):
 
     def test_draws_exact_top_card(self):
         result = execute_normal_draw(self.state, self.turn, **self.args)
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(result.cards_drawn, 1)
-        self.assertEqual(result.game_state.zones[0].cards[0].instance_id, "next")
-        self.assertEqual(result.game_state.zones[1].cards[0].instance_id, "top")
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.cards_drawn, 0)
         self.assertEqual(self.state.zones[0].cards[0].instance_id, "top")
+        self.assertEqual(self.state.zones[1].cards, ())
+        self.assertEqual(self.state.revision, 0)
 
     def test_first_player_first_turn_skips_draw(self):
         args = dict(self.args, is_first_player=True, is_first_turn=True,

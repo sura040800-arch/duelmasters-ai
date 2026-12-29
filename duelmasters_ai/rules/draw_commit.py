@@ -40,6 +40,11 @@ def commit_processed_draw_to_hand(
     def stop(status, reason):
         return DrawCommitResult(RuleDecision(status, reason, SOURCE), game_state, draw_process)
 
+    # A caller-created DrawProcess and internally supplied True flags are not
+    # trusted provenance. Keep the physical card and state untouched until the
+    # shared audited draw/movement evidence issuer is connected.
+    return stop(DecisionStatus.UNKNOWN, "正規のドロー処理・ゾーン移動認証が未接続です")
+
     if game_state.validate_structure():
         return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しています")
     if draw_process.phase is not DrawPhase.ADD_TO_HAND:
