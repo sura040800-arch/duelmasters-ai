@@ -43,7 +43,7 @@ def verified_evaluation(value=None):
     decision = RuleDecision(
         DecisionStatus.LEGAL,
         "テスト用の信頼済み評価",
-        "総合ゲームルール Ver.1.55 601.1a-601.1g",
+        "総合ゲームルール Ver.1.55 " + " ".join(current.rule_clauses),
     )
     return _make_verified_rule_evaluation(current, decision, "test-only.evidence-ledger")
 
@@ -59,7 +59,13 @@ def _test_evaluator():
                 EvidenceActionKind.CARD_EXECUTION: frozenset({
                     "601.1a", "601.1b", "601.1c", "601.1d",
                     "601.1e", "601.1f", "601.1g",
-                })
+                }),
+                EvidenceActionKind.BATTLE_COMMIT: frozenset({
+                    "115.2", "115.3a", "115.3b", "115.3c", "115.3d",
+                }),
+                EvidenceActionKind.SHIELD_MOVE: frozenset({
+                    "509.2", "509.5", "509.6",
+                }),
             }
         },
     )
@@ -105,6 +111,26 @@ class EvidenceBindingTests(unittest.TestCase):
                         replace(candidate, parent_event_id=invalid_parent)
         with self.assertRaises(ValueError):
             replace(binding(), parent_event_id="attack-event-3")
+
+    def test_parent_attack_event_is_bound_for_battle_and_shield_receipts(self):
+        with _test_evaluator():
+            for candidate in (battle_binding(), shield_binding()):
+                with self.subTest(action_kind=candidate.action_kind):
+                    issuer = EvidenceIssuer()
+                    receipt, issued = issuer.issue(verified_evaluation(candidate))
+                    self.assertIsNotNone(receipt)
+                    self.assertIs(issued.status, DecisionStatus.LEGAL)
+                    mismatched_parent = replace(
+                        candidate, parent_event_id="different-parent-attack-event"
+                    )
+                    self.assertIs(
+                        issuer.consume(receipt, mismatched_parent).status,
+                        DecisionStatus.UNKNOWN,
+                    )
+                    self.assertIs(
+                        issuer.consume(receipt, candidate).status,
+                        DecisionStatus.LEGAL,
+                    )
 
     def test_rejects_bool_revision_and_untrusted_rule_version(self):
         with self.assertRaises(ValueError):
@@ -352,7 +378,6 @@ class EvidenceIssuerTests(unittest.TestCase):
                 replace(expected, card_instance_id="different-card"),
                 replace(expected, execution_id="different-execution"),
                 replace(expected, event_id="different-event"),
-                replace(expected, parent_event_id="different-parent-event"),
                 replace(expected, action_kind=EvidenceActionKind.MANA_PAYMENT),
                 replace(expected, source_zone_id="other-zone"),
                 replace(expected, effective_face_id="other-face"),
