@@ -46,13 +46,25 @@ class ManaChargeMovementTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertIs(result.game_state, self.state)
 
-    def test_charge_limit_is_enforced(self):
+    def test_caller_supplied_charge_limit_is_unknown_not_illegal(self):
         result = perform_mana_charge(
             self.state, **dict(self.args, charges_already_made=1),
             is_multicolor_card=False
         )
-        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.game_state.revision, self.state.revision)
+        self.assertEqual(result.game_state.zones, self.state.zones)
+
+    def test_boolean_charge_counts_are_rejected_as_untrusted_shape(self):
+        for field in ("charges_already_made", "allowed_charges_this_step"):
+            with self.subTest(field=field):
+                args = dict(self.args, **{field: True})
+                result = perform_mana_charge(
+                    self.state, **args, is_multicolor_card=False
+                )
+                self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(result.game_state, self.state)
 
     def test_cannot_charge_from_opponent_hand(self):
         result = perform_mana_charge(
