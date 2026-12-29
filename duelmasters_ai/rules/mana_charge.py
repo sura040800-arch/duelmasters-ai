@@ -48,12 +48,17 @@ def perform_mana_charge(
     if (not isinstance(player_id, str) or not player_id.strip()
             or not isinstance(card_instance_id, str) or not card_instance_id.strip()):
         return result(DecisionStatus.UNKNOWN, "プレイヤーまたはカード識別情報が不正です")
-    if (not isinstance(charges_already_made, int)
-            or not isinstance(allowed_charges_this_step, int)
+    if (type(charges_already_made) is not int
+            or type(allowed_charges_this_step) is not int
             or charges_already_made < 0 or allowed_charges_this_step < 0):
         return result(DecisionStatus.UNKNOWN, "マナチャージ回数が不正です")
     if charges_already_made >= allowed_charges_this_step:
-        return result(DecisionStatus.ILLEGAL, "このステップで可能なマナチャージ回数を超えています")
+        # Both counts are caller inputs, not an authoritative turn/charge
+        # allowance. They cannot establish an ILLEGAL game action.
+        return result(
+            DecisionStatus.UNKNOWN,
+            "マナチャージ回数の上限を信頼できるターン状態から確認できません",
+        )
     errors = game_state.validate_structure()
     if errors:
         return result(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗: " + "; ".join(errors))
