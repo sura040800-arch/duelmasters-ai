@@ -20,7 +20,7 @@ class BattleActionTests(unittest.TestCase):
         )
 
     def make_flow(self, a=6000, b=4000):
-        flow = BattleFlow()
+        flow = BattleFlow(attacker_id="a", defender_id="b")
         flow, _ = flow.submit_before_battle_triggers(all_resolved=True)
         flow, decision = flow.compare_power(
             "a", "b", power_values_verified=True, attacker_power=a,
