@@ -10,6 +10,8 @@ from duelmasters_ai.rules.evidence import (
     EvidenceIssuer,
     EvidenceParticipant,
     EvidenceParticipantRole,
+    EvidenceTarget,
+    EvidenceTargetKind,
     RuleEvidence,
     _AUDITED_EVALUATOR_RULES,
     _VerifiedRuleEvaluation,
@@ -60,6 +62,10 @@ def _test_evaluator():
                     "601.1a", "601.1b", "601.1c", "601.1d",
                     "601.1e", "601.1f", "601.1g",
                 }),
+                EvidenceActionKind.ATTACK_DECLARATION: frozenset({
+                    "506.1a", "506.1b", "506.1c", "506.1d", "506.1e",
+                    "506.3a", "506.3b", "506.3c", "506.3d", "506.3e",
+                }),
                 EvidenceActionKind.BATTLE_COMMIT: frozenset({
                     "115.2", "115.3a", "115.3b", "115.3c", "115.3d",
                 }),
@@ -100,6 +106,19 @@ def shield_binding():
     )
 
 
+def attack_binding(target):
+    return replace(
+        binding(),
+        event_id="attack-event-3",
+        action_kind=EvidenceActionKind.ATTACK_DECLARATION,
+        rule_clauses=(
+            "506.1a", "506.1b", "506.1c", "506.1d", "506.1e",
+            "506.3a", "506.3b", "506.3c", "506.3d", "506.3e",
+        ),
+        attack_target=target,
+    )
+
+
 class EvidenceBindingTests(unittest.TestCase):
     def test_combat_and_shield_receipts_require_distinct_parent_attack_event(self):
         for candidate in (battle_binding(), shield_binding()):
@@ -130,6 +149,71 @@ class EvidenceBindingTests(unittest.TestCase):
                     self.assertIs(
                         issuer.consume(receipt, candidate).status,
                         DecisionStatus.LEGAL,
+                    )
+
+    def test_attack_declaration_requires_exactly_one_typed_target(self):
+        with self.assertRaises(ValueError):
+            replace(
+                binding(),
+                action_kind=EvidenceActionKind.ATTACK_DECLARATION,
+                rule_clauses=("506.1e",),
+            )
+        player = EvidenceTarget(EvidenceTargetKind.PLAYER, player_id="p2")
+        creature = EvidenceTarget(
+            EvidenceTargetKind.CARD_INSTANCE,
+            card_instance_id="target-card-2",
+            zone_id="p2-battle",
+            effective_face_id="target-face",
+        )
+        self.assertEqual(attack_binding(player).attack_target, player)
+        self.assertEqual(attack_binding(creature).attack_target, creature)
+        with self.assertRaises(ValueError):
+            replace(binding(), attack_target=player)
+        with self.assertRaises(ValueError):
+            EvidenceTarget(
+                EvidenceTargetKind.PLAYER,
+                player_id="p2",
+                card_instance_id="forged-extra-card",
+            )
+        with self.assertRaises(ValueError):
+            EvidenceTarget(
+                EvidenceTargetKind.CARD_INSTANCE,
+                card_instance_id="target-card-2",
+                zone_id="p2-battle",
+            )
+
+    def test_attack_target_identity_is_bound_and_one_use(self):
+        player = EvidenceTarget(EvidenceTargetKind.PLAYER, player_id="p2")
+        creature = EvidenceTarget(
+            EvidenceTargetKind.CARD_INSTANCE,
+            card_instance_id="target-card-2",
+            zone_id="p2-battle",
+            effective_face_id="target-face",
+        )
+        with _test_evaluator():
+            for target in (player, creature):
+                with self.subTest(target=target):
+                    expected = attack_binding(target)
+                    issuer = EvidenceIssuer()
+                    receipt, issued = issuer.issue(verified_evaluation(expected))
+                    self.assertIsNotNone(receipt)
+                    self.assertIs(issued.status, DecisionStatus.LEGAL)
+                    other = (
+                        EvidenceTarget(EvidenceTargetKind.PLAYER, player_id="p1")
+                        if target.kind is EvidenceTargetKind.PLAYER
+                        else replace(target, card_instance_id="different-target-card")
+                    )
+                    self.assertIs(
+                        issuer.consume(receipt, replace(expected, attack_target=other)).status,
+                        DecisionStatus.UNKNOWN,
+                    )
+                    self.assertIs(
+                        issuer.consume(receipt, expected).status,
+                        DecisionStatus.LEGAL,
+                    )
+                    self.assertIs(
+                        issuer.consume(receipt, expected).status,
+                        DecisionStatus.UNKNOWN,
                     )
 
     def test_rejects_bool_revision_and_untrusted_rule_version(self):

@@ -40,6 +40,46 @@ class EvidenceParticipantRole(str, Enum):
     BLOCKER = "blocker"
 
 
+class EvidenceTargetKind(str, Enum):
+    PLAYER = "player"
+    CARD_INSTANCE = "card_instance"
+
+
+@dataclass(frozen=True, slots=True)
+class EvidenceTarget:
+    """Identity-only attack target binding; it does not prove target legality.
+
+    Ver.1.55 506.1e permits a player or a tapped creature as the attack target.
+    The audited evaluator must separately verify that a card target is a legal
+    creature target at the relevant point in the live game state.
+    """
+
+    kind: EvidenceTargetKind
+    player_id: str | None = None
+    card_instance_id: str | None = None
+    zone_id: str | None = None
+    effective_face_id: str | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.kind, EvidenceTargetKind):
+            raise ValueError("attack target kind が不正です")
+        if self.kind is EvidenceTargetKind.PLAYER:
+            if (
+                not isinstance(self.player_id, str) or not self.player_id.strip()
+                or self.card_instance_id is not None
+                or self.zone_id is not None
+                or self.effective_face_id is not None
+            ):
+                raise ValueError("PLAYER target は player_id のみを持つ必要があります")
+        elif (
+            self.player_id is not None
+            or not isinstance(self.card_instance_id, str) or not self.card_instance_id.strip()
+            or not isinstance(self.zone_id, str) or not self.zone_id.strip()
+            or not isinstance(self.effective_face_id, str) or not self.effective_face_id.strip()
+        ):
+            raise ValueError("CARD_INSTANCE target は物理カードID・ゾーン・実効面が必要です")
+
+
 @dataclass(frozen=True, slots=True)
 class EvidenceParticipant:
     """One physical combat participant, ordered by role in the battle receipt."""
@@ -122,6 +162,8 @@ class EvidenceBinding:
     # Distinct parent attack event for atomic battle/shield-break receipts.
     # event_id identifies this receipt's battle or shield-break event.
     parent_event_id: str | None = None
+    # Attack target identity from Ver.1.55 506.1e; legality is evaluated separately.
+    attack_target: EvidenceTarget | None = None
     official_source_url: str = OFFICIAL_RULE_PDF
     # Cost provenance is part of the same single-card execution receipt.
     effective_cost: int | None = None
@@ -158,6 +200,11 @@ class EvidenceBinding:
                 raise ValueError("BATTLE_COMMIT/SHIELD_MOVE には event_id と異なる親攻撃 event_id が必要です")
         elif self.parent_event_id is not None:
             raise ValueError("攻撃に属さない操作に parent_event_id を指定できません")
+        if self.action_kind is EvidenceActionKind.ATTACK_DECLARATION:
+            if not isinstance(self.attack_target, EvidenceTarget):
+                raise ValueError("ATTACK_DECLARATION には型付き攻撃先IDが必要です")
+        elif self.attack_target is not None:
+            raise ValueError("攻撃宣言以外の操作に attack_target を指定できません")
         if self.effective_face_id is not None and (
             not isinstance(self.effective_face_id, str) or not self.effective_face_id.strip()
         ):
