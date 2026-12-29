@@ -73,8 +73,10 @@ def battle_binding():
     )
     return replace(
         binding(),
+        event_id="battle-event-5",
         action_kind=EvidenceActionKind.BATTLE_COMMIT,
         rule_clauses=("115.2", "115.3a", "115.3b", "115.3c", "115.3d"),
+        parent_event_id="attack-event-3",
         participants=(attacker, blocker),
     )
 
@@ -83,14 +85,27 @@ def shield_binding():
     return replace(
         binding(),
         card_instance_id="shield-1",
+        event_id="shield-break-event-4",
         action_kind=EvidenceActionKind.SHIELD_MOVE,
         rule_clauses=("509.2", "509.5", "509.6"),
+        parent_event_id="attack-event-3",
         batch_id="shield-break-event-4",
         ordered_card_instance_ids=("shield-1", "shield-2", "shield-3"),
     )
 
 
 class EvidenceBindingTests(unittest.TestCase):
+    def test_combat_and_shield_receipts_require_distinct_parent_attack_event(self):
+        for candidate in (battle_binding(), shield_binding()):
+            self.assertTrue(candidate.parent_event_id)
+            self.assertNotEqual(candidate.parent_event_id, candidate.event_id)
+            for invalid_parent in (None, "", candidate.event_id):
+                with self.subTest(action_kind=candidate.action_kind, parent=invalid_parent):
+                    with self.assertRaises(ValueError):
+                        replace(candidate, parent_event_id=invalid_parent)
+        with self.assertRaises(ValueError):
+            replace(binding(), parent_event_id="attack-event-3")
+
     def test_rejects_bool_revision_and_untrusted_rule_version(self):
         with self.assertRaises(ValueError):
             replace(binding(), state_revision=True)
@@ -337,6 +352,7 @@ class EvidenceIssuerTests(unittest.TestCase):
                 replace(expected, card_instance_id="different-card"),
                 replace(expected, execution_id="different-execution"),
                 replace(expected, event_id="different-event"),
+                replace(expected, parent_event_id="different-parent-event"),
                 replace(expected, action_kind=EvidenceActionKind.MANA_PAYMENT),
                 replace(expected, source_zone_id="other-zone"),
                 replace(expected, effective_face_id="other-face"),
