@@ -103,6 +103,10 @@ class BattleFlowTests(unittest.TestCase):
     def test_power_comparison_accepts_matching_recorded_participants(self):
         flow = BattleFlow(attacker_id="attacker", defender_id="defender")
         flow, _ = flow.submit_before_battle_triggers(all_resolved=True)
+        flow, _ = flow.confirm_participants_remain(
+            attacker_status=BattleParticipantStatus.PRESENT_IN_BATTLE_ZONE,
+            defender_status=BattleParticipantStatus.PRESENT_IN_BATTLE_ZONE,
+        )
         next_flow, decision = flow.compare_power(
             "attacker", "defender", power_values_verified=True,
             attacker_power=5000, defender_power=4000,
