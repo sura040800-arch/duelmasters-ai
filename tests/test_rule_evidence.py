@@ -1,6 +1,7 @@
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from unittest.mock import patch
 
 from duelmasters_ai.rules.evidence import (
     OFFICIAL_RULE_PDF,
@@ -10,6 +11,7 @@ from duelmasters_ai.rules.evidence import (
     EvidenceParticipant,
     EvidenceParticipantRole,
     RuleEvidence,
+    _AUDITED_EVALUATOR_RULES,
     _VerifiedRuleEvaluation,
     _make_verified_rule_evaluation,
 )
@@ -43,8 +45,24 @@ def verified_evaluation(value=None):
         "テスト用の信頼済み評価",
         "総合ゲームルール Ver.1.55 601.1a-601.1g",
     )
-    return _make_verified_rule_evaluation(current, decision, "integration.card-execution")
+    return _make_verified_rule_evaluation(current, decision, "test-only.evidence-ledger")
 
+
+
+
+def _test_evaluator():
+    """Temporarily register a test-only adapter; never available in production."""
+    return patch(
+        "duelmasters_ai.rules.evidence._AUDITED_EVALUATOR_RULES",
+        {
+            "test-only.evidence-ledger": {
+                EvidenceActionKind.CARD_EXECUTION: frozenset({
+                    "601.1a", "601.1b", "601.1c", "601.1d",
+                    "601.1e", "601.1f", "601.1g",
+                })
+            }
+        },
+    )
 
 def battle_binding():
     attacker = EvidenceParticipant(
@@ -130,10 +148,20 @@ class EvidenceBindingTests(unittest.TestCase):
             _make_verified_rule_evaluation(forged, decision, "integration.card-execution")
         )
 
-    def test_rejects_unregistered_evaluator_identity(self):
-        self.assertIsNone(
-            _make_verified_rule_evaluation(binding(), verified_evaluation().decision, "arbitrary.adapter")
+    def test_production_has_no_registered_evaluator_and_fails_closed(self):
+        self.assertEqual(_AUDITED_EVALUATOR_RULES, {})
+        decision = RuleDecision(
+            DecisionStatus.LEGAL,
+            "caller-created decision is not authoritative",
+            "総合ゲームルール Ver.1.55 601.1a-601.1g",
         )
+        self.assertIsNone(
+            _make_verified_rule_evaluation(binding(), decision, "integration.card-execution")
+        )
+        issuer = EvidenceIssuer()
+        receipt, result = issuer.issue(None)
+        self.assertIsNone(receipt)
+        self.assertIs(result.status, DecisionStatus.UNKNOWN)
 
     def test_rejects_evaluator_action_kind_mismatch(self):
         mismatched = replace(binding(), action_kind=EvidenceActionKind.MANA_PAYMENT)
@@ -158,15 +186,16 @@ class EvidenceBindingTests(unittest.TestCase):
         )
 
     def test_requires_exact_official_clause_in_evaluation(self):
-        current = binding()
-        decision = RuleDecision(
-            DecisionStatus.LEGAL,
-            "not enough cited authority",
-            "総合ゲームルール Ver.1.55 601.1a",
-        )
-        self.assertIsNone(
-            _make_verified_rule_evaluation(current, decision, "adapter")
-        )
+        with _test_evaluator():
+            current = binding()
+            decision = RuleDecision(
+                DecisionStatus.LEGAL,
+                "not enough cited authority",
+                "総合ゲームルール Ver.1.55 601.1a",
+            )
+            self.assertIsNone(
+                _make_verified_rule_evaluation(current, decision, "adapter")
+            )
 
     def test_cost_provenance_fields_are_strict_and_unique(self):
         with self.assertRaises(ValueError):
@@ -240,15 +269,16 @@ class EvidenceBindingTests(unittest.TestCase):
             replace(binding(), action_kind="card_execution")
 
     def test_clause_match_uses_complete_tokens_not_substrings(self):
-        current = binding()
-        decision = RuleDecision(
-            DecisionStatus.LEGAL,
-            "incorrect clause token",
-            "総合ゲームルール Ver.1.55 1601.1a-1601.1g",
-        )
-        self.assertIsNone(
-            _make_verified_rule_evaluation(current, decision, "adapter")
-        )
+        with _test_evaluator():
+            current = binding()
+            decision = RuleDecision(
+                DecisionStatus.LEGAL,
+                "incorrect clause token",
+                "総合ゲームルール Ver.1.55 1601.1a-1601.1g",
+            )
+            self.assertIsNone(
+                _make_verified_rule_evaluation(current, decision, "adapter")
+            )
 
     def test_unknown_or_illegal_decision_cannot_mint(self):
         issuer = EvidenceIssuer()
@@ -279,47 +309,50 @@ class EvidenceIssuerTests(unittest.TestCase):
             RuleEvidence(binding(), 1, 1, "forged")
 
     def test_exact_binding_is_consumed_once(self):
-        issuer = EvidenceIssuer()
-        expected = binding()
-        receipt, issued = issuer.issue(verified_evaluation(expected))
-        self.assertIs(issued.status, DecisionStatus.LEGAL)
-        self.assertIsNotNone(receipt)
-        consumed = issuer.consume(receipt, expected)
-        self.assertIs(consumed.status, DecisionStatus.LEGAL)
-        replay = issuer.consume(receipt, expected)
-        self.assertIs(replay.status, DecisionStatus.UNKNOWN)
+        with _test_evaluator():
+            issuer = EvidenceIssuer()
+            expected = binding()
+            receipt, issued = issuer.issue(verified_evaluation(expected))
+            self.assertIs(issued.status, DecisionStatus.LEGAL)
+            self.assertIsNotNone(receipt)
+            consumed = issuer.consume(receipt, expected)
+            self.assertIs(consumed.status, DecisionStatus.LEGAL)
+            replay = issuer.consume(receipt, expected)
+            self.assertIs(replay.status, DecisionStatus.UNKNOWN)
 
     def test_mismatched_binding_does_not_consume_valid_receipt(self):
-        issuer = EvidenceIssuer()
-        expected = binding()
-        receipt, _ = issuer.issue(verified_evaluation(expected))
-        mismatches = (
-            replace(expected, game_id="another-game"),
-            replace(expected, state_revision=13),
-            replace(expected, player_id="p2"),
-            replace(expected, card_instance_id="different-card"),
-            replace(expected, execution_id="different-execution"),
-            replace(expected, event_id="different-event"),
-            replace(expected, action_kind=EvidenceActionKind.MANA_PAYMENT),
-            replace(expected, source_zone_id="other-zone"),
-            replace(expected, effective_face_id="other-face"),
-            replace(expected, effective_cost=3),
-            replace(expected, required_civilizations=("火",)),
-            replace(expected, applied_effect_ids=("different-effect",)),
-        )
-        for mismatch in mismatches:
-            with self.subTest(mismatch=mismatch):
-                result = issuer.consume(receipt, mismatch)
-                self.assertIs(result.status, DecisionStatus.UNKNOWN)
-        self.assertIs(issuer.consume(receipt, expected).status, DecisionStatus.LEGAL)
+        with _test_evaluator():
+            issuer = EvidenceIssuer()
+            expected = binding()
+            receipt, _ = issuer.issue(verified_evaluation(expected))
+            mismatches = (
+                replace(expected, game_id="another-game"),
+                replace(expected, state_revision=13),
+                replace(expected, player_id="p2"),
+                replace(expected, card_instance_id="different-card"),
+                replace(expected, execution_id="different-execution"),
+                replace(expected, event_id="different-event"),
+                replace(expected, action_kind=EvidenceActionKind.MANA_PAYMENT),
+                replace(expected, source_zone_id="other-zone"),
+                replace(expected, effective_face_id="other-face"),
+                replace(expected, effective_cost=3),
+                replace(expected, required_civilizations=("火",)),
+                replace(expected, applied_effect_ids=("different-effect",)),
+            )
+            for mismatch in mismatches:
+                with self.subTest(mismatch=mismatch):
+                    result = issuer.consume(receipt, mismatch)
+                    self.assertIs(result.status, DecisionStatus.UNKNOWN)
+            self.assertIs(issuer.consume(receipt, expected).status, DecisionStatus.LEGAL)
 
     def test_other_issuer_cannot_consume_receipt(self):
-        issuer = EvidenceIssuer()
-        other = EvidenceIssuer()
-        expected = binding()
-        receipt, _ = issuer.issue(verified_evaluation(expected))
-        self.assertIs(other.consume(receipt, expected).status, DecisionStatus.UNKNOWN)
-        self.assertIs(issuer.consume(receipt, expected).status, DecisionStatus.LEGAL)
+        with _test_evaluator():
+            issuer = EvidenceIssuer()
+            other = EvidenceIssuer()
+            expected = binding()
+            receipt, _ = issuer.issue(verified_evaluation(expected))
+            self.assertIs(other.consume(receipt, expected).status, DecisionStatus.UNKNOWN)
+            self.assertIs(issuer.consume(receipt, expected).status, DecisionStatus.LEGAL)
 
     def test_forged_or_unknown_receipt_fails_closed(self):
         issuer = EvidenceIssuer()
@@ -335,15 +368,16 @@ class EvidenceIssuerTests(unittest.TestCase):
         self.assertIs(decision.status, DecisionStatus.UNKNOWN)
 
     def test_concurrent_consumption_succeeds_exactly_once(self):
-        issuer = EvidenceIssuer()
-        expected = binding()
-        receipt, _ = issuer.issue(verified_evaluation(expected))
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            results = list(pool.map(lambda _: issuer.consume(receipt, expected), range(8)))
-        legal_count = sum(result.status is DecisionStatus.LEGAL for result in results)
-        unknown_count = sum(result.status is DecisionStatus.UNKNOWN for result in results)
-        self.assertEqual(legal_count, 1)
-        self.assertEqual(unknown_count, 7)
+        with _test_evaluator():
+            issuer = EvidenceIssuer()
+            expected = binding()
+            receipt, _ = issuer.issue(verified_evaluation(expected))
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                results = list(pool.map(lambda _: issuer.consume(receipt, expected), range(8)))
+            legal_count = sum(result.status is DecisionStatus.LEGAL for result in results)
+            unknown_count = sum(result.status is DecisionStatus.UNKNOWN for result in results)
+            self.assertEqual(legal_count, 1)
+            self.assertEqual(unknown_count, 7)
 
 
 if __name__ == "__main__":

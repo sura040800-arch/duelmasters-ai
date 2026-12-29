@@ -64,14 +64,11 @@ class EvidenceParticipant:
 
 # Closed authorization registry. Entries exist only for adapters whose rule
 # mapping has been reviewed. Other action kinds remain non-issuable (UNKNOWN).
-_AUDITED_EVALUATOR_RULES = {
-    "integration.card-execution": {
-        EvidenceActionKind.CARD_EXECUTION: frozenset({
-            "601.1a", "601.1b", "601.1c", "601.1d",
-            "601.1e", "601.1f", "601.1g",
-        }),
-    },
-}
+# No production evaluator is registered yet. The evidence issuer must
+# remain fail-closed until a trusted adapter derives its decision from the
+# authoritative rules and the live GameState. Test-only registrations are
+# scoped to individual unit tests and never exist in production.
+_AUDITED_EVALUATOR_RULES: dict[str, dict[EvidenceActionKind, frozenset[str]]] = {}
 
 _RULE_CLAUSE_TOKEN_RE = re.compile(
     r"(?<![A-Za-z0-9])\d+(?:\.\d+)*[a-z]?(?![A-Za-z0-9])"
