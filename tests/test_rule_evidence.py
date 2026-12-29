@@ -674,5 +674,53 @@ class EvidenceIssuerTests(unittest.TestCase):
             self.assertEqual(unknown_count, 7)
 
 
+    def test_multi_card_battle_and_shield_receipts_bind_every_ordered_identity_and_are_one_use(self):
+        for expected in (battle_binding(), shield_binding()):
+            with self.subTest(action_kind=expected.action_kind), _test_evaluator():
+                issuer = EvidenceIssuer()
+                receipt, issued = issuer.issue(verified_evaluation(expected))
+                self.assertIs(issued.status, DecisionStatus.LEGAL)
+                self.assertIsNotNone(receipt)
+
+                if expected.action_kind is EvidenceActionKind.BATTLE_COMMIT:
+                    changed_participant = replace(
+                        expected.participants[1], zone_id="different-battle-zone"
+                    )
+                    mismatches = (
+                        replace(
+                            expected,
+                            participants=(expected.participants[0], changed_participant),
+                        ),
+                        replace(expected, parent_event_id="different-parent-attack"),
+                    )
+                else:
+                    mismatches = (
+                        replace(
+                            expected,
+                            ordered_card_instance_ids=(
+                                "shield-1", "different-shield", "shield-3"
+                            ),
+                        ),
+                        replace(expected, batch_id="different-shield-batch"),
+                        replace(expected, parent_event_id="different-parent-attack"),
+                    )
+
+                for mismatch in mismatches:
+                    with self.subTest(mismatch=mismatch):
+                        self.assertIs(
+                            issuer.consume(receipt, mismatch).status,
+                            DecisionStatus.UNKNOWN,
+                        )
+
+                self.assertIs(
+                    issuer.consume(receipt, expected).status,
+                    DecisionStatus.LEGAL,
+                )
+                self.assertIs(
+                    issuer.consume(receipt, expected).status,
+                    DecisionStatus.UNKNOWN,
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
