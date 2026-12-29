@@ -307,5 +307,26 @@ class GameStateStructureTests(unittest.TestCase):
         self.assertIn("revision は 0 以上である必要があります", state.validate_structure())
 
 
+
+    def test_game_identity_is_unique_and_stable_across_revisions(self):
+        from dataclasses import replace
+
+        first = GameState(self.players, (), "p1")
+        second = GameState(self.players, (), "p1")
+        self.assertTrue(first.game_id)
+        self.assertNotEqual(first.game_id, second.game_id)
+        revised = replace(first, revision=first.revision + 1)
+        self.assertEqual(revised.game_id, first.game_id)
+
+    def test_explicit_game_identity_is_preserved_for_replay(self):
+        state = GameState(self.players, (), "p1", game_id="replay-game-001")
+        self.assertEqual(state.game_id, "replay-game-001")
+        self.assertEqual(state.validate_structure(), ())
+
+    def test_empty_game_identity_is_rejected(self):
+        state = GameState(self.players, (), "p1", game_id=" ")
+        self.assertIn("game_id は空でない文字列である必要があります",
+                      state.validate_structure())
+
 if __name__ == "__main__":
     unittest.main()
