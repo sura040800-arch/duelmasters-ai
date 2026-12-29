@@ -12,7 +12,7 @@ class BattleFlowTests(unittest.TestCase):
         self.assertIn("integration-owned, state/event-bound evidence issuer", battle_flow_module.__doc__)
 
     def start(self):
-        flow = BattleFlow()
+        flow = BattleFlow(attacker_id="attacker", defender_id="defender")
         flow, decision = flow.submit_before_battle_triggers(all_resolved=True)
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
         return flow
@@ -36,6 +36,25 @@ class BattleFlowTests(unittest.TestCase):
         flow, decision = flow.resolve_result_trigger(resolution_confirmed=True)
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
         return flow
+
+    def test_before_battle_requires_two_distinct_nonempty_participant_ids(self):
+        for flow in (
+            BattleFlow(),
+            BattleFlow(attacker_id="attacker", defender_id=""),
+            BattleFlow(attacker_id="", defender_id="defender"),
+            BattleFlow(attacker_id="same", defender_id="same"),
+            BattleFlow(attacker_id=1, defender_id="defender"),
+        ):
+            unchanged, decision = flow.submit_before_battle_triggers(all_resolved=True)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, flow)
+
+        valid = BattleFlow(attacker_id="attacker", defender_id="defender")
+        advanced, decision = valid.submit_before_battle_triggers(all_resolved=True)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(advanced.phase, BattlePhase.POWER_COMPARISON)
+        self.assertEqual(advanced.attacker_id, "attacker")
+        self.assertEqual(advanced.defender_id, "defender")
 
     def test_battle_requires_before_battle_triggers(self):
         flow = BattleFlow()
@@ -142,7 +161,7 @@ class BattleFlowTests(unittest.TestCase):
 
 
     def test_truthy_non_boolean_before_battle_evidence_fails_closed(self):
-        flow = BattleFlow()
+        flow = BattleFlow(attacker_id="attacker", defender_id="defender")
         for value in (1, "yes", None, False):
             unchanged, decision = flow.submit_before_battle_triggers(all_resolved=value)
             self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
