@@ -103,6 +103,27 @@ class EvidenceParticipant:
             raise ValueError("participant effective_face_id が不正です")
 
 
+@dataclass(frozen=True, slots=True)
+class EvidencePaymentSource:
+    """One physical mana card and the single civilization (if any) assigned to it.
+
+    Ver.1.55 112.2a: a multi-civilization mana card can satisfy only one
+    required civilization for a given payment; the evaluator must verify the
+    assigned civilization against the card's authoritative live characteristics.
+    """
+
+    card_instance_id: str
+    assigned_civilization: str | None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.card_instance_id, str) or not self.card_instance_id.strip():
+            raise ValueError("payment source card_instance_id は空でない文字列である必要があります")
+        if self.assigned_civilization is not None and self.assigned_civilization not in {
+            "光", "水", "闇", "火", "自然"
+        }:
+            raise ValueError("assigned_civilization は既知文明またはNoneである必要があります")
+
+
 # Closed authorization registry. Entries exist only for adapters whose rule
 # mapping has been reviewed. Other action kinds remain non-issuable (UNKNOWN).
 # No production evaluator is registered yet. The evidence issuer must
@@ -168,6 +189,9 @@ class EvidenceBinding:
     # Cost provenance is part of the same single-card execution receipt.
     effective_cost: int | None = None
     required_civilizations: tuple[str, ...] | None = None
+    # MANA_PAYMENT binds the exact mana zone and each physical source card.
+    payment_mana_zone_id: str | None = None
+    payment_sources: tuple[EvidencePaymentSource, ...] = ()
     applied_effect_ids: tuple[str, ...] = ()
     # Multi-card bindings are reserved for atomic combat and shield transitions.
     participants: tuple[EvidenceParticipant, ...] = ()
@@ -239,6 +263,33 @@ class EvidenceBinding:
                 or len(self.required_civilizations) != len(set(self.required_civilizations))
             ):
                 raise ValueError("required_civilizations は重複のない既知文明tupleである必要があります")
+        if self.action_kind is EvidenceActionKind.MANA_PAYMENT:
+            if not isinstance(self.payment_mana_zone_id, str) or not self.payment_mana_zone_id.strip():
+                raise ValueError("MANA_PAYMENT には空でない payment_mana_zone_id が必要です")
+            if not isinstance(self.payment_sources, tuple) or any(
+                type(source) is not EvidencePaymentSource for source in self.payment_sources
+            ):
+                raise ValueError("payment_sources は正規の EvidencePaymentSource tuple である必要があります")
+            for source in self.payment_sources:
+                try:
+                    EvidencePaymentSource.__post_init__(source)
+                except (AttributeError, TypeError, ValueError) as exc:
+                    raise ValueError("payment source の内部構造が不正です") from exc
+            source_ids = tuple(source.card_instance_id for source in self.payment_sources)
+            if len(source_ids) != len(set(source_ids)):
+                raise ValueError("同じ物理マナカードを複数回支払いに使用できません")
+            assigned = tuple(
+                source.assigned_civilization
+                for source in self.payment_sources
+                if source.assigned_civilization is not None
+            )
+            required = self.required_civilizations or ()
+            if len(assigned) != len(set(assigned)) or set(assigned) != set(required):
+                raise ValueError("必要文明はそれぞれ別の物理カード1枚に割り当てる必要があります")
+            if self.effective_cost and not self.payment_sources:
+                raise ValueError("正の実効コストに支払い元カードがありません")
+        elif self.payment_mana_zone_id is not None or self.payment_sources != ():
+            raise ValueError("MANA_PAYMENT 以外の証明にマナ支払い元を指定できません")
         if (
             not isinstance(self.applied_effect_ids, tuple)
             or any(not isinstance(x, str) or not x.strip() for x in self.applied_effect_ids)
