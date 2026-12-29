@@ -28,7 +28,7 @@ def declare_target_from_state(
     target_legality_verified: bool,
     battle_zone_id: str,
 ) -> AttackTargetResult:
-    """Check state-observable attack facts; caller acknowledgement is not proof."""
+    """Check observable facts, but never treat a caller boolean as rule evidence."""
     if declaration.phase.value != "declare_target" or not declaration.attacker_id:
         return AttackTargetResult(
             RuleDecision(DecisionStatus.UNKNOWN, "攻撃クリーチャーが選択されていません", SOURCE),
@@ -72,8 +72,11 @@ def declare_target_from_state(
                 RuleDecision(DecisionStatus.UNKNOWN, "攻撃先プレイヤーが対戦相手として特定できません", SOURCE),
                 declaration,
             )
-    next_declaration, decision = declaration.declare_target(
-        target_id, target_is_player=target_is_player,
-        target_legality_verified=True, attacker_tapped=True,
+
+    # State-observable checks do not establish all attack legality. Until the
+    # integration-owned audited attack evaluator issues typed, state/event-bound
+    # evidence, a caller's target_legality_verified=True cannot authorize DECLARED.
+    return AttackTargetResult(
+        RuleDecision(DecisionStatus.UNKNOWN, "正式な攻撃先合法性の評価証拠が未接続です", SOURCE),
+        declaration,
     )
-    return AttackTargetResult(decision, next_declaration)
