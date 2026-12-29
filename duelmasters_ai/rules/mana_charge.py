@@ -30,9 +30,9 @@ def perform_mana_charge(
 ) -> ManaChargeResult:
     """Move one selected card from hand to mana, immutably.
 
-    The caller supplies the card's whole-card civilization classification.
-    Unknown replacement/placement effects stop the operation. Every charged
-    card is inverted; multicolor cards are also tapped (rules 503.1, 405.1).
+    The current public arguments include caller-asserted card classification
+    and placement-effect completion flags. They are not trusted evidence and
+    therefore cannot authorize a production zone transition.
     """
     def result(status, reason):
         return ManaChargeResult(
@@ -48,7 +48,9 @@ def perform_mana_charge(
     if (not isinstance(player_id, str) or not player_id.strip()
             or not isinstance(card_instance_id, str) or not card_instance_id.strip()):
         return result(DecisionStatus.UNKNOWN, "プレイヤーまたはカード識別情報が不正です")
-    if charges_already_made < 0 or allowed_charges_this_step < 0:
+    if (not isinstance(charges_already_made, int)
+            or not isinstance(allowed_charges_this_step, int)
+            or charges_already_made < 0 or allowed_charges_this_step < 0):
         return result(DecisionStatus.UNKNOWN, "マナチャージ回数が不正です")
     if charges_already_made >= allowed_charges_this_step:
         return result(DecisionStatus.ILLEGAL, "このステップで可能なマナチャージ回数を超えています")
@@ -70,22 +72,10 @@ def perform_mana_charge(
     if len(matches) != 1:
         return result(DecisionStatus.ILLEGAL, "選択したカードが手札に1枚存在しません")
 
-    card = matches[0]
-    moved_card = replace(card, tapped=is_multicolor_card, physical_orientation="inverted")
-    new_hand = replace(
-        hand, cards=tuple(item for item in hand.cards if item.instance_id != card_instance_id)
-    )
-    new_mana = replace(mana, cards=mana.cards + (moved_card,))
-    new_zones = tuple(new_hand if z.zone_id == hand_zone_id else
-                      new_mana if z.zone_id == mana_zone_id else z
-                      for z in game_state.zones)
-    updated = replace(game_state, zones=new_zones, revision=game_state.revision + 1)
-    updated_errors = updated.validate_structure()
-    if updated_errors:
-        return result(DecisionStatus.UNKNOWN, "移動後のゲーム状態が不整合: " + "; ".join(updated_errors))
-    return ManaChargeResult(
-        RuleDecision(DecisionStatus.LEGAL,
-                     "手札からマナゾーンへ1枚移動。多色カードはタップ状態、単色・無色カードはアンタップ状態で配置",
-                     "総合ゲームルール Ver.1.55 503.1-503.2, 105.1-105.4a, 106.2"),
-        updated,
+    # No production MANA_CHARGE evaluator/action/clause is registered with the
+    # shared EvidenceIssuer yet. A caller bool is not a substitute for that
+    # typed, state-bound, one-use evidence; stop before any state mutation.
+    return result(
+        DecisionStatus.UNKNOWN,
+        "共有EvidenceIssuerの監査済みMANA_CHARGE証拠が未接続のため、カード分類・配置効果の自己申告では移動できません",
     )
