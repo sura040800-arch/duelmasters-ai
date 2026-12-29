@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game.state import CardInstance, GameState, PlayerState, ZoneState
+from duelmasters_ai.game.state import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
 from duelmasters_ai.rules.attack_target_action import declare_target_from_state
 from duelmasters_ai.rules.attack_declaration import AttackDeclaration, AttackPhase
 from duelmasters_ai.rules.status import DecisionStatus
@@ -11,12 +11,12 @@ class AttackTargetActionTests(unittest.TestCase):
         self.flow, _ = AttackDeclaration().select_attacker("a", eligibility_verified=True)
         self.untapped = GameState(
             (PlayerState("p1"), PlayerState("p2")),
-            (ZoneState("battle", (CardInstance("a", "creature", "p1"),), "p1"),),
+            (ZoneState("battle", (CardInstance("a", "creature", "p1"),), "p1", ZoneKind.BATTLE),),
             "p1",
         )
         self.tapped = GameState(
             self.untapped.players,
-            (ZoneState("battle", (CardInstance("a", "creature", "p1", True),), "p1"),),
+            (ZoneState("battle", (CardInstance("a", "creature", "p1", True),), "p1", ZoneKind.BATTLE),),
             "p1", 1,
         )
 
@@ -28,6 +28,21 @@ class AttackTargetActionTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
         self.assertEqual(result.declaration.phase, AttackPhase.DECLARED)
         self.assertEqual(result.declaration.target_id, "p2")
+
+    def test_attacker_must_be_in_verified_battle_zone(self):
+        for kind in (ZoneKind.HAND, None):
+            with self.subTest(kind=kind):
+                state = GameState(
+                    self.tapped.players,
+                    (ZoneState("not-battle", (CardInstance("a", "creature", "p1", True),), "p1", kind),),
+                    "p1", 1,
+                )
+                result = declare_target_from_state(
+                    state, self.flow, target_id="p2", target_is_player=True,
+                    target_legality_verified=True, battle_zone_id="not-battle",
+                )
+                self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(result.declaration, self.flow)
 
     def test_caller_cannot_claim_attacker_tapped_when_state_says_untapped(self):
         result = declare_target_from_state(
