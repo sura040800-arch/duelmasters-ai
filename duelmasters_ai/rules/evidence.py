@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 import re
 from threading import Lock
+from types import MappingProxyType
 
 from .status import DecisionStatus, RuleDecision
 
@@ -68,7 +69,7 @@ class EvidenceParticipant:
 # remain fail-closed until a trusted adapter derives its decision from the
 # authoritative rules and the live GameState. Test-only registrations are
 # scoped to individual unit tests and never exist in production.
-_AUDITED_EVALUATOR_RULES: dict[str, dict[EvidenceActionKind, frozenset[str]]] = {}
+_AUDITED_EVALUATOR_RULES = MappingProxyType({})
 
 _RULE_CLAUSE_TOKEN_RE = re.compile(
     r"(?<![A-Za-z0-9])\d+(?:\.\d+)*[a-z]?(?![A-Za-z0-9])"
