@@ -22,6 +22,30 @@ class ShieldBreakTests(unittest.TestCase):
         self.assertEqual(decision.status, DecisionStatus.LEGAL)
         self.assertEqual(flow.phase, ShieldBreakPhase.PRE_BREAK_TRIGGERS)
 
+    def test_direct_attack_rejects_truthy_non_boolean_and_bool_count(self):
+        for target, verified, count in ((1, True, 0), (True, 1, 0), (True, True, True), (True, True, -1)):
+            with self.subTest(target=target, verified=verified, count=count):
+                flow = ShieldBreakFlow()
+                unchanged, decision = flow.check_direct_attack(
+                    attack_target_unchanged=target,
+                    defender_shield_count_verified=verified,
+                    defender_shield_count=count,
+                )
+                self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
+
+    def test_choose_breaker_rejects_malformed_count_and_shield_ids(self):
+        flow, _ = ShieldBreakFlow().check_direct_attack(
+            attack_target_unchanged=True, defender_shield_count_verified=True,
+            defender_shield_count=2)
+        for count, ids in ((True, ("s1",)), (1, ["s1"]), (1, ("",)), (1, (1,))):
+            with self.subTest(count=count, ids=ids):
+                unchanged, decision = flow.choose_breaker(
+                    breaker_abilities_verified=True, chosen_break_count=count,
+                    shield_ids=ids, shield_selection_verified=True)
+                self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
+
     def test_duplicate_shield_selection_rejected(self):
         flow, _ = ShieldBreakFlow().check_direct_attack(
             attack_target_unchanged=True, defender_shield_count_verified=True,
