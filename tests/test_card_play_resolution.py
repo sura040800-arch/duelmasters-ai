@@ -10,91 +10,55 @@ class BasicCardPlayResolutionTests(unittest.TestCase):
         self.state = GameState(
             (PlayerState("p1"), PlayerState("p2")),
             (
-                ZoneState("stack", (CardInstance("c1", "def1", "p1"),), "p1", kind=ZoneKind.HAND),
+                ZoneState("hand", (CardInstance("c1", "def1", "p1"),), "p1", kind=ZoneKind.HAND),
                 ZoneState("battle", (), None, kind=ZoneKind.BATTLE),
                 ZoneState("graveyard", (), "p1", kind=ZoneKind.GRAVEYARD),
             ),
             "p1",
         )
 
-    def resolve(self, **kwargs):
+    def resolve(self, **overrides):
         args = dict(
             card_kind="creature", card_kind_checked=True,
-            player_id="p1", card_instance_id="c1", source_zone_id="stack",
+            player_id="p1", card_instance_id="c1", source_zone_id="hand",
             battle_zone_id="battle", graveyard_zone_id="graveyard",
-            summon_completed=True, spell_text_processed_in_order=False,
+            summon_completed=True, spell_text_processed_in_order=True,
             replacement_effects_checked=True,
             movement_authorization_checked=True, movement_authorized=True,
             creature_enters_tapped=False,
         )
-        args.update(kwargs)
+        args.update(overrides)
         return resolve_basic_card_play(self.state, **args)
 
-    def test_creature_enters_battle_zone(self):
-        result = self.resolve()
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(result.result.game_state.zones[1].cards[0].instance_id, "c1")
-
-    def test_creature_entry_phase_is_explicit(self):
-        result = self.resolve(summon_completed=False)
-        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+    def assert_unchanged(self, result):
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.result)
+        self.assertIsNotNone(self.state.zones[0].cards[0])
+        self.assertEqual(self.state.zones[0].cards[0].instance_id, "c1")
+        self.assertEqual(self.state.zones[1].cards, ())
+        self.assertEqual(self.state.zones[2].cards, ())
         self.assertEqual(result.result, None)
 
-    def test_spell_is_sent_to_graveyard_after_text_processing(self):
-        result = self.resolve(
+    def test_forged_positive_flags_cannot_move_creature(self):
+        self.assert_unchanged(self.resolve())
+
+    def test_forged_positive_flags_cannot_move_spell(self):
+        self.assert_unchanged(self.resolve(
             card_kind="spell", summon_completed=False,
             spell_text_processed_in_order=True,
-        )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(result.result.game_state.zones[2].cards[0].instance_id, "c1")
+        ))
 
-    def test_spell_cannot_move_before_text_processing(self):
-        result = self.resolve(card_kind="spell", summon_completed=False)
-        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+    def test_caller_claimed_no_movement_authority_is_not_a_rule_finding(self):
+        self.assert_unchanged(self.resolve(movement_authorized=False))
 
-    def test_unverified_destination_zone_kind_returns_unknown(self):
-        from duelmasters_ai.game import ZoneKind
-        wrong = GameState(
-            self.state.players,
-            (
-                self.state.zones[0],
-                ZoneState("battle", (), None, kind=ZoneKind.HAND),
-                self.state.zones[2],
-            ),
-            "p1",
-        )
-        args = dict(
-            card_kind="creature", card_kind_checked=True,
-            player_id="p1", card_instance_id="c1", source_zone_id="stack",
-            battle_zone_id="battle", graveyard_zone_id="graveyard",
-            summon_completed=True, spell_text_processed_in_order=False,
-            replacement_effects_checked=True,
-            movement_authorization_checked=True, movement_authorized=True,
-            creature_enters_tapped=False,
-        )
-        result = resolve_basic_card_play(wrong, **args)
-        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertIsNone(result.result)
+    def test_unchecked_replacement_effects_do_not_move(self):
+        self.assert_unchanged(self.resolve(replacement_effects_checked=False))
 
-    def test_unverified_type_returns_unknown(self):
-        result = self.resolve(card_kind_checked=False)
-        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+    def test_unknown_card_kind_does_not_move(self):
+        self.assert_unchanged(self.resolve(card_kind="twin_pact"))
 
-    def test_unsupported_type_returns_unknown(self):
-        result = self.resolve(card_kind="twin_pact")
-        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
-
-    def test_unchecked_replacement_effects_return_unknown(self):
-        result = self.resolve(replacement_effects_checked=False)
-        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
-
-    def test_unauthorized_move_is_rejected(self):
-        result = self.resolve(movement_authorized=False)
-        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
-
-    def test_creature_entry_tapped_state_is_explicit(self):
-        result = self.resolve(creature_enters_tapped=True)
-        self.assertTrue(result.result.game_state.zones[1].cards[0].tapped)
+    def test_caller_claimed_completion_cannot_authorize_tapped_entry(self):
+        self.assert_unchanged(self.resolve(creature_enters_tapped=True))
 
 
 if __name__ == "__main__":
