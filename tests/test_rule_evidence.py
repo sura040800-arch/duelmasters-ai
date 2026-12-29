@@ -611,6 +611,23 @@ class EvidenceBindingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             replace(valid, card_instance_id="different-attacker")
 
+    def test_battle_binding_accepts_attacked_creature_as_defender_not_blocker(self):
+        valid = battle_binding()
+        defender = replace(valid.participants[1], role=EvidenceParticipantRole.DEFENDER)
+        defended_battle = replace(valid, participants=(valid.participants[0], defender))
+        self.assertEqual(
+            tuple(p.role for p in defended_battle.participants),
+            (EvidenceParticipantRole.ATTACKER, EvidenceParticipantRole.DEFENDER),
+        )
+        with self.assertRaises(ValueError):
+            replace(
+                valid,
+                participants=(
+                    valid.participants[0],
+                    replace(valid.participants[1], role=EvidenceParticipantRole.ATTACKER),
+                ),
+            )
+
     def test_shield_binding_requires_complete_ordered_unique_batch(self):
         valid = shield_binding()
         self.assertEqual(valid.ordered_card_instance_ids, ("shield-1", "shield-2", "shield-3"))
