@@ -38,6 +38,7 @@ class EvidenceActionKind(str, Enum):
 class EvidenceParticipantRole(str, Enum):
     ATTACKER = "attacker"
     BLOCKER = "blocker"
+    DEFENDER = "defender"
 
 
 class EvidencePlacementOutcome(str, Enum):
@@ -361,7 +362,10 @@ class EvidenceBinding:
             roles = tuple(p.role for p in self.participants)
             participant_ids = tuple(p.card_instance_id for p in self.participants)
             if (
-                roles != (EvidenceParticipantRole.ATTACKER, EvidenceParticipantRole.BLOCKER)
+                roles not in (
+                    (EvidenceParticipantRole.ATTACKER, EvidenceParticipantRole.BLOCKER),
+                    (EvidenceParticipantRole.ATTACKER, EvidenceParticipantRole.DEFENDER),
+                )
                 or len(set(participant_ids)) != 2
                 or self.participants[0].player_id != self.player_id
                 or self.participants[1].player_id == self.player_id
@@ -370,7 +374,7 @@ class EvidenceBinding:
                 or self.batch_id is not None
                 or self.ordered_card_instance_ids != ()
             ):
-                raise ValueError("BATTLE_COMMIT には攻撃者・ブロッカーの順序付き2参加者が必要です")
+                raise ValueError("BATTLE_COMMIT には攻撃者とブロッカーまたは攻撃対象クリーチャーの順序付き2参加者が必要です")
         elif self.action_kind is EvidenceActionKind.SHIELD_MOVE:
             ids = self.ordered_card_instance_ids
             if (
