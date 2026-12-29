@@ -16,6 +16,8 @@ class BasicCardPlayResolutionTests(unittest.TestCase):
             ),
             "p1",
         )
+        self.original_revision = self.state.revision
+        self.original_zones = self.state.zones
 
     def resolve(self, **overrides):
         args = dict(
@@ -33,11 +35,11 @@ class BasicCardPlayResolutionTests(unittest.TestCase):
     def assert_unchanged(self, result):
         self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertIsNone(result.result)
-        self.assertIsNotNone(self.state.zones[0].cards[0])
+        self.assertEqual(self.state.revision, self.original_revision)
+        self.assertIs(self.state.zones, self.original_zones)
         self.assertEqual(self.state.zones[0].cards[0].instance_id, "c1")
         self.assertEqual(self.state.zones[1].cards, ())
         self.assertEqual(self.state.zones[2].cards, ())
-        self.assertEqual(result.result, None)
 
     def test_forged_positive_flags_cannot_move_creature(self):
         self.assert_unchanged(self.resolve())
