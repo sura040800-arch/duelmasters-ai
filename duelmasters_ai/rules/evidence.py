@@ -118,9 +118,10 @@ class EvidencePaymentSource:
     def __post_init__(self) -> None:
         if not isinstance(self.card_instance_id, str) or not self.card_instance_id.strip():
             raise ValueError("payment source card_instance_id は空でない文字列である必要があります")
-        if self.assigned_civilization is not None and self.assigned_civilization not in {
-            "光", "水", "闇", "火", "自然"
-        }:
+        if self.assigned_civilization is not None and (
+            not isinstance(self.assigned_civilization, str)
+            or self.assigned_civilization not in {"光", "水", "闇", "火", "自然"}
+        ):
             raise ValueError("assigned_civilization は既知文明またはNoneである必要があります")
 
 
