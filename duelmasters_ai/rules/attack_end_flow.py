@@ -71,6 +71,10 @@ class AttackEndFlow:
     def finish_effect(self, effect_id: str, *, resolution_confirmed: bool,
                       newly_triggered_turn_ids: tuple[str, ...] = (),
                       newly_triggered_non_turn_ids: tuple[str, ...] = ()):
+        if (self.phase not in (AttackEndPhase.RESOLVE_TURN_PLAYER,
+                                AttackEndPhase.RESOLVE_NON_TURN_PLAYER)
+                or self.resolving_id is None):
+            return self, _unknown("攻撃終了時能力の解決中状態ではありません")
         if self.resolving_id != effect_id:
             return self, _unknown("解決中の効果IDと一致しません")
         if type(resolution_confirmed) is not bool or resolution_confirmed is not True:
