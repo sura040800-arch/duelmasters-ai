@@ -40,6 +40,11 @@ class EvidenceParticipantRole(str, Enum):
     BLOCKER = "blocker"
 
 
+class EvidencePlacementOutcome(str, Enum):
+    NO_REPLACEMENT = "no_replacement"
+    REPLACEMENT_APPLIED = "replacement_applied"
+
+
 class EvidenceTargetKind(str, Enum):
     PLAYER = "player"
     CARD_INSTANCE = "card_instance"
@@ -193,6 +198,11 @@ class EvidenceBinding:
     # MANA_PAYMENT binds the exact mana zone and each physical source card.
     payment_mana_zone_id: str | None = None
     payment_sources: tuple[EvidencePaymentSource, ...] = ()
+    # MANA_CHARGE binds the actual destination and resolved placement facts.
+    destination_zone_id: str | None = None
+    whole_card_civilizations: tuple[str, ...] | None = None
+    placement_outcome: EvidencePlacementOutcome | None = None
+    placement_effect_ids: tuple[str, ...] = ()
     applied_effect_ids: tuple[str, ...] = ()
     # Multi-card bindings are reserved for atomic combat and shield transitions.
     participants: tuple[EvidenceParticipant, ...] = ()
@@ -264,6 +274,46 @@ class EvidenceBinding:
                 or len(self.required_civilizations) != len(set(self.required_civilizations))
             ):
                 raise ValueError("required_civilizations は重複のない既知文明tupleである必要があります")
+        if self.action_kind is EvidenceActionKind.MANA_CHARGE:
+            if (
+                not isinstance(self.destination_zone_id, str)
+                or not self.destination_zone_id.strip()
+                or self.destination_zone_id == self.source_zone_id
+            ):
+                raise ValueError("MANA_CHARGE にはsourceと異なるdestination zoneが必要です")
+            valid_civilizations = {"光", "水", "闇", "火", "自然"}
+            if (
+                not isinstance(self.whole_card_civilizations, tuple)
+                or any(not isinstance(c, str) or c not in valid_civilizations
+                       for c in self.whole_card_civilizations)
+                or len(self.whole_card_civilizations)
+                   != len(set(self.whole_card_civilizations))
+            ):
+                raise ValueError("MANA_CHARGE には重複のないカード全体の文明tupleが必要です")
+            if not isinstance(self.placement_outcome, EvidencePlacementOutcome):
+                raise ValueError("MANA_CHARGE には型付きplacement outcomeが必要です")
+            if (
+                not isinstance(self.placement_effect_ids, tuple)
+                or any(not isinstance(x, str) or not x.strip()
+                       for x in self.placement_effect_ids)
+                or len(self.placement_effect_ids) != len(set(self.placement_effect_ids))
+            ):
+                raise ValueError("placement_effect_ids は重複のないeffect ID tupleが必要です")
+            if (
+                self.placement_outcome is EvidencePlacementOutcome.NO_REPLACEMENT
+                and self.placement_effect_ids
+            ) or (
+                self.placement_outcome is EvidencePlacementOutcome.REPLACEMENT_APPLIED
+                and not self.placement_effect_ids
+            ):
+                raise ValueError("placement outcomeと適用済み置換効果IDが一致しません")
+        elif (
+            self.destination_zone_id is not None
+            or self.whole_card_civilizations is not None
+            or self.placement_outcome is not None
+            or self.placement_effect_ids != ()
+        ):
+            raise ValueError("MANA_CHARGE以外の証明にチャージ配置情報を指定できません")
         if self.action_kind is EvidenceActionKind.MANA_PAYMENT:
             if not isinstance(self.payment_mana_zone_id, str) or not self.payment_mana_zone_id.strip():
                 raise ValueError("MANA_PAYMENT には空でない payment_mana_zone_id が必要です")
