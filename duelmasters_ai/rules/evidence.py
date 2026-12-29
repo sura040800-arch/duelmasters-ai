@@ -201,8 +201,12 @@ class EvidenceBinding:
         elif self.parent_event_id is not None:
             raise ValueError("攻撃に属さない操作に parent_event_id を指定できません")
         if self.action_kind is EvidenceActionKind.ATTACK_DECLARATION:
-            if not isinstance(self.attack_target, EvidenceTarget):
-                raise ValueError("ATTACK_DECLARATION には型付き攻撃先IDが必要です")
+            if type(self.attack_target) is not EvidenceTarget:
+                raise ValueError("ATTACK_DECLARATION には正規の型付き攻撃先IDが必要です")
+            try:
+                EvidenceTarget.__post_init__(self.attack_target)
+            except (AttributeError, TypeError, ValueError) as exc:
+                raise ValueError("attack_target の内部構造が不正です") from exc
         elif self.attack_target is not None:
             raise ValueError("攻撃宣言以外の操作に attack_target を指定できません")
         if self.effective_face_id is not None and (
@@ -243,9 +247,14 @@ class EvidenceBinding:
             raise ValueError("applied_effect_ids は重複のない空でないIDのtupleである必要があります")
         if (
             not isinstance(self.participants, tuple)
-            or any(not isinstance(p, EvidenceParticipant) for p in self.participants)
+            or any(type(p) is not EvidenceParticipant for p in self.participants)
         ):
-            raise ValueError("participants は EvidenceParticipant のtupleである必要があります")
+            raise ValueError("participants は正規の EvidenceParticipant のtupleである必要があります")
+        for participant in self.participants:
+            try:
+                EvidenceParticipant.__post_init__(participant)
+            except (AttributeError, TypeError, ValueError) as exc:
+                raise ValueError("participant の内部構造が不正です") from exc
         if self.action_kind is EvidenceActionKind.BATTLE_COMMIT:
             roles = tuple(p.role for p in self.participants)
             participant_ids = tuple(p.card_instance_id for p in self.participants)
