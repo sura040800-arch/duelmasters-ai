@@ -40,11 +40,6 @@ def commit_processed_draw_to_hand(
     def stop(status, reason):
         return DrawCommitResult(RuleDecision(status, reason, SOURCE), game_state, draw_process)
 
-    # A caller-created DrawProcess and internally supplied True flags are not
-    # trusted provenance. Keep the physical card and state untouched until the
-    # shared audited draw/movement evidence issuer is connected.
-    return stop(DecisionStatus.UNKNOWN, "正規のドロー処理・ゾーン移動認証が未接続です")
-
     if game_state.validate_structure():
         return stop(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しています")
     if draw_process.phase is not DrawPhase.ADD_TO_HAND:
@@ -63,6 +58,12 @@ def commit_processed_draw_to_hand(
         return stop(DecisionStatus.UNKNOWN, "山札から手札への移動であることを公式ゾーン種別で確認できません")
     if deck.owner_id != draw_process.player_id or hand.owner_id != draw_process.player_id:
         return stop(DecisionStatus.ILLEGAL, "ドローするプレイヤー自身の山札・手札ではありません")
+
+    # A caller-created DrawProcess and internally supplied True flags are not
+    # trusted provenance. Keep the physical card and state untouched until the
+    # shared audited draw/movement evidence issuer is connected.
+    return stop(DecisionStatus.UNKNOWN, "正規のドロー処理・ゾーン移動認証が未接続です")
+
     if not deck.cards or deck.cards[0].instance_id != top_card_instance_id:
         return stop(DecisionStatus.UNKNOWN, "指定カードが山札の一番上であることを確認できません")
 
