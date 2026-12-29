@@ -84,13 +84,15 @@ class MovementStatePreservationTests(unittest.TestCase):
             replacement_and_prevention_checked=True,
             draw_triggers_checked_and_resolved=True,
         )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
         self.assertEqual(result.game_state.compositions, self.state.compositions)
         self.assertEqual(result.game_state.aura_attachments, self.state.aura_attachments)
-        moved = next(card for zone in result.game_state.zones
-                     for card in zone.cards if card.instance_id == "deck-card")
-        self.assertEqual(moved.physical_orientation, "inverted")
-        self.assertEqual(moved.current_face_id, "lower-face")
+        self.assertEqual(self.state.zones[2].cards, (self.deck_card,))
+        self.assertEqual(self.state.zones[0].cards, (self.hand_card,))
+        self.assertEqual(self.state.revision, 0)
+        self.assertEqual(self.deck_card.physical_orientation, "inverted")
+        self.assertEqual(self.deck_card.current_face_id, "lower-face")
 
 
 if __name__ == "__main__":
