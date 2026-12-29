@@ -10,6 +10,7 @@ from duelmasters_ai.rules.evidence import (
     EvidenceIssuer,
     EvidenceParticipant,
     EvidenceParticipantRole,
+    EvidencePaymentSource,
     EvidenceTarget,
     EvidenceTargetKind,
     RuleEvidence,
@@ -40,6 +41,25 @@ def binding():
     )
 
 
+def payment_binding():
+    return replace(
+        binding(),
+        action_kind=EvidenceActionKind.MANA_PAYMENT,
+        rule_clauses=(
+            "105.3", "105.4a", "107.2",
+            "112.2a", "112.2b", "112.2c",
+            "601.1a", "601.1g",
+        ),
+        required_civilizations=("光", "水"),
+        payment_mana_zone_id="p1-mana",
+        payment_sources=(
+            EvidencePaymentSource("mana-light", "光"),
+            EvidencePaymentSource("mana-water", "水"),
+            EvidencePaymentSource("mana-generic", None),
+        ),
+    )
+
+
 def verified_evaluation(value=None):
     current = value or binding()
     decision = RuleDecision(
@@ -61,6 +81,11 @@ def _test_evaluator():
                 EvidenceActionKind.CARD_EXECUTION: frozenset({
                     "601.1a", "601.1b", "601.1c", "601.1d",
                     "601.1e", "601.1f", "601.1g",
+                }),
+                EvidenceActionKind.MANA_PAYMENT: frozenset({
+                    "105.3", "105.4a", "107.2",
+                    "112.2a", "112.2b", "112.2c",
+                    "601.1a", "601.1g",
                 }),
                 EvidenceActionKind.ATTACK_DECLARATION: frozenset({
                     "506.1a", "506.1b", "506.1c", "506.1d", "506.1e",
@@ -127,6 +152,96 @@ def forge_dataclass(instance, **overrides):
 
 
 class EvidenceBindingTests(unittest.TestCase):
+    def test_mana_payment_binds_exact_zone_and_physical_sources(self):
+        expected = payment_binding()
+        self.assertEqual(expected.payment_mana_zone_id, "p1-mana")
+        self.assertEqual(
+            tuple(source.card_instance_id for source in expected.payment_sources),
+            ("mana-light", "mana-water", "mana-generic"),
+        )
+        with _test_evaluator():
+            issuer = EvidenceIssuer()
+            receipt, issued = issuer.issue(verified_evaluation(expected))
+            self.assertIs(issued.status, DecisionStatus.LEGAL)
+            self.assertIsNotNone(receipt)
+            mismatches = (
+                replace(expected, payment_mana_zone_id="other-mana-zone"),
+                replace(expected, payment_sources=(
+                    EvidencePaymentSource("other-light-card", "光"),
+                    expected.payment_sources[1],
+                    expected.payment_sources[2],
+                )),
+                replace(expected, payment_sources=(
+                    expected.payment_sources[0],
+                    EvidencePaymentSource("mana-water", "闇"),
+                    expected.payment_sources[2],
+                )),
+            )
+            for mismatch in mismatches:
+                self.assertIs(
+                    issuer.consume(receipt, mismatch).status,
+                    DecisionStatus.UNKNOWN,
+                )
+            self.assertIs(
+                issuer.consume(receipt, expected).status,
+                DecisionStatus.LEGAL,
+            )
+            self.assertIs(
+                issuer.consume(receipt, expected).status,
+                DecisionStatus.UNKNOWN,
+            )
+
+    def test_mana_payment_rejects_duplicate_or_incomplete_sources(self):
+        valid = payment_binding()
+        with self.assertRaises(ValueError):
+            replace(valid, payment_sources=(
+                valid.payment_sources[0],
+                valid.payment_sources[0],
+                valid.payment_sources[2],
+            ))
+        with self.assertRaises(ValueError):
+            replace(valid, payment_sources=(
+                EvidencePaymentSource("mana-light", "光"),
+                EvidencePaymentSource("mana-generic", None),
+            ))
+        with self.assertRaises(ValueError):
+            replace(valid, payment_sources=(
+                EvidencePaymentSource("mana-light", "光"),
+                EvidencePaymentSource("mana-water", "光"),
+                valid.payment_sources[2],
+            ))
+        with self.assertRaises(ValueError):
+            replace(valid, payment_mana_zone_id="")
+
+    def test_payment_source_is_revalidated_when_nested_object_is_forged(self):
+        valid = payment_binding()
+        forged_source = forge_dataclass(
+            valid.payment_sources[0], assigned_civilization="invalid"
+        )
+        forged = forge_dataclass(
+            valid,
+            payment_sources=(forged_source, *valid.payment_sources[1:]),
+        )
+        decision = RuleDecision(
+            DecisionStatus.LEGAL,
+            "test",
+            "総合ゲームルール Ver.1.55 " + " ".join(valid.rule_clauses),
+        )
+        with _test_evaluator():
+            self.assertIsNone(
+                _make_verified_rule_evaluation(
+                    forged, decision, "test-only.evidence-ledger"
+                )
+            )
+
+    def test_non_payment_action_cannot_carry_payment_sources(self):
+        with self.assertRaises(ValueError):
+            replace(
+                binding(),
+                payment_mana_zone_id="p1-mana",
+                payment_sources=(EvidencePaymentSource("mana-1", None),),
+            )
+
     def test_combat_and_shield_receipts_require_distinct_parent_attack_event(self):
         for candidate in (battle_binding(), shield_binding()):
             self.assertTrue(candidate.parent_event_id)
