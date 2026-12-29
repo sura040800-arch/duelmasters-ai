@@ -4,8 +4,9 @@ These types store observations only. They do not decide whether a move is legal,
 how an effect resolves, or what the official zone/step ordering is.
 Those decisions belong to versioned, verified rules modules.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
+from uuid import uuid4
 
 
 @dataclass(frozen=True)
@@ -128,6 +129,9 @@ class GameState:
     crossgear_attachments: tuple[CrossgearAttachment, ...] = ()
     castle_fortifications: tuple[CastleFortification, ...] = ()
     weapon_attachments: tuple[WeaponAttachment, ...] = ()
+    # Stable identity for this game across immutable state revisions. Replay/import
+    # callers must persist and restore this value rather than minting a new game.
+    game_id: str = field(default_factory=lambda: uuid4().hex)
 
     def validate_structure(self) -> tuple[str, ...]:
         """Return structural errors; an empty tuple means structurally consistent.
@@ -136,6 +140,8 @@ class GameState:
         rather than trusted or allowed to raise during validation.
         """
         errors: list[str] = []
+        if not isinstance(self.game_id, str) or not self.game_id.strip():
+            errors.append("game_id は空でない文字列である必要があります")
         if not isinstance(self.players, tuple):
             errors.append("players は tuple である必要があります")
             players: tuple = ()
