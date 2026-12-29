@@ -24,41 +24,43 @@ class ManaChargeMovementTests(unittest.TestCase):
             allowed_charges_this_step=1, placement_effects_checked=True,
         )
 
-    def test_single_color_card_moves_to_mana_untapped(self):
+    def test_caller_multicolor_boolean_cannot_authorize_single_color_charge(self):
         result = perform_mana_charge(self.state, **self.args, is_multicolor_card=False)
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        hand = next(z for z in result.game_state.zones if z.zone_id == "hand-p1")
-        mana = next(z for z in result.game_state.zones if z.zone_id == "mana-p1")
-        self.assertEqual(hand.cards, ())
-        self.assertEqual(len(mana.cards), 1)
-        self.assertFalse(mana.cards[0].tapped)
-        self.assertEqual(mana.cards[0].physical_orientation, "inverted")
-        self.assertEqual(result.game_state.revision, 1)
-        self.assertEqual(len(self.state.zones[0].cards), 1)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.game_state.revision, self.state.revision)
+        self.assertEqual(result.game_state.zones, self.state.zones)
 
-    def test_multicolor_card_moves_to_mana_tapped(self):
+    def test_caller_multicolor_boolean_cannot_authorize_multicolor_charge(self):
         result = perform_mana_charge(self.state, **self.args, is_multicolor_card=True)
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        mana = next(z for z in result.game_state.zones if z.zone_id == "mana-p1")
-        self.assertTrue(mana.cards[0].tapped)
-        self.assertEqual(mana.cards[0].physical_orientation, "inverted")
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.game_state.revision, self.state.revision)
+        self.assertEqual(result.game_state.zones, self.state.zones)
 
     def test_unchecked_placement_effects_stop_without_mutation(self):
-        args = dict(self.args, placement_effects_checked=False)
-        result = perform_mana_charge(self.state, **args, is_multicolor_card=False)
+        result = perform_mana_charge(
+            self.state, **dict(self.args, placement_effects_checked=False),
+            is_multicolor_card=False
+        )
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(result.game_state, self.state)
+        self.assertIs(result.game_state, self.state)
 
     def test_charge_limit_is_enforced(self):
-        args = dict(self.args, charges_already_made=1)
-        result = perform_mana_charge(self.state, **args, is_multicolor_card=False)
+        result = perform_mana_charge(
+            self.state, **dict(self.args, charges_already_made=1),
+            is_multicolor_card=False
+        )
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
-        self.assertEqual(result.game_state, self.state)
+        self.assertIs(result.game_state, self.state)
 
     def test_cannot_charge_from_opponent_hand(self):
-        args = dict(self.args, hand_zone_id="hand-p2")
-        result = perform_mana_charge(self.state, **args, is_multicolor_card=False)
+        result = perform_mana_charge(
+            self.state, **dict(self.args, hand_zone_id="hand-p2"),
+            is_multicolor_card=False
+        )
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertIs(result.game_state, self.state)
 
     def test_unverified_zone_kinds_stop_without_mutation(self):
         unverified = GameState(
@@ -69,14 +71,12 @@ class ManaChargeMovementTests(unittest.TestCase):
             ),
             active_player_id="p1",
         )
-        result = perform_mana_charge(
-            unverified, **self.args, is_multicolor_card=False
-        )
+        result = perform_mana_charge(unverified, **self.args, is_multicolor_card=False)
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(result.game_state, unverified)
+        self.assertIs(result.game_state, unverified)
 
     def test_wrong_zone_kinds_stop_without_mutation(self):
-        wrong_kinds = GameState(
+        wrong = GameState(
             players=self.state.players,
             zones=(
                 ZoneState("hand-p1", (self.card,), "p1", ZoneKind.DECK),
@@ -84,23 +84,22 @@ class ManaChargeMovementTests(unittest.TestCase):
             ),
             active_player_id="p1",
         )
-        result = perform_mana_charge(
-            wrong_kinds, **self.args, is_multicolor_card=False
-        )
+        result = perform_mana_charge(wrong, **self.args, is_multicolor_card=False)
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(result.game_state, wrong_kinds)
+        self.assertIs(result.game_state, wrong)
 
     def test_non_boolean_multicolor_fact_fails_closed(self):
-        result = perform_mana_charge(
-            self.state, **self.args, is_multicolor_card="false"
-        )
+        result = perform_mana_charge(self.state, **self.args, is_multicolor_card="false")
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(result.game_state, self.state)
+        self.assertIs(result.game_state, self.state)
 
     def test_card_must_exist_in_hand(self):
-        args = dict(self.args, card_instance_id="missing")
-        result = perform_mana_charge(self.state, **args, is_multicolor_card=False)
+        result = perform_mana_charge(
+            self.state, **dict(self.args, card_instance_id="missing"),
+            is_multicolor_card=False
+        )
         self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertIs(result.game_state, self.state)
 
 
 if __name__ == "__main__":
