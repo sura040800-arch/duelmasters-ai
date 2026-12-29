@@ -10,7 +10,7 @@ from .status import DecisionStatus, RuleDecision
 if TYPE_CHECKING:
     from duelmasters_ai.game.state import GameState
 
-SOURCE = "総合ゲームルール Ver.1.55 403.1; 506.1a, 506.1c, 506.1e"
+SOURCE = "総合ルール Ver.1.55 403.1; 505.2; 506.1a, 506.1c, 506.1e"
 
 
 @dataclass(frozen=True)
@@ -28,7 +28,7 @@ def declare_target_from_state(
     target_legality_verified: bool,
     battle_zone_id: str,
 ) -> AttackTargetResult:
-    """Derive tapped status from GameState instead of trusting a caller boolean."""
+    """Check state-observable attack facts; caller acknowledgement is not proof."""
     if declaration.phase.value != "declare_target" or not declaration.attacker_id:
         return AttackTargetResult(
             RuleDecision(DecisionStatus.UNKNOWN, "攻撃クリーチャーが選択されていません", SOURCE),
@@ -49,14 +49,14 @@ def declare_target_from_state(
         )
     zones = {z.zone_id: z for z in game_state.zones}
     zone = zones.get(battle_zone_id)
-    if zone is None:
-        return AttackTargetResult(
-            RuleDecision(DecisionStatus.UNKNOWN, "攻撃クリーチャーのバトルゾーンがありません", SOURCE),
-            declaration,
-        )
-    if zone.kind is not ZoneKind.BATTLE:
+    if zone is None or zone.kind is not ZoneKind.BATTLE:
         return AttackTargetResult(
             RuleDecision(DecisionStatus.UNKNOWN, "攻撃クリーチャーの所属先が公式バトルゾーンではありません", SOURCE),
+            declaration,
+        )
+    if zone.owner_id != game_state.active_player_id:
+        return AttackTargetResult(
+            RuleDecision(DecisionStatus.UNKNOWN, "攻撃クリーチャーがターンプレイヤーのバトルゾーンにいません", SOURCE),
             declaration,
         )
     matches = [c for c in zone.cards if c.instance_id == declaration.attacker_id]
@@ -65,6 +65,13 @@ def declare_target_from_state(
             RuleDecision(DecisionStatus.UNKNOWN, "選択した攻撃クリーチャーが実際にタップされていません", SOURCE),
             declaration,
         )
+    if target_is_player:
+        player_ids = {p.player_id for p in game_state.players}
+        if target_id not in player_ids or target_id == game_state.active_player_id:
+            return AttackTargetResult(
+                RuleDecision(DecisionStatus.UNKNOWN, "攻撃先プレイヤーが対戦相手として特定できません", SOURCE),
+                declaration,
+            )
     next_declaration, decision = declaration.declare_target(
         target_id, target_is_player=target_is_player,
         target_legality_verified=True, attacker_tapped=True,
