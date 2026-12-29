@@ -16,8 +16,17 @@ from .status import DecisionStatus, RuleDecision
 SOURCE = "総合ゲームルール Ver.1.55 701.13a-e"
 
 
+class BattleParticipantStatus(str, Enum):
+    """Non-authoritative sequencing observation; never a live legality receipt."""
+    PRESENT_IN_BATTLE_ZONE = "present_in_battle_zone"
+    REMOVED_OR_EXCLUDED = "removed_or_excluded"
+    UNKNOWN = "unknown"
+
+
 class BattlePhase(str, Enum):
     BEFORE_BATTLE_TRIGGERS = "before_battle_triggers"
+    CHECK_PARTICIPATION = "check_participation"
+    BATTLE_NOT_PERFORMED = "battle_not_performed"
     POWER_COMPARISON = "power_comparison"
     LOSER_DESTRUCTION = "loser_destruction"
     RESULT_TRIGGERS = "result_triggers"
@@ -48,8 +57,32 @@ class BattleFlow:
             return self, _unknown("バトル参加者2体の異なる物理カードIDを確認できていません")
         if type(all_resolved) is not bool or not all_resolved:
             return self, _unknown("バトルする時の能力解決完了を確認できていません")
-        return BattleFlow(BattlePhase.POWER_COMPARISON, self.attacker_id, self.defender_id), _legal(
-            "バトル前能力の解決完了を確認しました")
+        return BattleFlow(BattlePhase.CHECK_PARTICIPATION, self.attacker_id, self.defender_id), _legal(
+            "バトル前能力の解決完了を記録しました。115.3aの参加継続確認へ進みます")
+
+    def confirm_participants_remain(self, *, attacker_status: BattleParticipantStatus,
+                                   defender_status: BattleParticipantStatus):
+        """Sequence-only 115.3a checkpoint; statuses are not trusted live evidence.
+
+        Production must derive these observations from the current GameState and
+        event context. This adapter alone cannot authorize power comparison or
+        any GameState mutation.
+        """
+        if self.phase is not BattlePhase.CHECK_PARTICIPATION:
+            return self, _unknown("115.3aの戦闘参加継続を確認する段階ではありません")
+        if (type(attacker_status) is not BattleParticipantStatus
+                or type(defender_status) is not BattleParticipantStatus
+                or attacker_status is BattleParticipantStatus.UNKNOWN
+                or defender_status is BattleParticipantStatus.UNKNOWN):
+            return self, _unknown("両参加者のバトルゾーン残留状態が不明です")
+        if (attacker_status is BattleParticipantStatus.REMOVED_OR_EXCLUDED
+                or defender_status is BattleParticipantStatus.REMOVED_OR_EXCLUDED):
+            return BattleFlow(BattlePhase.BATTLE_NOT_PERFORMED,
+                              self.attacker_id, self.defender_id), _legal(
+                "115.3aにより両者のパワー比較を行わず、バトル不成立として終了します")
+        return BattleFlow(BattlePhase.POWER_COMPARISON,
+                          self.attacker_id, self.defender_id), _legal(
+            "115.3aの順序チェック上、両参加者が残留しています。パワー比較段階へ進みます")
 
     def compare_power(
         self, attacker_id: str, defender_id: str, *,
