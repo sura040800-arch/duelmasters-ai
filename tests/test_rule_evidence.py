@@ -193,6 +193,22 @@ class EvidenceBindingTests(unittest.TestCase):
             self.assertIs(issuer.consume(receipt, expected).status, DecisionStatus.LEGAL)
             self.assertIs(issuer.consume(receipt, expected).status, DecisionStatus.UNKNOWN)
 
+            replaced = replace(
+                expected,
+                placement_outcome=EvidencePlacementOutcome.REPLACEMENT_APPLIED,
+                placement_effect_ids=("replacement-1",),
+            )
+            replacement_issuer = EvidenceIssuer()
+            replacement_receipt, replacement_issued = replacement_issuer.issue(
+                verified_evaluation(replaced)
+            )
+            self.assertIs(replacement_issued.status, DecisionStatus.LEGAL)
+            self.assertIsNotNone(replacement_receipt)
+            self.assertIs(
+                replacement_issuer.consume(replacement_receipt, replaced).status,
+                DecisionStatus.LEGAL,
+            )
+
     def test_mana_charge_rejects_incomplete_or_inconsistent_placement_facts(self):
         valid = mana_charge_binding()
         with self.assertRaises(ValueError):
