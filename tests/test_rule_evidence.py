@@ -172,7 +172,6 @@ class EvidenceBindingTests(unittest.TestCase):
                     expected.payment_sources[2],
                 )),
                 replace(expected, payment_sources=(
-                    expected.payment_sources[0],
                     EvidencePaymentSource("mana-light", "水"),
                     EvidencePaymentSource("mana-water", "光"),
                     expected.payment_sources[2],
