@@ -639,6 +639,50 @@ class EvidenceIssuerTests(unittest.TestCase):
                     self.assertIs(result.status, DecisionStatus.UNKNOWN)
             self.assertIs(issuer.consume(receipt, expected).status, DecisionStatus.LEGAL)
 
+    def test_payment_receipt_binds_exact_mana_zone_source_ids_assignments_and_order(self):
+        with _test_evaluator():
+            issuer = EvidenceIssuer()
+            expected = payment_binding()
+            receipt, issued = issuer.issue(verified_evaluation(expected))
+            self.assertIs(issued.status, DecisionStatus.LEGAL)
+            self.assertIsNotNone(receipt)
+
+            mismatches = (
+                replace(expected, payment_mana_zone_id="another-mana-zone"),
+                replace(
+                    expected,
+                    payment_sources=(
+                        EvidencePaymentSource("different-light-card", "光"),
+                        expected.payment_sources[1],
+                        expected.payment_sources[2],
+                    ),
+                ),
+                replace(
+                    expected,
+                    payment_sources=(
+                        EvidencePaymentSource("mana-light", "水"),
+                        EvidencePaymentSource("mana-water", "光"),
+                        expected.payment_sources[2],
+                    ),
+                ),
+                replace(expected, payment_sources=tuple(reversed(expected.payment_sources))),
+            )
+            for mismatch in mismatches:
+                with self.subTest(mismatch=mismatch):
+                    self.assertIs(
+                        issuer.consume(receipt, mismatch).status,
+                        DecisionStatus.UNKNOWN,
+                    )
+
+            self.assertIs(
+                issuer.consume(receipt, expected).status,
+                DecisionStatus.LEGAL,
+            )
+            self.assertIs(
+                issuer.consume(receipt, expected).status,
+                DecisionStatus.UNKNOWN,
+            )
+
     def test_other_issuer_cannot_consume_receipt(self):
         with _test_evaluator():
             issuer = EvidenceIssuer()
