@@ -1,7 +1,9 @@
 import unittest
 
 import duelmasters_ai.rules.battle_flow as battle_flow_module
-from duelmasters_ai.rules.battle_flow import (\n    BattleFlow, BattleParticipantStatus, BattlePhase,\n)
+from duelmasters_ai.rules.battle_flow import (
+    BattleFlow, BattleParticipantStatus, BattlePhase,
+)
 from duelmasters_ai.rules.status import DecisionStatus
 
 
