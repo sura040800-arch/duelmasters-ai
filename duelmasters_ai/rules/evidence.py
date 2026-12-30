@@ -110,6 +110,37 @@ class EvidenceParticipant:
 
 
 @dataclass(frozen=True, slots=True)
+class EvidenceZoneMove:
+    """One physical shield card's exact destination within an atomic break batch.
+
+    The parent EvidenceBinding supplies the common game/revision/event/player
+    and source shield zone. This record binds the card-specific destination and
+    replacement-effect identities; it does not evaluate those rules.
+    """
+
+    card_instance_id: str
+    owner_id: str
+    source_zone_id: str
+    destination_zone_id: str
+    applied_replacement_effect_ids: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        for name in ("card_instance_id", "owner_id", "source_zone_id", "destination_zone_id"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"shield move {name} は空でない文字列である必要があります")
+        if self.source_zone_id == self.destination_zone_id:
+            raise ValueError("shield move の移動元と移動先は異なる必要があります")
+        effects = self.applied_replacement_effect_ids
+        if (
+            not isinstance(effects, tuple)
+            or any(not isinstance(x, str) or not x.strip() for x in effects)
+            or len(effects) != len(set(effects))
+        ):
+            raise ValueError("shield move の置換効果IDは重複のない文字列tupleが必要です")
+
+
+@dataclass(frozen=True, slots=True)
 class EvidencePaymentSource:
     """One physical mana card and the single civilization (if any) assigned to it.
 
@@ -209,6 +240,8 @@ class EvidenceBinding:
     participants: tuple[EvidenceParticipant, ...] = ()
     batch_id: str | None = None
     ordered_card_instance_ids: tuple[str, ...] = ()
+    # Per-card source/destination and replacement identity for an atomic shield batch.
+    shield_moves: tuple[EvidenceZoneMove, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.game_id, str) or not self.game_id.strip():
@@ -377,6 +410,7 @@ class EvidenceBinding:
                 raise ValueError("BATTLE_COMMIT には攻撃者とブロッカーまたは攻撃対象クリーチャーの順序付き2参加者が必要です")
         elif self.action_kind is EvidenceActionKind.SHIELD_MOVE:
             ids = self.ordered_card_instance_ids
+            moves = self.shield_moves
             if (
                 self.participants != ()
                 or not isinstance(self.batch_id, str) or not self.batch_id.strip()
@@ -384,9 +418,25 @@ class EvidenceBinding:
                 or any(not isinstance(x, str) or not x.strip() for x in ids)
                 or len(ids) != len(set(ids))
                 or ids[0] != self.card_instance_id
+                or not isinstance(moves, tuple)
+                or any(type(move) is not EvidenceZoneMove for move in moves)
             ):
-                raise ValueError("SHIELD_MOVE には一意な順序付き盾カードIDとbatch_idが必要です")
-        elif self.participants != () or self.batch_id is not None or self.ordered_card_instance_ids != ():
+                raise ValueError("SHIELD_MOVE には一意な順序付き盾カードID・移動情報・batch_idが必要です")
+            for move in moves:
+                try:
+                    EvidenceZoneMove.__post_init__(move)
+                except (AttributeError, TypeError, ValueError) as exc:
+                    raise ValueError("shield move の内部構造が不正です") from exc
+            if (
+                tuple(move.card_instance_id for move in moves) != ids
+                or any(move.owner_id != self.player_id or move.source_zone_id != self.source_zone_id
+                       for move in moves)
+            ):
+                raise ValueError("SHIELD_MOVE の各カード移動は順序・所有者・共通移動元と完全一致する必要があります")
+        elif (
+            self.participants != () or self.batch_id is not None
+            or self.ordered_card_instance_ids != () or self.shield_moves != ()
+        ):
             raise ValueError("単一カード操作に戦闘参加者または盾バッチを指定できません")
         if self.action_kind in {
             EvidenceActionKind.CARD_EXECUTION,
