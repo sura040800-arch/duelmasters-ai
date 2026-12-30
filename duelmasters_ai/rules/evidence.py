@@ -121,10 +121,10 @@ class EvidenceParticipant:
 
 @dataclass(frozen=True, slots=True)
 class EvidenceZoneMove:
-    """One physical shield card's exact destination within an atomic break batch.
+    """One physical card's exact destination within an atomic zone-move batch.
 
-    The parent EvidenceBinding supplies the common game/revision/event/player
-    and source shield zone. This record binds the card-specific destination and
+    The parent EvidenceBinding supplies common game/revision/event context.
+    This record binds the card-specific owner, source, destination, and
     replacement-effect identities; it does not evaluate those rules.
     """
 
@@ -249,6 +249,11 @@ class EvidenceBinding:
     # Typed result is required for BATTLE_COMMIT; it is data from an audited evaluator,
     # never a caller-provided power comparison or legality flag.
     battle_outcome: EvidenceBattleOutcome | None = None
+    # BATTLE_COMMIT binds every losing participant's actual disposition.
+    # Moved losers carry exact source/destination/replacement identity; losers
+    # that remain in place are listed separately (e.g. prevention effects).
+    battle_moves: tuple[EvidenceZoneMove, ...] = ()
+    battle_unmoved_loser_ids: tuple[str, ...] = ()
     # Multi-card bindings are reserved for atomic combat and shield transitions.
     participants: tuple[EvidenceParticipant, ...] = ()
     batch_id: str | None = None
@@ -422,8 +427,47 @@ class EvidenceBinding:
                 or self.participants[0].zone_id != self.source_zone_id
                 or self.batch_id is not None
                 or self.ordered_card_instance_ids != ()
+                or self.shield_moves != ()
             ):
                 raise ValueError("BATTLE_COMMIT には攻撃者とブロッカーまたは攻撃対象クリーチャーの順序付き2参加者が必要です")
+            if (
+                not isinstance(self.battle_moves, tuple)
+                or any(type(move) is not EvidenceZoneMove for move in self.battle_moves)
+                or not isinstance(self.battle_unmoved_loser_ids, tuple)
+                or any(not isinstance(card_id, str) or not card_id.strip()
+                       for card_id in self.battle_unmoved_loser_ids)
+                or len(self.battle_unmoved_loser_ids) != len(set(self.battle_unmoved_loser_ids))
+            ):
+                raise ValueError("BATTLE_COMMIT の敗者処理情報が不正です")
+            for move in self.battle_moves:
+                try:
+                    EvidenceZoneMove.__post_init__(move)
+                except (AttributeError, TypeError, ValueError) as exc:
+                    raise ValueError("battle move の内部構造が不正です") from exc
+            moved_ids = tuple(move.card_instance_id for move in self.battle_moves)
+            if len(moved_ids) != len(set(moved_ids)):
+                raise ValueError("BATTLE_COMMIT の移動カードIDが重複しています")
+            expected_losers = {
+                EvidenceBattleOutcome.ATTACKER_WINS: {participant_ids[1]},
+                EvidenceBattleOutcome.DEFENDER_WINS: {participant_ids[0]},
+                EvidenceBattleOutcome.BOTH_LOSE: set(participant_ids),
+                EvidenceBattleOutcome.BOTH_WIN: set(),
+                EvidenceBattleOutcome.BATTLE_NOT_PERFORMED: set(),
+            }[self.battle_outcome]
+            moved_set = set(moved_ids)
+            unmoved_set = set(self.battle_unmoved_loser_ids)
+            if (
+                moved_set.intersection(unmoved_set)
+                or moved_set.union(unmoved_set) != expected_losers
+            ):
+                raise ValueError("BATTLE_COMMIT は勝敗結果に対応する全敗者を移動または不移動として一意に束縛する必要があります")
+            participant_by_id = {p.card_instance_id: p for p in self.participants}
+            if any(
+                move.owner_id != participant_by_id[move.card_instance_id].player_id
+                or move.source_zone_id != participant_by_id[move.card_instance_id].zone_id
+                for move in self.battle_moves
+            ):
+                raise ValueError("BATTLE_COMMIT の各敗者移動は参加者の所有者・移動元ゾーンと一致する必要があります")
         elif self.action_kind is EvidenceActionKind.SHIELD_MOVE:
             if self.battle_outcome is not None:
                 raise ValueError("SHIELD_MOVE にバトル結果を指定できません")
@@ -454,7 +498,8 @@ class EvidenceBinding:
         elif (
             self.participants != () or self.batch_id is not None
             or self.ordered_card_instance_ids != () or self.shield_moves != ()
-            or self.battle_outcome is not None
+            or self.battle_outcome is not None or self.battle_moves != ()
+            or self.battle_unmoved_loser_ids != ()
         ):
             raise ValueError("単一カード操作に戦闘参加者・バトル結果または盾バッチを指定できません")
         if self.action_kind in {
