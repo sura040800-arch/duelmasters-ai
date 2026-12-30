@@ -955,6 +955,10 @@ class EvidenceIssuerTests(unittest.TestCase):
                         replace(
                             expected,
                             participants=(expected.participants[0], changed_participant),
+                            battle_moves=(replace(
+                                expected.battle_moves[0],
+                                source_zone_id="different-battle-zone",
+                            ),),
                         ),
                         replace(expected, parent_event_id="different-parent-attack"),
                     )
