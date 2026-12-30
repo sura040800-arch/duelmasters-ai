@@ -115,7 +115,7 @@ class ShieldAbilityDeclarationTests(unittest.TestCase):
         self.assertEqual(result.flow, flow)
 
 
-    def test_collected_s_back_declaration_drives_actual_graveyard_movement(self):
+    def test_collected_s_back_declaration_does_not_authorize_live_shield_movement(self):
         from duelmasters_ai.game.state import (
             CardInstance, GameState, PlayerState, ZoneKind, ZoneState,
         )
@@ -149,22 +149,14 @@ class ShieldAbilityDeclarationTests(unittest.TestCase):
             expected_state_revision=0, replacement_effects_checked=True,
             no_unresolved_replacement=True, zone_identities_checked=True,
         )
-        self.assertEqual(decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(next_flow.phase, ShieldBreakPhase.DECLARE_SABAKI_Z)
-        self.assertEqual(next_flow.discarded_from_hand_card_instance_ids, ("s3",))
-        next_flow, scan_decision = next_flow.complete_sabaki_z_declaration_scan(
-            scan_complete=True, sabaki_z_ability_ids=()
-        )
-        self.assertEqual(scan_decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(next_flow.phase, ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES)
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(updated, state)
+        self.assertEqual(next_flow, declaration.flow)
         zones = {z.zone_id: z for z in updated.zones}
-        self.assertEqual(tuple(c.instance_id for c in zones["shields"].cards), ())
-        self.assertEqual({c.instance_id for c in zones["hand"].cards}, {"s1", "s2"})
-        self.assertEqual(tuple(c.instance_id for c in zones["grave"].cards), ("s3",))
-        # The physical movement is Shield -> Graveyard, but 509.5c gives it
-        # discard-from-hand event semantics for downstream trigger collection.
-        self.assertNotIn("s1", next_flow.discarded_from_hand_card_instance_ids)
-        self.assertNotIn("s2", next_flow.discarded_from_hand_card_instance_ids)
+        self.assertEqual(tuple(c.instance_id for c in zones["shields"].cards), ("s1", "s2", "s3"))
+        self.assertEqual(tuple(c.instance_id for c in zones["hand"].cards), ())
+        self.assertEqual(tuple(c.instance_id for c in zones["grave"].cards), ())
+        self.assertEqual(updated.revision, 0)
 
 
 if __name__ == "__main__":
