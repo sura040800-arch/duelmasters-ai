@@ -205,6 +205,14 @@ class ShieldBreakTests(unittest.TestCase):
                 all_unreplaced_shields_moved=value)
             self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
             self.assertIs(unchanged, flow)
+        flow, _ = flow.move_shields_to_hand(all_unreplaced_shields_moved=True)
+        flow, _ = flow.complete_sabaki_z_declaration_scan(
+            scan_complete=True, sabaki_z_ability_ids=())
+        for value in (1, "yes", None):
+            unchanged, decision = flow.resolve_shield_ability(
+                "st", resolution_confirmed=value)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, flow)
 
     def test_declared_abilities_then_move_then_resolve(self):
         flow, _ = ShieldBreakFlow().check_direct_attack(
