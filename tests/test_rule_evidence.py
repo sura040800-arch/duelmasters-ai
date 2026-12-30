@@ -667,25 +667,25 @@ class EvidenceBindingTests(unittest.TestCase):
             tuple(move.card_instance_id for move in valid.battle_moves),
             ("physical-card-8",),
         )
-        invalid = (
-            replace(valid, battle_moves=()),
-            replace(valid, battle_unmoved_loser_ids=("physical-card-7",)),
-            replace(valid, battle_unmoved_loser_ids=("physical-card-8",)),
-            replace(valid, battle_moves=(replace(
+        invalid_mutations = (
+            lambda: replace(valid, battle_moves=()),
+            lambda: replace(valid, battle_unmoved_loser_ids=("physical-card-7",)),
+            lambda: replace(valid, battle_unmoved_loser_ids=("physical-card-8",)),
+            lambda: replace(valid, battle_moves=(replace(
                 valid.battle_moves[0], source_zone_id="foreign-battle-zone"
             ),)),
-            replace(valid, battle_moves=(replace(
+            lambda: replace(valid, battle_moves=(replace(
                 valid.battle_moves[0], owner_id="p1"
             ),)),
-            replace(valid, battle_moves=(replace(
+            lambda: replace(valid, battle_moves=(replace(
                 valid.battle_moves[0], destination_zone_id="battle-zone-p2"
             ),)),
-            replace(valid, battle_moves=(valid.battle_moves[0], valid.battle_moves[0])),
+            lambda: replace(valid, battle_moves=(valid.battle_moves[0], valid.battle_moves[0])),
         )
-        for candidate in invalid:
-            with self.subTest(candidate=candidate):
+        for mutate in invalid_mutations:
+            with self.subTest(mutation=mutate):
                 with self.assertRaises(ValueError):
-                    replace(candidate, state_revision=candidate.state_revision)
+                    mutate()
 
         prevented = replace(
             valid, battle_moves=(), battle_unmoved_loser_ids=("physical-card-8",)
