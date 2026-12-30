@@ -7,6 +7,7 @@ from duelmasters_ai.rules.evidence import (
     OFFICIAL_RULE_PDF,
     EvidenceActionKind,
     EvidenceBinding,
+    EvidenceBattleOutcome,
     EvidenceIssuer,
     EvidenceParticipant,
     EvidenceParticipantRole,
@@ -140,6 +141,7 @@ def battle_binding():
         rule_clauses=("115.2", "115.3a", "115.3b", "115.3c", "115.3d"),
         parent_event_id="attack-event-3",
         participants=(attacker, blocker),
+        battle_outcome=EvidenceBattleOutcome.ATTACKER_WINS,
     )
 
 
@@ -599,6 +601,18 @@ class EvidenceBindingTests(unittest.TestCase):
             replace(binding(), applied_effect_ids=("effect-1", "effect-1"))
         with self.assertRaises(ValueError):
             replace(binding(), applied_effect_ids=["effect-1"])
+
+    def test_battle_binding_requires_typed_official_outcome_and_rejects_outcome_on_other_actions(self):
+        valid = battle_binding()
+        for outcome in EvidenceBattleOutcome:
+            with self.subTest(outcome=outcome):
+                self.assertEqual(replace(valid, battle_outcome=outcome).battle_outcome, outcome)
+        with self.assertRaises(ValueError):
+            replace(valid, battle_outcome=None)
+        with self.assertRaises(ValueError):
+            replace(binding(), battle_outcome=EvidenceBattleOutcome.ATTACKER_WINS)
+        with self.assertRaises(ValueError):
+            replace(shield_binding(), battle_outcome=EvidenceBattleOutcome.ATTACKER_WINS)
 
     def test_battle_binding_requires_canonical_distinct_participants(self):
         valid = battle_binding()
