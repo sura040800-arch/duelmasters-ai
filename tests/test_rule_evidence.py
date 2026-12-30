@@ -14,6 +14,7 @@ from duelmasters_ai.rules.evidence import (
     EvidencePlacementOutcome,
     EvidenceTarget,
     EvidenceTargetKind,
+    EvidenceZoneMove,
     RuleEvidence,
     _AUDITED_EVALUATOR_RULES,
     _VerifiedRuleEvaluation,
@@ -118,7 +119,8 @@ def _test_evaluator():
                     "115.2", "115.3a", "115.3b", "115.3c", "115.3d",
                 }),
                 EvidenceActionKind.SHIELD_MOVE: frozenset({
-                    "509.2", "509.5", "509.6",
+                    "509.2", "509.5", "509.5c", "509.5d", "509.5e",
+                    "509.6", "603.7", "603.7a", "603.7b",
                 }),
             }
         },
@@ -144,13 +146,23 @@ def battle_binding():
 def shield_binding():
     return replace(
         binding(),
+        player_id="p2",
         card_instance_id="shield-1",
+        source_zone_id="p2-shields",
         event_id="shield-break-event-4",
         action_kind=EvidenceActionKind.SHIELD_MOVE,
-        rule_clauses=("509.2", "509.5", "509.6"),
+        rule_clauses=(
+            "509.2", "509.5", "509.5c", "509.5d", "509.5e",
+            "509.6", "603.7", "603.7a", "603.7b",
+        ),
         parent_event_id="attack-event-3",
         batch_id="shield-break-event-4",
         ordered_card_instance_ids=("shield-1", "shield-2", "shield-3"),
+        shield_moves=(
+            EvidenceZoneMove("shield-1", "p2", "p2-shields", "p2-hand"),
+            EvidenceZoneMove("shield-2", "p2", "p2-shields", "p2-graveyard", ("s-back-replacement-2",)),
+            EvidenceZoneMove("shield-3", "p2", "p2-shields", "p2-hand"),
+        ),
     )
 
 
@@ -631,6 +643,8 @@ class EvidenceBindingTests(unittest.TestCase):
     def test_shield_binding_requires_complete_ordered_unique_batch(self):
         valid = shield_binding()
         self.assertEqual(valid.ordered_card_instance_ids, ("shield-1", "shield-2", "shield-3"))
+        self.assertEqual(tuple(move.destination_zone_id for move in valid.shield_moves),
+                         ("p2-hand", "p2-graveyard", "p2-hand"))
         with self.assertRaises(ValueError):
             replace(valid, batch_id=None)
         with self.assertRaises(ValueError):
@@ -639,6 +653,36 @@ class EvidenceBindingTests(unittest.TestCase):
             replace(valid, ordered_card_instance_ids=("other-first", "shield-2"))
         with self.assertRaises(ValueError):
             replace(valid, participants=(battle_binding().participants[0],))
+        with self.assertRaises(ValueError):
+            replace(valid, shield_moves=valid.shield_moves[:-1])
+        with self.assertRaises(ValueError):
+            replace(valid, shield_moves=(valid.shield_moves[1], valid.shield_moves[0], valid.shield_moves[2]))
+        with self.assertRaises(ValueError):
+            replace(valid, shield_moves=(valid.shield_moves[0], valid.shield_moves[0], valid.shield_moves[2]))
+        with self.assertRaises(ValueError):
+            replace(valid, shield_moves=(replace(valid.shield_moves[1], owner_id="p1"), *valid.shield_moves[1:]))
+        with self.assertRaises(ValueError):
+            replace(valid, shield_moves=(replace(valid.shield_moves[1], source_zone_id="other-shields"), *valid.shield_moves[1:]))
+        with self.assertRaises(ValueError):
+            EvidenceZoneMove("shield-x", "p2", "p2-shields", "p2-graveyard", ("r", "r"))
+
+    def test_shield_receipt_binds_each_destination_and_replacement_and_is_one_use(self):
+        expected = shield_binding()
+        with _test_evaluator():
+            issuer = EvidenceIssuer()
+            receipt, issued = issuer.issue(verified_evaluation(expected))
+            self.assertIs(issued.status, DecisionStatus.LEGAL)
+            self.assertIsNotNone(receipt)
+            mismatches = (
+                replace(expected, shield_moves=(expected.shield_moves[0],
+                    replace(expected.shield_moves[1], destination_zone_id="p2-hand"), expected.shield_moves[2])),
+                replace(expected, shield_moves=(expected.shield_moves[0],
+                    replace(expected.shield_moves[1], applied_replacement_effect_ids=("other-effect",)), expected.shield_moves[2])),
+            )
+            for mismatch in mismatches:
+                self.assertIs(issuer.consume(receipt, mismatch).status, DecisionStatus.UNKNOWN)
+            self.assertIs(issuer.consume(receipt, expected).status, DecisionStatus.LEGAL)
+            self.assertIs(issuer.consume(receipt, expected).status, DecisionStatus.UNKNOWN)
 
     def test_battle_and_shield_bindings_are_not_yet_issuable(self):
         issuer = EvidenceIssuer()
