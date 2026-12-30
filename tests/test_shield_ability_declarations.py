@@ -115,7 +115,7 @@ class ShieldAbilityDeclarationTests(unittest.TestCase):
         self.assertEqual(result.flow, flow)
 
 
-    def test_collected_s_back_declaration_drives_actual_graveyard_movement(self):
+    def test_collected_s_back_declaration_does_not_authorize_live_movement(self):
         from duelmasters_ai.game.state import (
             CardInstance, GameState, PlayerState, ZoneKind, ZoneState,
         )
@@ -141,7 +141,7 @@ class ShieldAbilityDeclarationTests(unittest.TestCase):
                 ZoneState("grave", (), "defender", kind=ZoneKind.GRAVEYARD),
             ), "attacker",
         )
-        next_flow, updated, decision = commit_collected_shield_ability_movement(
+        unchanged_flow, unchanged_state, decision = commit_collected_shield_ability_movement(
             declaration.flow, state, declaration.collection,
             defender_id="defender", shield_zone_id="shields",
             hand_zone_id="hand", graveyard_zone_id="grave",
@@ -149,22 +149,16 @@ class ShieldAbilityDeclarationTests(unittest.TestCase):
             expected_state_revision=0, replacement_effects_checked=True,
             no_unresolved_replacement=True, zone_identities_checked=True,
         )
-        self.assertEqual(decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(next_flow.phase, ShieldBreakPhase.DECLARE_SABAKI_Z)
-        self.assertEqual(next_flow.discarded_from_hand_card_instance_ids, ("s3",))
-        next_flow, scan_decision = next_flow.complete_sabaki_z_declaration_scan(
-            scan_complete=True, sabaki_z_ability_ids=()
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(unchanged_flow, declaration.flow)
+        self.assertIs(unchanged_state, state)
+        zones = {z.zone_id: z for z in unchanged_state.zones}
+        self.assertEqual(
+            tuple(c.instance_id for c in zones["shields"].cards),
+            ("s1", "s2", "s3"),
         )
-        self.assertEqual(scan_decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(next_flow.phase, ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES)
-        zones = {z.zone_id: z for z in updated.zones}
-        self.assertEqual(tuple(c.instance_id for c in zones["shields"].cards), ())
-        self.assertEqual({c.instance_id for c in zones["hand"].cards}, {"s1", "s2"})
-        self.assertEqual(tuple(c.instance_id for c in zones["grave"].cards), ("s3",))
-        # The physical movement is Shield -> Graveyard, but 509.5c gives it
-        # discard-from-hand event semantics for downstream trigger collection.
-        self.assertNotIn("s1", next_flow.discarded_from_hand_card_instance_ids)
-        self.assertNotIn("s2", next_flow.discarded_from_hand_card_instance_ids)
+        self.assertEqual(tuple(c.instance_id for c in zones["hand"].cards), ())
+        self.assertEqual(tuple(c.instance_id for c in zones["grave"].cards), ())
 
 
 if __name__ == "__main__":
