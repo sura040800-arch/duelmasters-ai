@@ -138,6 +138,7 @@ def battle_binding():
         binding(),
         event_id="battle-event-5",
         action_kind=EvidenceActionKind.BATTLE_COMMIT,
+        source_zone_id="battle-zone-p1",
         rule_clauses=("115.2", "115.3a", "115.3b", "115.3c", "115.3d"),
         parent_event_id="attack-event-3",
         participants=(attacker, blocker),
@@ -636,6 +637,14 @@ class EvidenceBindingTests(unittest.TestCase):
             replace(valid, participants=(replace(valid.participants[0], effective_face_id=None), valid.participants[1]))
         with self.assertRaises(ValueError):
             replace(valid, card_instance_id="different-attacker")
+        with self.assertRaises(ValueError):
+            replace(
+                valid,
+                participants=(
+                    replace(valid.participants[0], zone_id="stale-or-foreign-zone"),
+                    valid.participants[1],
+                ),
+            )
 
     def test_battle_binding_accepts_attacked_creature_as_defender_not_blocker(self):
         valid = battle_binding()
