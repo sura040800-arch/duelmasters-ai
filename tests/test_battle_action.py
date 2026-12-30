@@ -86,7 +86,7 @@ class BattleActionTests(unittest.TestCase):
     def test_wrong_phase_is_unknown_and_state_unchanged(self):
         state = self.make_state()
         result = self.commit_with_all_legacy_acknowledgements(
-            state, self.make_flow(BattlePhase.BATTLE_START)
+            state, self.make_flow(BattlePhase.BEFORE_BATTLE_TRIGGERS)
         )
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertIs(result.game_state, state)
