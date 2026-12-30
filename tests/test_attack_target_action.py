@@ -20,6 +20,22 @@ class AttackTargetActionTests(unittest.TestCase):
             "p1", 1,
         )
 
+    def test_malformed_state_returns_unknown_without_advancing(self):
+        result = declare_target_from_state(
+            None, self.flow, target_id="p2", target_is_player=True,
+            target_legality_verified=True, battle_zone_id="battle",
+        )
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.declaration, self.flow)
+
+    def test_malformed_declaration_returns_unknown_without_raising(self):
+        result = declare_target_from_state(
+            self.tapped, None, target_id="p2", target_is_player=True,
+            target_legality_verified=True, battle_zone_id="battle",
+        )
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.declaration)
+
     def test_caller_boolean_cannot_authorize_attack_target(self):
         result = declare_target_from_state(
             self.tapped, self.flow, target_id="p2", target_is_player=True,
