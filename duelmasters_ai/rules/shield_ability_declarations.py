@@ -181,7 +181,7 @@ def commit_collected_shield_ability_movement(
     no_unresolved_replacement: bool,
     zone_identities_checked: bool,
 ):
-    """Commit movement using the S-Back IDs from the verified declaration scan."""
+    """Fail closed: declaration collection is not trusted movement provenance."""
     from .shield_break import commit_verified_broken_shield_movement
 
     if not isinstance(collection, ShieldAbilityDeclarationCollection):
