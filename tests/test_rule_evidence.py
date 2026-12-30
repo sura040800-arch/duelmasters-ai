@@ -127,12 +127,24 @@ def _test_evaluator():
         },
     )
 
-def battle_binding():
+def battle_binding(outcome=EvidenceBattleOutcome.ATTACKER_WINS):
     attacker = EvidenceParticipant(
         EvidenceParticipantRole.ATTACKER, "p1", "physical-card-7", "battle-zone-p1", "face-a"
     )
     blocker = EvidenceParticipant(
         EvidenceParticipantRole.BLOCKER, "p2", "physical-card-8", "battle-zone-p2", "face-b"
+    )
+    losers = {
+        EvidenceBattleOutcome.ATTACKER_WINS: (blocker,),
+        EvidenceBattleOutcome.DEFENDER_WINS: (attacker,),
+        EvidenceBattleOutcome.BOTH_LOSE: (attacker, blocker),
+        EvidenceBattleOutcome.BOTH_WIN: (),
+        EvidenceBattleOutcome.BATTLE_NOT_PERFORMED: (),
+    }[outcome]
+    moves = tuple(
+        EvidenceZoneMove(p.card_instance_id, p.player_id, p.zone_id,
+                         f"{p.player_id}-graveyard")
+        for p in losers
     )
     return replace(
         binding(),
@@ -142,7 +154,9 @@ def battle_binding():
         rule_clauses=("115.2", "115.3a", "115.3b", "115.3c", "115.3d"),
         parent_event_id="attack-event-3",
         participants=(attacker, blocker),
-        battle_outcome=EvidenceBattleOutcome.ATTACKER_WINS,
+        battle_outcome=outcome,
+        battle_moves=moves,
+        battle_unmoved_loser_ids=(),
     )
 
 
@@ -607,7 +621,8 @@ class EvidenceBindingTests(unittest.TestCase):
         valid = battle_binding()
         for outcome in EvidenceBattleOutcome:
             with self.subTest(outcome=outcome):
-                self.assertEqual(replace(valid, battle_outcome=outcome).battle_outcome, outcome)
+                candidate = battle_binding(outcome)
+                self.assertEqual(candidate.battle_outcome, outcome)
         with self.assertRaises(ValueError):
             replace(valid, battle_outcome=None)
         with self.assertRaises(ValueError):
@@ -645,6 +660,45 @@ class EvidenceBindingTests(unittest.TestCase):
                     valid.participants[1],
                 ),
             )
+
+    def test_battle_binding_requires_complete_loser_disposition_and_exact_move_identity(self):
+        valid = battle_binding()
+        self.assertEqual(
+            tuple(move.card_instance_id for move in valid.battle_moves),
+            ("physical-card-8",),
+        )
+        invalid = (
+            replace(valid, battle_moves=()),
+            replace(valid, battle_unmoved_loser_ids=("physical-card-7",)),
+            replace(valid, battle_unmoved_loser_ids=("physical-card-8",)),
+            replace(valid, battle_moves=(replace(
+                valid.battle_moves[0], source_zone_id="foreign-battle-zone"
+            ),)),
+            replace(valid, battle_moves=(replace(
+                valid.battle_moves[0], owner_id="p1"
+            ),)),
+            replace(valid, battle_moves=(replace(
+                valid.battle_moves[0], destination_zone_id="battle-zone-p2"
+            ),)),
+            replace(valid, battle_moves=(valid.battle_moves[0], valid.battle_moves[0])),
+        )
+        for candidate in invalid:
+            with self.subTest(candidate=candidate):
+                with self.assertRaises(ValueError):
+                    replace(candidate, state_revision=candidate.state_revision)
+
+        prevented = replace(
+            valid, battle_moves=(), battle_unmoved_loser_ids=("physical-card-8",)
+        )
+        self.assertEqual(prevented.battle_unmoved_loser_ids, ("physical-card-8",))
+        both_lost = battle_binding(EvidenceBattleOutcome.BOTH_LOSE)
+        self.assertEqual(
+            {move.card_instance_id for move in both_lost.battle_moves},
+            {"physical-card-7", "physical-card-8"},
+        )
+        no_loser = battle_binding(EvidenceBattleOutcome.BOTH_WIN)
+        self.assertEqual(no_loser.battle_moves, ())
+        self.assertEqual(no_loser.battle_unmoved_loser_ids, ())
 
     def test_battle_binding_accepts_attacked_creature_as_defender_not_blocker(self):
         valid = battle_binding()
