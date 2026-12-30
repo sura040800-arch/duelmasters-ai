@@ -419,6 +419,7 @@ class EvidenceBinding:
                 or self.participants[1].player_id == self.player_id
                 or any(p.effective_face_id is None for p in self.participants)
                 or self.participants[0].card_instance_id != self.card_instance_id
+                or self.participants[0].zone_id != self.source_zone_id
                 or self.batch_id is not None
                 or self.ordered_card_instance_ids != ()
             ):
