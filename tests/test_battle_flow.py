@@ -25,13 +25,16 @@ class BattleFlowTests(unittest.TestCase):
         return flow
 
     def compared(self, attacker_power=5000, defender_power=4000):
-        flow = self.start()
-        flow, decision = flow.compare_power(
-            "attacker", "defender", power_values_verified=True,
-            attacker_power=attacker_power, defender_power=defender_power,
-            battle_result_modifiers_checked=True)
-        self.assertEqual(decision.status, DecisionStatus.LEGAL)
-        return flow
+        # Downstream trigger-order tests seed a non-authoritative immutable
+        # phase fixture. This fixture cannot authorize a live battle or GameState.
+        return BattleFlow(
+            BattlePhase.LOSER_DESTRUCTION, "attacker", "defender",
+            "attacker" if attacker_power > defender_power else
+            "defender" if defender_power > attacker_power else None,
+            "defender" if attacker_power > defender_power else
+            "attacker" if defender_power > attacker_power else None,
+            attacker_power == defender_power,
+        )
 
     def through_result_triggers(self, flow):
         flow, decision = flow.submit_loser_destruction(
@@ -71,16 +74,18 @@ class BattleFlowTests(unittest.TestCase):
         self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(next_flow, flow)
 
-    def test_higher_power_wins(self):
-        flow = self.compared()
-        self.assertEqual(flow.winner_id, "attacker")
-        self.assertEqual(flow.loser_id, "defender")
-
-    def test_equal_power_means_both_lose_battle(self):
-        flow = self.compared(4000, 4000)
-        self.assertIsNone(flow.winner_id)
-        self.assertIsNone(flow.loser_id)
-        self.assertTrue(flow.both_lost)
+    def test_caller_power_values_never_declare_a_battle_winner(self):
+        flow = self.start()
+        for attacker_power, defender_power in ((9000, 1000), (1000, 9000), (4000, 4000)):
+            unchanged, decision = flow.compare_power(
+                "attacker", "defender", power_values_verified=True,
+                attacker_power=attacker_power, defender_power=defender_power,
+                battle_result_modifiers_checked=True)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, flow)
+            self.assertIsNone(unchanged.winner_id)
+            self.assertIsNone(unchanged.loser_id)
+            self.assertFalse(unchanged.both_lost)
 
     def test_unverified_power_or_modifiers_stops(self):
         flow = self.start()
@@ -100,20 +105,20 @@ class BattleFlowTests(unittest.TestCase):
         self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
         self.assertIs(unchanged, flow)
 
-    def test_power_comparison_accepts_matching_recorded_participants(self):
+    def test_matching_participant_ids_do_not_replace_trusted_power_evidence(self):
         flow = BattleFlow(attacker_id="attacker", defender_id="defender")
         flow, _ = flow.submit_before_battle_triggers(all_resolved=True)
         flow, _ = flow.confirm_participants_remain(
             attacker_status=BattleParticipantStatus.PRESENT_IN_BATTLE_ZONE,
             defender_status=BattleParticipantStatus.PRESENT_IN_BATTLE_ZONE,
         )
-        next_flow, decision = flow.compare_power(
+        unchanged, decision = flow.compare_power(
             "attacker", "defender", power_values_verified=True,
             attacker_power=5000, defender_power=4000,
             battle_result_modifiers_checked=True)
-        self.assertEqual(decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(next_flow.winner_id, "attacker")
-        self.assertEqual(next_flow.loser_id, "defender")
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(unchanged, flow)
+        self.assertIsNone(unchanged.winner_id)
 
     def test_destroyed_loser_and_result_triggers_before_battle_end(self):
         flow = self.through_result_triggers(self.compared())
