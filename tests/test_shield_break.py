@@ -260,7 +260,7 @@ if __name__ == "__main__":
 
 
 class ShieldBreakStateIntegrationTests(unittest.TestCase):
-    def test_flow_commits_actual_shield_movement_and_then_resolves_declared_abilities(self):
+    def test_flow_cannot_commit_shield_movement_from_caller_booleans(self):
         from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
         from duelmasters_ai.rules.shield_break import commit_verified_broken_shield_movement
 
@@ -283,7 +283,7 @@ class ShieldBreakStateIntegrationTests(unittest.TestCase):
         flow, _ = flow.declare_shield_abilities(
             ("st-ability",), declarations_verified=True, shield_move_ids_verified=True
         )
-        flow, updated, decision = commit_verified_broken_shield_movement(
+        next_flow, updated, decision = commit_verified_broken_shield_movement(
             flow, state, defender_id="defender", shield_zone_id="shields",
             hand_zone_id="hand", graveyard_zone_id="grave",
             destination_by_shield=(("s1", "hand"),),
@@ -292,28 +292,14 @@ class ShieldBreakStateIntegrationTests(unittest.TestCase):
             replacement_effects_checked=True, no_unresolved_replacement=True,
             zone_identities_checked=True, sabaki_z_ids=(),
         )
-        self.assertEqual(decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(flow.phase, ShieldBreakPhase.DECLARE_SABAKI_Z)
-        self.assertEqual(flow.declared_shield_ability_ids, ("st-ability",))
-        self.assertEqual(flow.resolved_shield_ability_ids, ())
-        unchanged, blocked = flow.complete_sabaki_z_declaration_scan(
-            scan_complete=False, sabaki_z_ability_ids=()
-        )
-        self.assertEqual(blocked.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(unchanged, flow)
-        flow, sabaki_scan = flow.complete_sabaki_z_declaration_scan(
-            scan_complete=True, sabaki_z_ability_ids=()
-        )
-        self.assertEqual(sabaki_scan.status, DecisionStatus.LEGAL)
-        self.assertEqual(flow.phase, ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES)
-        flow, resolution = flow.resolve_shield_ability(
-            "st-ability", resolution_confirmed=True
-        )
-        self.assertEqual(resolution.status, DecisionStatus.LEGAL)
-        self.assertEqual(flow.resolved_shield_ability_ids, ("st-ability",))
-        zones = {z.zone_id: z for z in updated.zones}
-        self.assertEqual(tuple(c.instance_id for c in zones["shields"].cards), ())
-        self.assertEqual(tuple(c.instance_id for c in zones["hand"].cards), ("s1",))
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(next_flow, flow)
+        self.assertIs(updated, state)
+        self.assertEqual(state.revision, 0)
+        zones = {zone.zone_id: zone for zone in state.zones}
+        self.assertEqual(tuple(card.instance_id for card in zones["shields"].cards), ("s1",))
+        self.assertEqual(zones["hand"].cards, ())
+        self.assertEqual(zones["grave"].cards, ())
 
     def test_flow_does_not_advance_when_actual_shield_move_fails(self):
         from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
