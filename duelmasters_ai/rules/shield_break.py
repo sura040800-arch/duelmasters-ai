@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from enum import Enum
 
 from .status import DecisionStatus, RuleDecision
-from .card_resolution import move_broken_shields_after_declarations
 
 SOURCE = "総合ゲームルール Ver.1.55 509.1-509.5"
 
