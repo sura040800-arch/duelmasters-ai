@@ -888,6 +888,14 @@ class EvidenceIssuerTests(unittest.TestCase):
                             ordered_card_instance_ids=(
                                 "shield-1", "different-shield", "shield-3"
                             ),
+                            shield_moves=(
+                                expected.shield_moves[0],
+                                replace(
+                                    expected.shield_moves[1],
+                                    card_instance_id="different-shield",
+                                ),
+                                expected.shield_moves[2],
+                            ),
                         ),
                         replace(expected, batch_id="different-shield-batch"),
                         replace(expected, parent_event_id="different-parent-attack"),
