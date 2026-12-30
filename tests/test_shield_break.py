@@ -174,6 +174,38 @@ class ShieldBreakTests(unittest.TestCase):
             self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
             self.assertIs(unchanged, resolving)
 
+    def test_shield_window_rejects_truthy_flags_and_malformed_ability_ids(self):
+        flow, _ = ShieldBreakFlow().check_direct_attack(
+            attack_target_unchanged=True, defender_shield_count_verified=True,
+            defender_shield_count=1)
+        flow, _ = flow.choose_breaker(
+            breaker_abilities_verified=True, chosen_break_count=1,
+            shield_ids=("s1",), shield_selection_verified=True)
+        flow, _ = flow.collect_pre_break_triggers(detection_complete=True, count=0)
+        for value in (1, "yes", None):
+            unchanged, decision = flow.break_selected_shields(
+                simultaneous_break_verified=value)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, flow)
+        flow, _ = flow.break_selected_shields(simultaneous_break_verified=True)
+        for declarations, move_ids, ids in (
+            (1, True, ("st",)), (True, 1, ("st",)),
+            (True, True, ["st"]), (True, True, ("",)),
+            (True, True, (1,)),
+        ):
+            unchanged, decision = flow.declare_shield_abilities(
+                ids, declarations_verified=declarations,
+                shield_move_ids_verified=move_ids)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, flow)
+        flow, _ = flow.declare_shield_abilities(
+            ("st",), declarations_verified=True, shield_move_ids_verified=True)
+        for value in (1, "yes", None):
+            unchanged, decision = flow.move_shields_to_hand(
+                all_unreplaced_shields_moved=value)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, flow)
+
     def test_declared_abilities_then_move_then_resolve(self):
         flow, _ = ShieldBreakFlow().check_direct_attack(
             attack_target_unchanged=True, defender_shield_count_verified=True,
