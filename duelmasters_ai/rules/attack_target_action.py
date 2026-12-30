@@ -75,6 +75,24 @@ def declare_target_from_state(
                 RuleDecision(DecisionStatus.UNKNOWN, "攻撃先プレイヤーが対戦相手として特定できません", SOURCE),
                 declaration,
             )
+    else:
+        # Ver.1.55 506.1e permits a creature target only when it is an
+        # opponent's tapped creature in the battle zone. This observation is
+        # necessary but does not replace the audited attack-legality evidence.
+        target_matches = [
+            (candidate_zone, card)
+            for candidate_zone in game_state.zones
+            if candidate_zone.kind is ZoneKind.BATTLE
+            for card in candidate_zone.cards
+            if card.instance_id == target_id
+        ]
+        if (len(target_matches) != 1
+                or target_matches[0][0].owner_id == game_state.active_player_id
+                or not target_matches[0][1].tapped):
+            return AttackTargetResult(
+                RuleDecision(DecisionStatus.UNKNOWN, "攻撃先は相手のタップ状態クリーチャーとして確認できません", SOURCE),
+                declaration,
+            )
 
     # State-observable checks do not establish all attack legality. Until the
     # integration-owned audited attack evaluator issues typed, state/event-bound
