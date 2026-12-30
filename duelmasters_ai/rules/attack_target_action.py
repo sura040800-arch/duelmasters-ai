@@ -1,6 +1,5 @@
 """Commit an attack target only after the selected attacker is tapped in state."""
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from duelmasters_ai.game.state import GameState, ZoneKind
 
@@ -31,7 +30,9 @@ def declare_target_from_state(
             RuleDecision(DecisionStatus.UNKNOWN, "攻撃宣言データの型が不正です", SOURCE),
             declaration,
         )
-    if declaration.phase.value != "declare_target" or not declaration.attacker_id:
+    if (getattr(declaration.phase, "value", None) != "declare_target"
+            or not isinstance(declaration.attacker_id, str)
+            or not declaration.attacker_id.strip()):
         return AttackTargetResult(
             RuleDecision(DecisionStatus.UNKNOWN, "攻撃クリーチャーが選択されていません", SOURCE),
             declaration,
