@@ -51,6 +51,7 @@ class EvidenceBattleOutcome(str, Enum):
 
     ATTACKER_WINS = "attacker_wins"
     DEFENDER_WINS = "defender_wins"
+    BOTH_WIN = "both_win"
     BOTH_LOSE = "both_lose"
     BATTLE_NOT_PERFORMED = "battle_not_performed"
 
