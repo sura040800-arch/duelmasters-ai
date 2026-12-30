@@ -2,7 +2,7 @@ import unittest
 
 from duelmasters_ai.game.state import (AuraAttachment, CardComposition, CardInstance, CrossgearAttachment, GameState, PlayerState, WeaponAttachment, ZoneKind, ZoneState)
 from duelmasters_ai.rules.battle_action import commit_battle_losers
-from duelmasters_ai.rules.battle_flow import BattleFlow, BattleParticipantStatus
+from duelmasters_ai.rules.battle_flow import BattleFlow, BattleParticipantStatus, BattlePhase
 from duelmasters_ai.rules.status import DecisionStatus
 
 
@@ -20,19 +20,22 @@ class BattleActionTests(unittest.TestCase):
         )
 
     def make_flow(self, a=6000, b=4000):
-        flow = BattleFlow(attacker_id="a", defender_id="b")
-        flow, _ = flow.submit_before_battle_triggers(all_resolved=True)
-        flow, decision = flow.confirm_participants_remain(
-            attacker_status=BattleParticipantStatus.PRESENT_IN_BATTLE_ZONE,
-            defender_status=BattleParticipantStatus.PRESENT_IN_BATTLE_ZONE,
+        # Seed a downstream commit-stage fixture directly. Do not use caller
+        # power values/booleans to authorize a production battle winner.
+        if a > b:
+            winner, loser, both_lost = "a", "b", False
+        elif b > a:
+            winner, loser, both_lost = "b", "a", False
+        else:
+            winner, loser, both_lost = None, None, True
+        return BattleFlow(
+            phase=BattlePhase.LOSER_DESTRUCTION,
+            attacker_id="a",
+            defender_id="b",
+            winner_id=winner,
+            loser_id=loser,
+            both_lost=both_lost,
         )
-        self.assertEqual(decision.status, DecisionStatus.LEGAL)
-        flow, decision = flow.compare_power(
-            "a", "b", power_values_verified=True, attacker_power=a,
-            defender_power=b, battle_result_modifiers_checked=True,
-        )
-        self.assertEqual(decision.status, DecisionStatus.LEGAL)
-        return flow
 
     def test_loser_moves_and_winner_stays(self):
         state = self.make_state()
