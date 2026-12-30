@@ -46,6 +46,15 @@ class EvidencePlacementOutcome(str, Enum):
     REPLACEMENT_APPLIED = "replacement_applied"
 
 
+class EvidenceBattleOutcome(str, Enum):
+    """Outcome established by an audited battle evaluator (Ver.1.55 115.3a-d)."""
+
+    ATTACKER_WINS = "attacker_wins"
+    DEFENDER_WINS = "defender_wins"
+    BOTH_LOSE = "both_lose"
+    BATTLE_NOT_PERFORMED = "battle_not_performed"
+
+
 class EvidenceTargetKind(str, Enum):
     PLAYER = "player"
     CARD_INSTANCE = "card_instance"
@@ -236,6 +245,9 @@ class EvidenceBinding:
     placement_outcome: EvidencePlacementOutcome | None = None
     placement_effect_ids: tuple[str, ...] = ()
     applied_effect_ids: tuple[str, ...] = ()
+    # Typed result is required for BATTLE_COMMIT; it is data from an audited evaluator,
+    # never a caller-provided power comparison or legality flag.
+    battle_outcome: EvidenceBattleOutcome | None = None
     # Multi-card bindings are reserved for atomic combat and shield transitions.
     participants: tuple[EvidenceParticipant, ...] = ()
     batch_id: str | None = None
@@ -392,6 +404,8 @@ class EvidenceBinding:
             except (AttributeError, TypeError, ValueError) as exc:
                 raise ValueError("participant の内部構造が不正です") from exc
         if self.action_kind is EvidenceActionKind.BATTLE_COMMIT:
+            if not isinstance(self.battle_outcome, EvidenceBattleOutcome):
+                raise ValueError("BATTLE_COMMIT には監査済み評価から得た型付き結果が必要です")
             roles = tuple(p.role for p in self.participants)
             participant_ids = tuple(p.card_instance_id for p in self.participants)
             if (
@@ -409,6 +423,8 @@ class EvidenceBinding:
             ):
                 raise ValueError("BATTLE_COMMIT には攻撃者とブロッカーまたは攻撃対象クリーチャーの順序付き2参加者が必要です")
         elif self.action_kind is EvidenceActionKind.SHIELD_MOVE:
+            if self.battle_outcome is not None:
+                raise ValueError("SHIELD_MOVE にバトル結果を指定できません")
             ids = self.ordered_card_instance_ids
             moves = self.shield_moves
             if (
@@ -436,8 +452,9 @@ class EvidenceBinding:
         elif (
             self.participants != () or self.batch_id is not None
             or self.ordered_card_instance_ids != () or self.shield_moves != ()
+            or self.battle_outcome is not None
         ):
-            raise ValueError("単一カード操作に戦闘参加者または盾バッチを指定できません")
+            raise ValueError("単一カード操作に戦闘参加者・バトル結果または盾バッチを指定できません")
         if self.action_kind in {
             EvidenceActionKind.CARD_EXECUTION,
             EvidenceActionKind.MANA_PAYMENT,
