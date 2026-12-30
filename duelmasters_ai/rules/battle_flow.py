@@ -91,26 +91,11 @@ class BattleFlow:
     ):
         if self.phase is not BattlePhase.POWER_COMPARISON:
             return self, _unknown("パワー比較の段階ではありません")
-        if (type(power_values_verified) is not bool or not power_values_verified
-            or type(battle_result_modifiers_checked) is not bool
-            or not battle_result_modifiers_checked):
-            return self, _unknown("現在のパワーまたは勝敗変更効果を確認できていません")
-        if (not isinstance(attacker_id, str) or not attacker_id.strip()
-            or not isinstance(defender_id, str) or not defender_id.strip()
-            or attacker_id == defender_id
-            or type(attacker_power) is not int or type(defender_power) is not int):
-            return self, _unknown("バトルする2体を特定できません")
-        if ((self.attacker_id and attacker_id != self.attacker_id)
-            or (self.defender_id and defender_id != self.defender_id)):
-            return self, _unknown("開始時に記録したバトル参加者と一致しません")
-        if attacker_power > defender_power:
-            winner, loser, both_lost = attacker_id, defender_id, False
-        elif defender_power > attacker_power:
-            winner, loser, both_lost = defender_id, attacker_id, False
-        else:
-            winner, loser, both_lost = None, None, True
-        return BattleFlow(BattlePhase.LOSER_DESTRUCTION, attacker_id, defender_id,
-                          winner, loser, both_lost), _legal("パワー比較結果を記録しました")
+        # Caller-provided numbers and booleans are not trusted rule evidence.
+        # The shared issuer has no audited BATTLE_COMMIT evaluator yet, so this
+        # production-facing adapter must never derive a winner from these inputs.
+        return self, _unknown(
+            "公式パワー・勝敗変更能力を評価した状態バインド証拠が未接続です")
 
     def submit_loser_destruction(self, *, destruction_and_replacements_checked: bool,
                                  loser_destroyed_or_replacement_applied: bool):
