@@ -36,6 +36,21 @@ class AttackTargetActionTests(unittest.TestCase):
         self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertIsNone(result.declaration)
 
+    def test_malformed_declaration_phase_and_attacker_id_return_unknown(self):
+        malformed = (
+            AttackDeclaration(phase="declare_target", attacker_id="a"),
+            AttackDeclaration(attacker_id=7),
+            AttackDeclaration(attacker_id="   "),
+        )
+        for declaration in malformed:
+            with self.subTest(declaration=declaration):
+                result = declare_target_from_state(
+                    self.tapped, declaration, target_id="p2", target_is_player=True,
+                    target_legality_verified=True, battle_zone_id="battle",
+                )
+                self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(result.declaration, declaration)
+
     def test_caller_boolean_cannot_authorize_attack_target(self):
         result = declare_target_from_state(
             self.tapped, self.flow, target_id="p2", target_is_player=True,
