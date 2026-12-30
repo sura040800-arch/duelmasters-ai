@@ -2,13 +2,10 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from duelmasters_ai.game.state import ZoneKind
+from duelmasters_ai.game.state import GameState, ZoneKind
 
 from .attack_declaration import AttackDeclaration
 from .status import DecisionStatus, RuleDecision
-
-if TYPE_CHECKING:
-    from duelmasters_ai.game.state import GameState
 
 SOURCE = "総合ルール Ver.1.55 403.1; 505.2; 506.1a, 506.1c, 506.1e"
 
@@ -29,6 +26,11 @@ def declare_target_from_state(
     battle_zone_id: str,
 ) -> AttackTargetResult:
     """Check observable facts, but never treat a caller boolean as rule evidence."""
+    if not isinstance(declaration, AttackDeclaration):
+        return AttackTargetResult(
+            RuleDecision(DecisionStatus.UNKNOWN, "攻撃宣言データの型が不正です", SOURCE),
+            declaration,
+        )
     if declaration.phase.value != "declare_target" or not declaration.attacker_id:
         return AttackTargetResult(
             RuleDecision(DecisionStatus.UNKNOWN, "攻撃クリーチャーが選択されていません", SOURCE),
@@ -42,9 +44,9 @@ def declare_target_from_state(
             RuleDecision(DecisionStatus.UNKNOWN, "攻撃先の適正性が未確認です", SOURCE),
             declaration,
         )
-    if game_state.validate_structure():
+    if not isinstance(game_state, GameState) or game_state.validate_structure():
         return AttackTargetResult(
-            RuleDecision(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗しています", SOURCE),
+            RuleDecision(DecisionStatus.UNKNOWN, "ゲーム状態の型または構造検査に失敗しています", SOURCE),
             declaration,
         )
     zones = {z.zone_id: z for z in game_state.zones}
