@@ -96,6 +96,10 @@ class BlockFlowTests(unittest.TestCase):
              "target_change_is_blocker": 1},
             {"resolution_confirmed": True, "target_changed_to": 7,
              "target_change_is_blocker": True},
+            {"resolution_confirmed": True, "target_changed_to": "other",
+             "target_change_is_blocker": True},
+            {"resolution_confirmed": True, "target_changed_to": None,
+             "target_change_is_blocker": True},
         )
         for kwargs in cases:
             unchanged, decision = flow.resolve_selected_ability("blocker", **kwargs)
