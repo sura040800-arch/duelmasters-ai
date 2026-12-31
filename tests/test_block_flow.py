@@ -106,6 +106,26 @@ class BlockFlowTests(unittest.TestCase):
             self.assertIs(unchanged, flow)
             self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
 
+    def test_resolution_rejects_string_subclasses_unchanged(self):
+        class StringSubclass(str):
+            pass
+
+        flow, _ = BlockFlow("attacker").select_blockers(
+            ("blocker",), eligibility_verified=True, forced_ids=())
+        cases = (
+            {"creature_id": StringSubclass("blocker"),
+             "resolution_confirmed": True, "target_changed_to": "blocker",
+             "target_change_is_blocker": True},
+            {"creature_id": "blocker",
+             "resolution_confirmed": True, "target_changed_to": StringSubclass("blocker"),
+             "target_change_is_blocker": True},
+        )
+        for case in cases:
+            creature_id = case.pop("creature_id")
+            unchanged, decision = flow.resolve_selected_ability(creature_id, **case)
+            self.assertIs(unchanged, flow)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+
     def test_completion_acknowledgement_requires_exact_boolean(self):
         flow, _ = BlockFlow("attacker").select_blockers(
             (), eligibility_verified=True, forced_ids=())
