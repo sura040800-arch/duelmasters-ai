@@ -26,15 +26,20 @@ def declare_target_from_state(
     target_legality_verified: bool,
     battle_zone_id: str,
 ) -> AttackTargetResult:
-    """Derive tapped status from GameState instead of trusting a caller boolean."""
+    """Derive tapped status from GameState; caller flags remain non-authoritative."""
     if declaration.phase.value != "declare_target" or not declaration.attacker_id:
         return AttackTargetResult(
             RuleDecision(DecisionStatus.UNKNOWN, "攻撃クリーチャーが選択されていません", SOURCE),
             declaration,
         )
-    if not target_legality_verified:
+    if type(target_legality_verified) is not bool or target_legality_verified is not True:
         return AttackTargetResult(
-            RuleDecision(DecisionStatus.UNKNOWN, "攻撃先の適正性が未確認です", SOURCE),
+            RuleDecision(DecisionStatus.UNKNOWN, "攻撃先の適正性が未確認または入力型が不正です", SOURCE),
+            declaration,
+        )
+    if type(battle_zone_id) is not str or not battle_zone_id.strip():
+        return AttackTargetResult(
+            RuleDecision(DecisionStatus.UNKNOWN, "バトルゾーンIDが不正です", SOURCE),
             declaration,
         )
     if game_state.validate_structure():
