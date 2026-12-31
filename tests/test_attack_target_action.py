@@ -35,7 +35,7 @@ class AttackTargetActionTests(unittest.TestCase):
             target_legality_verified=True, battle_zone_id="battle",
         )
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(result.declaration, self.flow)
+        self.assertIs(result.declaration, self.flow)
 
     def test_unverified_target_is_not_committed(self):
         result = declare_target_from_state(
@@ -43,7 +43,27 @@ class AttackTargetActionTests(unittest.TestCase):
             target_legality_verified=False, battle_zone_id="battle",
         )
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(result.declaration, self.flow)
+        self.assertIs(result.declaration, self.flow)
+
+    def test_truthy_non_boolean_target_verification_is_rejected(self):
+        for value in (1, "yes", None, False):
+            with self.subTest(value=value):
+                result = declare_target_from_state(
+                    self.tapped, self.flow, target_id="p2", target_is_player=True,
+                    target_legality_verified=value, battle_zone_id="battle",
+                )
+                self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(result.declaration, self.flow)
+
+    def test_malformed_battle_zone_id_is_rejected_without_mutation(self):
+        for value in (None, "", [], 1):
+            with self.subTest(value=value):
+                result = declare_target_from_state(
+                    self.tapped, self.flow, target_id="p2", target_is_player=True,
+                    target_legality_verified=True, battle_zone_id=value,
+                )
+                self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(result.declaration, self.flow)
 
 
 if __name__ == "__main__":
