@@ -26,24 +26,24 @@ class AttackTargetActionTests(unittest.TestCase):
         args.update(overrides)
         return declare_target_from_state(state or self.tapped, self.flow, **args)
 
-    def test_opponent_player_target_is_recorded(self):
+    def test_opponent_player_target_is_recorded_in_local_sequence(self):
         result = self.declare()
         self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
         self.assertEqual(result.declaration.phase, AttackPhase.DECLARED)
         self.assertEqual(result.declaration.target_id, "p2")
 
-    def test_tapped_opponent_battle_zone_card_target_is_recorded(self):
+    def test_tapped_opponent_card_is_unknown_without_audited_creature_type(self):
         state = GameState(
             self.players,
             (
                 ZoneState("battle", (CardInstance("a", "creature", "p1", True),), "p1", ZoneKind.BATTLE),
-                ZoneState("opponent-battle", (CardInstance("b", "creature", "p2", True),), "p2", ZoneKind.BATTLE),
+                ZoneState("opponent-battle", (CardInstance("b", "definition-unknown", "p2", True),), "p2", ZoneKind.BATTLE),
             ),
             "p1", 1,
         )
         result = self.declare(state, target_id="b", target_is_player=False)
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(result.declaration.target_id, "b")
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.declaration, self.flow)
 
     def test_untapped_attacker_is_not_accepted(self):
         state = GameState(
