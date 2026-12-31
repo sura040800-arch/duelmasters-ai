@@ -61,6 +61,14 @@ class AttackDeclaration:
         if self.phase is not AttackPhase.DECLARE_TARGET:
             return self, _unknown("攻撃先を指定する段階ではありません")
         if (
+            type(self.attacker_id) is not str or not self.attacker_id.strip()
+            or type(self.forced_attackers_remaining) is not tuple
+            or any(type(card_id) is not str or not card_id.strip()
+                   for card_id in self.forced_attackers_remaining)
+            or len(set(self.forced_attackers_remaining)) != len(self.forced_attackers_remaining)
+        ):
+            return self, _unknown("攻撃宣言内部の攻撃者IDまたは強制攻撃対象が不正です")
+        if (
             type(target_id) is not str or not target_id.strip()
             or type(target_is_player) is not bool
             or type(target_legality_verified) is not bool or target_legality_verified is not True
