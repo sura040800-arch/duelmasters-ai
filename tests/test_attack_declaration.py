@@ -94,7 +94,6 @@ class AttackDeclarationTests(unittest.TestCase):
                 self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
                 self.assertIs(unchanged, flow)
 
-
     def test_target_inputs_require_exact_types_and_preserve_declaration(self):
         flow = AttackDeclaration()
         flow, _ = flow.select_attacker("attacker", eligibility_verified=True)
@@ -125,6 +124,25 @@ class AttackDeclarationTests(unittest.TestCase):
             with self.subTest(value=value):
                 unchanged, decision = flow.next_attack(
                     attack_triggers_resolved=value)
+                self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
+
+    def test_forged_internal_attacker_or_forced_list_is_unknown_unchanged(self):
+        invalid_states = (
+            AttackDeclaration(AttackPhase.DECLARE_TARGET, attacker_id=""),
+            AttackDeclaration(AttackPhase.DECLARE_TARGET, attacker_id=1),
+            AttackDeclaration(AttackPhase.DECLARE_TARGET, attacker_id="attacker",
+                              forced_attackers_remaining=["forced"]),
+            AttackDeclaration(AttackPhase.DECLARE_TARGET, attacker_id="attacker",
+                              forced_attackers_remaining=("forced", "forced")),
+            AttackDeclaration(AttackPhase.DECLARE_TARGET, attacker_id="attacker",
+                              forced_attackers_remaining=(1,)),
+        )
+        for flow in invalid_states:
+            with self.subTest(flow=flow):
+                unchanged, decision = flow.declare_target(
+                    "opponent", target_is_player=True,
+                    target_legality_verified=True, attacker_tapped=True)
                 self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
                 self.assertIs(unchanged, flow)
 
