@@ -113,6 +113,27 @@ class BlockFlowTests(unittest.TestCase):
         self.assertIs(unchanged, flow)
         self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
 
+    def test_tuple_subclasses_are_rejected_as_untrusted_input_containers(self):
+        class TupleSubclass(tuple):
+            pass
+
+        flow = BlockFlow("attacker")
+        for selected, forced in (
+            (TupleSubclass(("blocker",)), ()),
+            (("blocker",), TupleSubclass(())),
+        ):
+            unchanged, decision = flow.select_blockers(
+                selected, eligibility_verified=True, forced_ids=forced)
+            self.assertIs(unchanged, flow)
+            self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+
+    def test_non_exact_attacker_id_type_is_rejected_unchanged(self):
+        flow = BlockFlow(True)
+        unchanged, decision = flow.select_blockers(
+            (), eligibility_verified=True, forced_ids=())
+        self.assertIs(unchanged, flow)
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+
 
 if __name__ == "__main__":
     unittest.main()
