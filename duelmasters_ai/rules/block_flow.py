@@ -33,11 +33,11 @@ class BlockFlow:
         if self.phase is not BlockPhase.SELECT:
             return self, _unknown("ブロッカー選択段階ではありません")
         if (
-            not isinstance(self.attacker_id, str) or not self.attacker_id.strip()
+            type(self.attacker_id) is not str or not self.attacker_id.strip()
             or type(eligibility_verified) is not bool
-            or not isinstance(selected_ids, tuple)
-            or not isinstance(forced_ids, tuple)
-            or any(not isinstance(x, str) or not x.strip()
+            or type(selected_ids) is not tuple
+            or type(forced_ids) is not tuple
+            or any(type(x) is not str or not x.strip()
                    for x in selected_ids + forced_ids)
         ):
             return self, _unknown("攻撃者ID・選択ID・確認入力の型または値が不正です")
