@@ -58,10 +58,10 @@ class BlockFlow:
         if self.phase is not BlockPhase.RESOLVE:
             return self, _unknown("選択能力の解決段階ではありません")
         if (
-            not isinstance(creature_id, str) or not creature_id.strip()
+            type(creature_id) is not str or not creature_id.strip()
             or type(resolution_confirmed) is not bool
             or (target_changed_to is not None
-                and (not isinstance(target_changed_to, str) or not target_changed_to.strip()))
+                and (type(target_changed_to) is not str or not target_changed_to.strip()))
             or type(target_change_is_blocker) is not bool
         ):
             return self, _unknown("能力ID・解決確認・変更先・ブロッカー判定の入力が不正です")
