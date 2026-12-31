@@ -32,7 +32,7 @@ def declare_target_from_state(
     target_legality_verified: bool,
     battle_zone_id: str,
 ) -> AttackTargetResult:
-    """Check attacker/target identities and tapped target state from GameState."""
+    """Check observed identity; card-target legality still requires audited type evidence."""
     if declaration.phase.value != "declare_target" or not declaration.attacker_id:
         return AttackTargetResult(
             RuleDecision(DecisionStatus.UNKNOWN, "攻撃クリーチャーが選択されていません", SOURCE),
@@ -107,6 +107,12 @@ def declare_target_from_state(
                 RuleDecision(DecisionStatus.UNKNOWN, "攻撃先は相手のバトルゾーンにある一意なタップ状態のカードではありません", SOURCE),
                 declaration,
             )
+        # CardInstance stores identity and orientation, not authoritative card type.
+        # A tapped permanent is not necessarily a creature; do not infer 506.1e legality.
+        return AttackTargetResult(
+            RuleDecision(DecisionStatus.UNKNOWN, "攻撃先カードがクリーチャーであることを監査済み特性評価で確認できません", SOURCE),
+            declaration,
+        )
 
     next_declaration, decision = declaration.declare_target(
         target_id, target_is_player=target_is_player,
