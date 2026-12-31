@@ -69,6 +69,12 @@ class BlockFlow:
             return self, _unknown("選択されていない、または解決済みの能力です")
         if not resolution_confirmed:
             return self, _unknown("能力の解決結果が確認できていません")
+        if target_change_is_blocker and (
+            target_changed_to is None or target_changed_to != creature_id
+        ):
+            return self, _unknown(
+                "ブロッカー能力の最終攻撃先は、その能力を使用したクリーチャー自身である必要があります"
+            )
         resolved = self.resolved_ids + (creature_id,)
         # The last resolving ability that changes the target determines its final state.
         final_target = self.final_target_id
