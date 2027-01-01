@@ -225,6 +225,25 @@ class EvidenceBindingTests(unittest.TestCase):
             )
         )
 
+    def test_production_registry_is_closed_to_deck_out_only(self):
+        # Ver.1.55 104.2b is the sole production registration at this
+        # integration stage. Specialist/test adapters must not widen it.
+        self.assertEqual(
+            set(_AUDITED_EVALUATOR_RULES),
+            {"official.deck-out.104.2b"},
+        )
+        actions = _AUDITED_EVALUATOR_RULES["official.deck-out.104.2b"]
+        self.assertEqual(
+            set(actions),
+            {EvidenceActionKind.GAME_OUTCOME},
+        )
+        self.assertEqual(
+            actions[EvidenceActionKind.GAME_OUTCOME],
+            frozenset({"104.2b"}),
+        )
+        with self.assertRaises(TypeError):
+            _AUDITED_EVALUATOR_RULES["unreviewed.evaluator"] = {}
+
     def test_mana_charge_requires_effective_face_identity(self):
         with self.assertRaisesRegex(ValueError, "実効カード面ID"):
             replace(mana_charge_binding(), effective_face_id=None)
