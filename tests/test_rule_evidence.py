@@ -209,6 +209,22 @@ def forge_dataclass(instance, **overrides):
 
 
 class EvidenceBindingTests(unittest.TestCase):
+    def test_deck_out_evaluator_cannot_authorize_mana_charge(self):
+        # Ver.1.55 104.2b is a GAME_OUTCOME rule only. Its registered
+        # evaluator must never mint a MANA_CHARGE receipt, even when the
+        # caller supplies a syntactically valid charge binding.
+        charge = mana_charge_binding()
+        decision = RuleDecision(
+            DecisionStatus.LEGAL,
+            "山札切れの勝利条件",
+            "総合ゲームルール Ver.1.55 104.2b",
+        )
+        self.assertIsNone(
+            _make_verified_rule_evaluation(
+                charge, decision, "official.deck-out.104.2b"
+            )
+        )
+
     def test_mana_charge_requires_effective_face_identity(self):
         with self.assertRaisesRegex(ValueError, "実効カード面ID"):
             replace(mana_charge_binding(), effective_face_id=None)
