@@ -8,7 +8,6 @@ from dataclasses import dataclass, field
 from enum import Enum
 from uuid import uuid4
 
-from .turn import TurnCursor, TurnStep
 
 
 @dataclass(frozen=True)
@@ -135,7 +134,7 @@ class GameState:
     # callers must persist and restore this value rather than minting a new game.
     game_id: str = field(default_factory=lambda: uuid4().hex)
     # None means turn/step provenance has not been established; action evaluators must fail closed.
-    turn_cursor: TurnCursor | None = None
+    turn_cursor: "TurnCursor | None" = None
     # Rule 503.2 permits continuous effects to change this normal limit.
     # None means the authoritative effect/turn ledger has not resolved the value.
     mana_charges_used: int | None = None
@@ -151,6 +150,9 @@ class GameState:
         if not isinstance(self.game_id, str) or not self.game_id.strip():
             errors.append("game_id は空でない文字列である必要があります")
         if self.turn_cursor is not None:
+            # Import lazily: turn.py imports the rules package, whose adapters
+            # also import GameState. A module-level import would create a cycle.
+            from .turn import TurnCursor, TurnStep
             cursor = self.turn_cursor
             if not isinstance(cursor, TurnCursor):
                 errors.append("turn_cursor の型が不正です")
