@@ -147,5 +147,36 @@ class AttackDeclarationTests(unittest.TestCase):
                 self.assertIs(unchanged, flow)
 
 
+    def test_next_attack_rejects_malformed_forced_queue_without_mutation(self):
+        invalid_flows = (
+            AttackDeclaration(
+                AttackPhase.DECLARED,
+                attacker_id="attacker",
+                target_id="opponent",
+                target_is_player=True,
+                forced_attackers_remaining=["forced"],
+            ),
+            AttackDeclaration(
+                AttackPhase.DECLARED,
+                attacker_id="attacker",
+                target_id="opponent",
+                target_is_player=True,
+                forced_attackers_remaining=("forced", "forced"),
+            ),
+            AttackDeclaration(
+                AttackPhase.DECLARED,
+                attacker_id="attacker",
+                target_id="opponent",
+                target_is_player=True,
+                forced_attackers_remaining=(1,),
+            ),
+        )
+        for flow in invalid_flows:
+            with self.subTest(flow=flow):
+                unchanged, decision = flow.next_attack(attack_triggers_resolved=True)
+                self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
+
+
 if __name__ == "__main__":
     unittest.main()
