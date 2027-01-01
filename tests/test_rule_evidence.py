@@ -213,6 +213,30 @@ def forge_dataclass(instance, **overrides):
 
 
 class EvidenceBindingTests(unittest.TestCase):
+    def test_attack_target_rejects_string_subclasses(self):
+        class StringSubclass(str):
+            pass
+
+        invalid_targets = (
+            EvidenceTarget(EvidenceTargetKind.PLAYER, player_id="p1"),
+            EvidenceTarget(
+                EvidenceTargetKind.CARD_INSTANCE,
+                card_instance_id="target-card",
+                zone_id="battle-zone",
+                effective_face_id="face-a",
+            ),
+        )
+        forged_player = forge_dataclass(
+            invalid_targets[0], player_id=StringSubclass("p1")
+        )
+        forged_card = forge_dataclass(
+            invalid_targets[1], effective_face_id=StringSubclass("face-a")
+        )
+        for target in (forged_player, forged_card):
+            with self.subTest(target=target):
+                with self.assertRaises(ValueError):
+                    EvidenceTarget.__post_init__(target)
+
     def test_deck_out_evaluator_cannot_authorize_mana_charge(self):
         # Ver.1.55 104.2b is a GAME_OUTCOME rule only. Its registered
         # evaluator must never mint a MANA_CHARGE receipt, even when the
