@@ -741,7 +741,7 @@ def resolve_trusted_mana_charge_turn_context(
 
     if type(state) is not GameState:
         return None
-    if not isinstance(acting_player_id, str) or not acting_player_id.strip():
+    if type(acting_player_id) is not str or not acting_player_id.strip():
         return None
     try:
         # Revision is part of every evidence binding. GameState structural
