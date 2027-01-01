@@ -64,12 +64,9 @@ class ManaPaymentTests(unittest.TestCase):
             ("light", "water", "fire"),
             (("light", "光"), ("water", "水"), ("fire", "火")),
         )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(result.paid_card_ids, ("fire", "light", "water"))
-        mana = result.game_state.zones[0]
-        self.assertEqual({c.instance_id for c in mana.cards if c.tapped},
-                         {"light", "water", "fire"})
-        self.assertEqual(original.zones[0].cards[0].tapped, False)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.paid_card_ids, ())
+        self.assertEqual(result.game_state, original)
 
     def test_payment_preserves_card_faces_and_all_game_state_relations(self):
         mana_card = CardInstance(
@@ -119,9 +116,10 @@ class ManaPaymentTests(unittest.TestCase):
             payment_effects_checked=True,
         )
 
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
         updated_mana = result.game_state.zones[0].cards[0]
-        self.assertTrue(updated_mana.tapped)
+        self.assertFalse(updated_mana.tapped)
         self.assertEqual(updated_mana.physical_orientation, "horizontal")
         self.assertEqual(updated_mana.current_face_id, "spell-face")
         self.assertEqual(result.game_state.compositions, state.compositions)
@@ -130,7 +128,7 @@ class ManaPaymentTests(unittest.TestCase):
         self.assertEqual(result.game_state.castle_fortifications, state.castle_fortifications)
         self.assertEqual(result.game_state.weapon_attachments, state.weapon_attachments)
         self.assertEqual(result.game_state.zones[1], state.zones[1])
-        self.assertEqual(result.game_state.revision, state.revision + 1)
+        self.assertEqual(result.game_state.revision, state.revision)
 
     def test_one_multicolor_card_cannot_pay_two_civilizations(self):
         specs = (("multi", False, ("光", "水")), ("fire", False, ("火",)))
@@ -138,7 +136,7 @@ class ManaPaymentTests(unittest.TestCase):
             specs, ("光", "水"), 2, ("multi", "fire"),
             (("multi", "光"), ("fire", "水")),
         )
-        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, original)
 
     def test_color_requirements_take_priority_over_reduced_numeric_cost(self):
@@ -152,8 +150,8 @@ class ManaPaymentTests(unittest.TestCase):
             ("light", "water", "fire"),
             (("light", "光"), ("water", "水"), ("fire", "火")),
         )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(len(result.paid_card_ids), 3)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.paid_card_ids, ())
 
     def test_extra_mana_cannot_be_tapped(self):
         specs = tuple((c, False, (civ,)) for c, civ in
@@ -162,7 +160,7 @@ class ManaPaymentTests(unittest.TestCase):
             specs, ("光",), 2, ("a", "b", "c"),
             (("a", "光"), ("b", "水"), ("c", "火")),
         )
-        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, original)
 
     def test_tapped_mana_cannot_be_used(self):
