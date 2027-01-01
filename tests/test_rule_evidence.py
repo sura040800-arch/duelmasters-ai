@@ -16,6 +16,7 @@ from duelmasters_ai.rules.evidence import (
     EvidenceTarget,
     EvidenceTargetKind,
     EvidenceZoneMove,
+    ManaChargeTurnContext,
     resolve_trusted_mana_charge_turn_context,
     RuleEvidence,
     _AUDITED_EVALUATOR_RULES,
@@ -1192,6 +1193,37 @@ class EvidenceIssuerTests(unittest.TestCase):
                     resolve_trusted_mana_charge_turn_context(candidate, "p1")
                 )
 
+
+
+    def test_mana_charge_turn_context_rejects_forged_values(self):
+        valid = {
+            "game_id": "game-1",
+            "state_revision": 7,
+            "player_id": "p1",
+            "turn_number": 4,
+            "turn_step": "mana_charge",
+            "mana_charges_used": 0,
+            "mana_charge_limit": 1,
+        }
+        for field, invalid_values in (
+            ("game_id", ("", None)),
+            ("state_revision", (True, -1)),
+            ("player_id", ("", None)),
+            ("turn_number", (True, 0, -1)),
+            ("turn_step", ("main", None)),
+            ("mana_charges_used", (True, -1)),
+            ("mana_charge_limit", (True, -1)),
+        ):
+            for invalid in invalid_values:
+                with self.subTest(field=field, value=invalid):
+                    candidate = dict(valid)
+                    candidate[field] = invalid
+                    with self.assertRaises(ValueError):
+                        ManaChargeTurnContext(**candidate)
+
+        exhausted = dict(valid, mana_charges_used=1, mana_charge_limit=1)
+        with self.assertRaises(ValueError):
+            ManaChargeTurnContext(**exhausted)
 
 
 if __name__ == "__main__":
