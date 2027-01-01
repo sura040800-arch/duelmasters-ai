@@ -33,6 +33,14 @@ class ReviewedDimensionPrintingAdapterTests(unittest.TestCase):
         records = parse_reviewed_dimension_printing_index(self.document)
         self.assertTrue(all(item.authorization_eligible is False for item in records))
 
+    def test_separate_printed_faces_do_not_infer_whole_card_civilizations(self):
+        records = parse_reviewed_dimension_printing_index(self.document)
+        for item in records:
+            # The reviewed index has Cell and Spell face facts, not the
+            # authoritative combined-face characteristics required by 823.2a.
+            self.assertIsNone(item.whole_card_civilizations)
+            self.assertFalse(item.authorization_eligible)
+
     def test_rejects_missing_official_rule_source(self):
         changed = copy.deepcopy(self.document)
         changed["official_sources"].remove(OFFICIAL_RULE_PDF)
