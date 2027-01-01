@@ -1,4 +1,4 @@
-""""Bounded ingestion of the reviewed official Dimension Card printing index.
+"""Bounded ingestion of the reviewed official Dimension Card printing index.
 
 This adapter exposes printed-face facts only. The checked-in index is a reviewed
 source record, not a signature, live retrieval proof, rules evaluator, or
@@ -19,7 +19,7 @@ OFFICIAL_RULE_VERSION = "1.55"
 OFFICIAL_RULE_PDF = "https://dm.takaratomy.co.jp/img/dm_rule_20261214.pdf"
 _OFFICIAL_CARD_DETAIL = "https://dm.takaratomy.co.jp/card/detail/?id="
 _OFFICIAL_DIMENSION_QA = "https://dm.takaratomy.co.jp/rule/qa/49932/"
-_PRINT_ID = re.compile(r"dm26rp4-(?:SEC|SPR)\\d{3}\\Z")
+_PRINT_ID = re.compile(r"dm26rp4-(?:SEC|SPR)\d{3}\Z")
 _CIVILIZATIONS = frozenset({"光", "水", "闇", "火", "自然"})
 
 
