@@ -83,19 +83,13 @@ class AttackDeclarationCommitTests(unittest.TestCase):
         self.assertEqual(updated, self.state)
 
     def test_unknown_receipt_never_taps_attacker(self):
-        from dataclasses import dataclass
-        @dataclass(frozen=True)
-        class GameStateWithId:
-            players: tuple
-            zones: tuple
-            active_player_id: str
-            revision: int
-            game_id: str
-            def validate_structure(self):
-                return ()
+        class GameStateWithId(GameState):
+            @property
+            def game_id(self):
+                return "game-1"
 
         state = GameStateWithId(
-            self.state.players, self.state.zones, self.state.active_player_id, 0, "game-1"
+            self.state.players, self.state.zones, self.state.active_player_id, 0
         )
         updated, decision = commit_verified_attack_declaration(
             state,
