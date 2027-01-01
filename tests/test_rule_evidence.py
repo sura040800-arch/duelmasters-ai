@@ -550,12 +550,16 @@ class EvidenceBindingTests(unittest.TestCase):
         )
 
     def test_production_evaluator_registry_is_read_only(self):
-        self.assertEqual(dict(_AUDITED_EVALUATOR_RULES), {})
+        self.assertEqual(
+            set(_AUDITED_EVALUATOR_RULES), {"official.deck-out.104.2b"}
+        )
         with self.assertRaises(TypeError):
             _AUDITED_EVALUATOR_RULES["caller-injected"] = {}
+        with self.assertRaises(TypeError):
+            _AUDITED_EVALUATOR_RULES["official.deck-out.104.2b"][EvidenceActionKind.GAME_OUTCOME] = frozenset()
 
-    def test_production_has_no_registered_evaluator_and_fails_closed(self):
-        self.assertEqual(_AUDITED_EVALUATOR_RULES, {})
+    def test_card_execution_evaluator_remains_unregistered_and_fails_closed(self):
+        self.assertNotIn("integration.card-execution", _AUDITED_EVALUATOR_RULES)
         decision = RuleDecision(
             DecisionStatus.LEGAL,
             "caller-created decision is not authoritative",
