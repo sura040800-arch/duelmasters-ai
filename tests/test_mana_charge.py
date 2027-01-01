@@ -158,6 +158,23 @@ class VerifiedManaChargeTransitionPrimitiveTests(unittest.TestCase):
         self.assertTrue(result.game_state.zones[1].cards[0].tapped)
         self.assertEqual(result.game_state.zones[1].cards[0].instance_id, "c1")
 
+    def test_colorless_card_enters_mana_untapped(self):
+        result = _TrustedManaChargeFixtureAdapter.apply(self.state, civilizations=())
+        self.assertIs(result.decision.status, DecisionStatus.LEGAL)
+        self.assertFalse(result.game_state.zones[1].cards[0].tapped)
+        self.assertEqual(result.game_state.zones[1].cards[0].physical_orientation, "inverted")
+
+    def test_unresolved_placement_replacement_preserves_identical_state(self):
+        from duelmasters_ai.rules.mana_charge import _apply_verified_mana_charge_transition
+        result = _apply_verified_mana_charge_transition(
+            self.state, player_id="p1", hand_zone_id="hand-p1", mana_zone_id="mana-p1",
+            card_instance_id="c1", whole_card_civilizations=("火",),
+            placement_effect_ids=("replacement-1",),
+        )
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.game_state.revision, self.state.revision)
+
     def test_invalid_fixture_civilization_preserves_identical_state(self):
         result = _TrustedManaChargeFixtureAdapter.apply(
             self.state, civilizations=("火", "火")
