@@ -16,7 +16,7 @@ import re
 OFFICIAL_RULE_VERSION = "1.55"
 OFFICIAL_RULE_PDF = "https://dm.takaratomy.co.jp/img/dm_rule_20261214.pdf"
 _OFFICIAL_CARD_DETAIL = "https://dm.takaratomy.co.jp/card/detail/?id="
-_PRINT_ID = re.compile(r"dm26rp4-(?:SEC|SPR)\d{3}\\Z")
+_PRINT_ID = re.compile(r"dm26rp4-(?:SEC|SPR)\d{3}\Z")
 _CIVILIZATIONS = frozenset({"光", "水", "闇", "火", "自然"})
 
 
