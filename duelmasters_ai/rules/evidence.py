@@ -687,3 +687,67 @@ class EvidenceIssuer:
             reason,
             f"総合ゲームルール Ver.{OFFICIAL_RULE_VERSION}",
         )
+
+
+@dataclass(frozen=True, slots=True)
+class ManaChargeTurnContext:
+    """Trusted turn-only facts extracted from a structurally valid live GameState.
+
+    This context is not a rules decision and cannot issue evidence. Card
+    identity, hand ownership, official characteristics, replacement effects,
+    and the actual hand-to-mana event must be evaluated independently.
+    """
+
+    game_id: str
+    state_revision: int
+    player_id: str
+    turn_number: int
+    turn_step: str
+    mana_charges_used: int
+    mana_charge_limit: int
+
+
+def resolve_trusted_mana_charge_turn_context(
+    state: object, acting_player_id: object
+) -> ManaChargeTurnContext | None:
+    """Extract only the trusted turn window required by Ver.1.55 500.1/503.2.
+
+    Returns None for malformed state, wrong player/step, or an unresolved
+    charge limit. This helper is context extraction only, never authorization.
+    """
+    from duelmasters_ai.game.state import GameState
+    from duelmasters_ai.game.turn import TurnCursor, TurnStep
+
+    if type(state) is not GameState:
+        return None
+    if not isinstance(acting_player_id, str) or not acting_player_id.strip():
+        return None
+    try:
+        if state.validate_structure():
+            return None
+        cursor = state.turn_cursor
+        used = state.mana_charges_used
+        limit = state.mana_charge_limit
+        if (
+            type(cursor) is not TurnCursor
+            or cursor.step is not TurnStep.MANA_CHARGE
+            or cursor.active_player_id != acting_player_id
+            or state.active_player_id != acting_player_id
+            or type(used) is not int
+            or type(limit) is not int
+            or used < 0
+            or limit < 0
+            or used >= limit
+        ):
+            return None
+        return ManaChargeTurnContext(
+            game_id=state.game_id,
+            state_revision=state.revision,
+            player_id=acting_player_id,
+            turn_number=cursor.turn_number,
+            turn_step=cursor.step.value,
+            mana_charges_used=used,
+            mana_charge_limit=limit,
+        )
+    except (AttributeError, TypeError, ValueError):
+        return None
