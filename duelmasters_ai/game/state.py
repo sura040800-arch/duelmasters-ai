@@ -160,9 +160,8 @@ class GameState:
                 if type(cursor.turn_number) is not int or cursor.turn_number < 1:
                     errors.append("turn_cursor.turn_number は1以上の整数である必要があります")
                 if (not isinstance(cursor.active_player_id, str)
-                        or cursor.active_player_id not in {p.player_id for p in players
-                            if isinstance(p, PlayerState) and isinstance(p.player_id, str)}):
-                    errors.append("turn_cursor.active_player_id が不明です")
+                        or not cursor.active_player_id.strip()):
+                    errors.append("turn_cursor.active_player_id が空または不正です")
                 if not isinstance(cursor.step, TurnStep):
                     errors.append("turn_cursor.step が不正です")
                 if (isinstance(cursor.active_player_id, str)
