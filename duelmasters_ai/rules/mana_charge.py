@@ -84,3 +84,102 @@ def perform_mana_charge(
         DecisionStatus.UNKNOWN,
         "共有EvidenceIssuerの監査済みMANA_CHARGE証拠が未接続のため、カード分類・配置効果の自己申告では移動できません",
     )
+
+
+
+def _apply_verified_mana_charge_transition(
+    game_state: GameState,
+    *,
+    player_id: str,
+    hand_zone_id: str,
+    mana_zone_id: str,
+    card_instance_id: str,
+    whole_card_civilizations: tuple[str, ...],
+    placement_effect_ids: tuple[str, ...] = (),
+) -> ManaChargeResult:
+    """Apply the narrow ordinary charge transition after trusted evaluation.
+
+    This private primitive is deliberately not called by perform_mana_charge.
+    Production remains UNKNOWN until the shared EvidenceIssuer's audited
+    MANA_CHARGE evaluator is wired. Tests may reach this primitive only through
+    an explicitly test-only fixture adapter; fixture facts are never authority
+    for the public production path.
+
+    Ver.1.55 503.1-503.2: move the same physical card from hand to mana,
+    invert it, and enter it tapped iff the whole card has multiple civilizations.
+    Replacement/card-specific placement outcomes are outside this slice.
+    """
+    source = "総合ゲームルール Ver.1.55 503.1-503.2, 105.1-105.4a, 106.2a-106.2b"
+
+    def stop(reason: str) -> ManaChargeResult:
+        return ManaChargeResult(RuleDecision(DecisionStatus.UNKNOWN, reason, source), game_state)
+
+    valid = {"光", "水", "闇", "火", "自然"}
+    if (not isinstance(game_state, GameState) or game_state.validate_structure()
+            or not all(isinstance(x, str) and x.strip() for x in
+                       (player_id, hand_zone_id, mana_zone_id, card_instance_id))):
+        return stop("検証済みチャージ遷移の状態または識別子が不正です")
+    if (not isinstance(whole_card_civilizations, tuple)
+            or any(not isinstance(x, str) or x not in valid for x in whole_card_civilizations)
+            or len(whole_card_civilizations) != len(set(whole_card_civilizations))
+            or not whole_card_civilizations):
+        return stop("カード全体の文明情報が不正または不明です")
+    if (not isinstance(placement_effect_ids, tuple)
+            or any(not isinstance(x, str) or not x.strip() for x in placement_effect_ids)
+            or len(placement_effect_ids) != len(set(placement_effect_ids))):
+        return stop("配置置換効果の識別情報が不正です")
+    zones = {z.zone_id: z for z in game_state.zones}
+    hand, mana = zones.get(hand_zone_id), zones.get(mana_zone_id)
+    if (hand is None or mana is None or hand.kind is not ZoneKind.HAND
+            or mana.kind is not ZoneKind.MANA or hand_zone_id == mana_zone_id):
+        return stop("手札からマナへの通常移動先を確認できません")
+    if hand.owner_id != player_id or mana.owner_id != player_id:
+        return stop("手札・マナゾーンの所有者が一致しません")
+    matches = [c for c in hand.cards if c.instance_id == card_instance_id]
+    if len(matches) != 1:
+        return stop("物理カードIDが手札内で一意ではありません")
+    all_occurrences = sum(
+        1 for z in game_state.zones for c in z.cards if c.instance_id == card_instance_id
+    )
+    if all_occurrences != 1:
+        return stop("物理カードIDがゲーム状態内で一意ではありません")
+    card = matches[0]
+    if card.owner_id != player_id or card.current_face_id is not None:
+        return stop("カード所有者または現在面の処理が未対応です")
+    if any(card_instance_id in comp.component_instance_ids for comp in game_state.compositions):
+        return stop("複数カード構成に属するカードは専用処理が必要です")
+    if any(card_instance_id in {a.aura_instance_id, a.host_instance_id}
+           for a in game_state.aura_attachments):
+        return stop("オーラ関係に属するカードは専用処理が必要です")
+    if any(card_instance_id in {a.crossgear_instance_id, a.host_instance_id}
+           for a in game_state.crossgear_attachments):
+        return stop("クロスギア関係に属するカードは専用処理が必要です")
+    if any(card_instance_id in {a.weapon_instance_id, a.host_instance_id}
+           for a in game_state.weapon_attachments):
+        return stop("装備関係に属するカードは専用処理が必要です")
+    if any(card_instance_id in {a.castle_instance_id, a.shield_instance_id}
+           for a in game_state.castle_fortifications):
+        return stop("城・要塞化シールド関係に属するカードは専用処理が必要です")
+    if any(c.instance_id == card_instance_id for c in mana.cards):
+        return stop("移動先に同一の物理カードが既に存在します")
+
+    moved = replace(
+        card,
+        tapped=(len(whole_card_civilizations) > 1),
+        physical_orientation="inverted",
+    )
+    new_hand = replace(hand, cards=tuple(c for c in hand.cards if c.instance_id != card_instance_id))
+    new_mana = replace(mana, cards=mana.cards + (moved,))
+    updated = replace(
+        game_state,
+        zones=tuple(new_hand if z.zone_id == hand_zone_id else
+                    new_mana if z.zone_id == mana_zone_id else z for z in game_state.zones),
+        revision=game_state.revision + 1,
+    )
+    if updated.validate_structure():
+        return stop("マナチャージ後のゲーム状態が不整合です")
+    return ManaChargeResult(
+        RuleDecision(DecisionStatus.LEGAL,
+                     "検証済み通常マナチャージの物理カード移動を適用しました", source),
+        updated,
+    )
