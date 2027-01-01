@@ -69,6 +69,15 @@ class ReviewedDimensionPrintingAdapterTests(unittest.TestCase):
         with self.assertRaises(OfficialCardRecordError):
             parse_reviewed_dimension_printing_index(changed)
 
+
+    def test_rejects_noncanonical_or_invalid_review_date(self):
+        for checked_date in ("2026/12/24", "2026-13-01", "20261224", ""):
+            with self.subTest(checked_date=checked_date):
+                changed = copy.deepcopy(self.document)
+                changed["checked_date"] = checked_date
+                with self.assertRaises(OfficialCardRecordError):
+                    parse_reviewed_dimension_printing_index(changed)
+
     def test_rejects_unknown_rules_version(self):
         changed = copy.deepcopy(self.document)
         changed["official_rules_version"] = "1.54"
