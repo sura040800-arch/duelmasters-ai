@@ -47,11 +47,8 @@ def consume_mana_charge_receipt(
         return stop("ライブGameStateを検証できません")
     try:
         from .evidence import (
-            OFFICIAL_RULE_VERSION,
             EvidenceActionKind,
-            EvidenceBinding,
             EvidenceIssuer as SharedEvidenceIssuer,
-            EvidencePlacementOutcome,
             RuleEvidence as SharedRuleEvidence,
         )
     except ImportError:
@@ -85,41 +82,16 @@ def consume_mana_charge_receipt(
     if card.owner_id != player_id:
         return stop("対象の物理カード所有者が一致しません")
 
-    issued_binding = getattr(receipt, "binding", None)
-    if not isinstance(issued_binding, EvidenceBinding):
-        return stop("共有発行器の正規バインディングではありません")
-    if (
-        issued_binding.action_kind is not EvidenceActionKind.MANA_CHARGE
-        or issued_binding.placement_outcome is not EvidencePlacementOutcome.NO_REPLACEMENT
-        or issued_binding.placement_effect_ids
-        or not isinstance(issued_binding.whole_card_civilizations, tuple)
-    ):
-        return stop("置換効果または未対応のカード配置証拠です")
-
-    try:
-        expected = EvidenceBinding(
-            game_id=game_state.game_id,
-            state_revision=game_state.revision,
-            player_id=player_id,
-            card_instance_id=card_instance_id,
-            execution_id=execution_id,
-            event_id=event_id,
-            action_kind=EvidenceActionKind.MANA_CHARGE,
-            source_zone_id=hand_zone_id,
-            effective_face_id=card.current_face_id,
-            rule_version=OFFICIAL_RULE_VERSION,
-            rule_clauses=_RULE_CLAUSES,
-            destination_zone_id=mana_zone_id,
-            whole_card_civilizations=issued_binding.whole_card_civilizations,
-            placement_outcome=EvidencePlacementOutcome.NO_REPLACEMENT,
-            placement_effect_ids=(),
-        )
-    except (TypeError, ValueError):
-        return stop("期待するMANA_CHARGEバインディングを構築できません")
-
-    decision = issuer.consume(receipt, expected)
-    if decision.status is not DecisionStatus.LEGAL:
-        return stop("共有EvidenceIssuerがMANA_CHARGE証拠を承認・消費しませんでした")
+    # The shared contract currently has no trusted live-card-to-printing
+    # resolver. In particular, receipt.binding.whole_card_civilizations is
+    # issuer output, not an independent fact from live GameState. Never copy
+    # it into expected_binding or use it to choose the physical transition.
+    # Keep this consumer seam inert until integration exports the resolver and
+    # MANA_CHARGE evaluator contract; do not consume a receipt speculatively.
+    return stop(
+        "信頼済み物理印刷Resolverと独立したカード全体文明情報が未提供のため、"
+        "期待バインディングをライブ状態から再構築できません"
+    )
 
     return _apply_verified_mana_charge_transition(
         game_state,
