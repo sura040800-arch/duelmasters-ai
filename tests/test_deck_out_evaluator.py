@@ -80,6 +80,17 @@ class DeckOutEvaluatorTests(unittest.TestCase):
         self.assertIsNone(receipt)
         self.assertIs(decision.status, DecisionStatus.UNKNOWN)
 
+    def test_invalid_revision_returns_unknown_without_raising_or_mutating(self):
+        valid = state_with_decks((card("p1-card", "p1"),), ())
+        for revision in (True, -1, "9"):
+            with self.subTest(revision=revision):
+                state = replace(valid, revision=revision)
+                before = state
+                receipt, decision = evaluate_deck_out(state, EvidenceIssuer())
+                self.assertIsNone(receipt)
+                self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+                self.assertEqual(state, before)
+
 
 if __name__ == "__main__":
     unittest.main()
