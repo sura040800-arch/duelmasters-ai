@@ -145,7 +145,7 @@ class BattleFlow:
     def resolve_result_trigger(self, *, resolution_confirmed: bool):
         if self.phase is not BattlePhase.RESULT_TRIGGERS or self.result_trigger_count is None:
             return self, _unknown("バトル結果能力の解決段階ではありません")
-        if not resolution_confirmed:
+        if type(resolution_confirmed) is not bool or resolution_confirmed is not True:
             return self, _unknown("能力の解決完了を確認できていません")
         resolved = self.result_triggers_resolved + 1
         if resolved > self.result_trigger_count:
@@ -158,7 +158,7 @@ class BattleFlow:
     def end_battle(self, *, battle_end_effects_checked: bool):
         if self.phase is not BattlePhase.BATTLE_END:
             return self, _unknown("バトル終了段階ではありません")
-        if not battle_end_effects_checked:
+        if type(battle_end_effects_checked) is not bool or battle_end_effects_checked is not True:
             return self, _unknown("バトル中効果の終了を確認できていません")
         return BattleFlow(BattlePhase.AFTER_BATTLE_TRIGGERS, self.attacker_id,
                           self.defender_id, self.winner_id, self.loser_id, self.both_lost,
@@ -184,7 +184,7 @@ class BattleFlow:
     def resolve_after_battle_trigger(self, *, resolution_confirmed: bool):
         if self.phase is not BattlePhase.AFTER_BATTLE_TRIGGERS or self.after_trigger_count is None:
             return self, _unknown("バトル後能力の解決段階ではありません")
-        if not resolution_confirmed:
+        if type(resolution_confirmed) is not bool or resolution_confirmed is not True:
             return self, _unknown("バトル後能力の解決完了を確認できていません")
         resolved = self.after_triggers_resolved + 1
         if resolved > self.after_trigger_count:
