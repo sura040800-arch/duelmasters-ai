@@ -10,7 +10,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 from typing import Mapping
+import json
 import re
 
 OFFICIAL_RULE_VERSION = "1.55"
@@ -160,3 +162,22 @@ def parse_reviewed_dimension_printing_index(
             official_rules_version=rules_version,
         ))
     return tuple(parsed)
+
+
+def find_reviewed_dimension_printing(official_print_id: str) -> ReviewedDimensionPrinting | None:
+    """Resolve an exact printing ID from the checked-in reviewed index.
+
+    This avoids accepting caller-supplied card facts as the catalog source.
+    The returned record remains descriptive only: it does not bind a live
+    GameState CardInstance to this printing and never authorizes an action.
+    None means the exact printing is not in the bounded reviewed index.
+    """
+    if not isinstance(official_print_id, str) or _PRINT_ID.fullmatch(official_print_id) is None:
+        return None
+    index_path = Path(__file__).resolve().parents[2] / "data" / "official_cards" / "dimension_card_quaon_gerdo.json"
+    try:
+        document = json.loads(index_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise OfficialCardRecordError("reviewed official Dimension index is unavailable or malformed") from exc
+    records = parse_reviewed_dimension_printing_index(document)
+    return next((record for record in records if record.official_print_id == official_print_id), None)
