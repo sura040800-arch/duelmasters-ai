@@ -1172,6 +1172,26 @@ class EvidenceIssuerTests(unittest.TestCase):
                 resolve_trusted_mana_charge_turn_context(state, "p1")
             )
 
+    def test_trusted_mana_turn_context_rejects_forged_turn_number_types(self):
+        state = GameState(
+            players=(PlayerState("p1"), PlayerState("p2")),
+            zones=(),
+            active_player_id="p1",
+            revision=7,
+            turn_cursor=TurnCursor(4, "p1", TurnStep.MANA_CHARGE),
+            mana_charges_used=0,
+            mana_charge_limit=1,
+        )
+        for invalid_turn_number in (True, 0, -1):
+            with self.subTest(turn_number=invalid_turn_number):
+                forged_cursor = forge_dataclass(
+                    state.turn_cursor, turn_number=invalid_turn_number
+                )
+                candidate = replace(state, turn_cursor=forged_cursor)
+                self.assertIsNone(
+                    resolve_trusted_mana_charge_turn_context(candidate, "p1")
+                )
+
 
 
 if __name__ == "__main__":
