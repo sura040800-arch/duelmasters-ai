@@ -77,6 +77,11 @@ def mana_charge_binding():
         whole_card_civilizations=("火", "闇"),
         placement_outcome=EvidencePlacementOutcome.NO_REPLACEMENT,
         placement_effect_ids=(),
+        mana_turn_number=4,
+        mana_turn_player_id="p1",
+        mana_turn_step="mana_charge",
+        mana_charges_used=0,
+        mana_charge_limit=1,
     )
 
 
@@ -207,6 +212,36 @@ class EvidenceBindingTests(unittest.TestCase):
     def test_mana_charge_requires_effective_face_identity(self):
         with self.assertRaisesRegex(ValueError, "実効カード面ID"):
             replace(mana_charge_binding(), effective_face_id=None)
+
+    def test_mana_charge_requires_live_turn_cursor_and_resolved_charge_limit(self):
+        valid = mana_charge_binding()
+        invalid = (
+            {"mana_turn_number": None},
+            {"mana_turn_player_id": "p2"},
+            {"mana_turn_step": "main"},
+            {"mana_charges_used": None},
+            {"mana_charge_limit": None},
+            {"mana_charges_used": 1, "mana_charge_limit": 1},
+        )
+        for changes in invalid:
+            with self.subTest(changes=changes):
+                with self.assertRaises(ValueError):
+                    replace(valid, **changes)
+
+    def test_mana_charge_receipt_binds_turn_and_charge_count(self):
+        expected = mana_charge_binding()
+        with _test_evaluator():
+            issuer = EvidenceIssuer()
+            receipt, issued = issuer.issue(verified_evaluation(expected))
+            self.assertIs(issued.status, DecisionStatus.LEGAL)
+            for mismatch in (
+                replace(expected, mana_turn_number=5),
+                replace(expected, mana_turn_player_id="p2"),
+                replace(expected, mana_charges_used=1, mana_charge_limit=2),
+                replace(expected, mana_charge_limit=2),
+            ):
+                self.assertIs(issuer.consume(receipt, mismatch).status, DecisionStatus.UNKNOWN)
+            self.assertIs(issuer.consume(receipt, expected).status, DecisionStatus.LEGAL)
 
     def test_mana_charge_receipt_binds_destination_card_civilizations_and_replacement(self):
         expected = mana_charge_binding()
