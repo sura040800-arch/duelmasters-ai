@@ -204,6 +204,10 @@ def forge_dataclass(instance, **overrides):
 
 
 class EvidenceBindingTests(unittest.TestCase):
+    def test_mana_charge_requires_effective_face_identity(self):
+        with self.assertRaisesRegex(ValueError, "実効カード面ID"):
+            replace(mana_charge_binding(), effective_face_id=None)
+
     def test_mana_charge_receipt_binds_destination_card_civilizations_and_replacement(self):
         expected = mana_charge_binding()
         with _test_evaluator():
