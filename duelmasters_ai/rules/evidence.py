@@ -344,6 +344,11 @@ class EvidenceBinding:
             ):
                 raise ValueError("required_civilizations は重複のない既知文明tupleである必要があります")
         if self.action_kind is EvidenceActionKind.MANA_CHARGE:
+            # A charge receipt must bind the exact effective face observed in
+            # the live state. Whole-card civilization data alone cannot
+            # identify which face/printing the physical card represented.
+            if not isinstance(self.effective_face_id, str) or not self.effective_face_id.strip():
+                raise ValueError("MANA_CHARGE には信頼できる実効カード面IDが必要です")
             if (
                 not isinstance(self.destination_zone_id, str)
                 or not self.destination_zone_id.strip()
