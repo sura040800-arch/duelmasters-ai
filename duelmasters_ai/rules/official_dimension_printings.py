@@ -16,6 +16,7 @@ import re
 OFFICIAL_RULE_VERSION = "1.55"
 OFFICIAL_RULE_PDF = "https://dm.takaratomy.co.jp/img/dm_rule_20261214.pdf"
 _OFFICIAL_CARD_DETAIL = "https://dm.takaratomy.co.jp/card/detail/?id="
+_OFFICIAL_DIMENSION_QA = "https://dm.takaratomy.co.jp/rule/qa/49932/"
 _PRINT_ID = re.compile(r"dm26rp4-(?:SEC|SPR)\d{3}\Z")
 _CIVILIZATIONS = frozenset({"光", "水", "闇", "火", "自然"})
 
@@ -44,17 +45,16 @@ class ReviewedDimensionPrinting:
         return False
 
     @property
-    def whole_card_civilizations(self) -> tuple[str, ...] | None:
-        """Return no whole-card result until the combined-face source is reviewed.
+    def whole_card_civilizations(self) -> tuple[str, ...]:
+        """Return the physical card's card-as-card civilization set.
 
-        This index records the separate printed Cell and Spell faces only.
-        Ver.1.55 823.2a says a combined card has the characteristics of its
-        combined face, not the Dimension Spell face. Unioning these two
-        printed-face civilizations would therefore be an unsupported inference.
-        Consumers requiring whole-card civilizations (including MANA_CHARGE)
-        must remain UNKNOWN until an authoritative combined-face record exists.
+        The official Dimension FAQ 49932 explicitly says a physical Dimension
+        Card has both Cell and Spell characteristics when treated as a card;
+        its example is a dark/fire multicolor card that enters the mana zone
+        tapped. This is distinct from a Cell-only or Spell-only execution and
+        from the resulting combined creature under Ver.1.55 823.2a.
         """
-        return None
+        return tuple(dict.fromkeys((self.cell_civilization, self.spell_civilization)))
 
 
 def _required_text(value: object, field: str) -> str:
@@ -98,8 +98,11 @@ def parse_reviewed_dimension_printing_index(
         not isinstance(sources, list)
         or any(not isinstance(source, str) for source in sources)
         or OFFICIAL_RULE_PDF not in sources
+        or _OFFICIAL_DIMENSION_QA not in sources
     ):
-        raise OfficialCardRecordError("official_sources must include the exact Ver.1.55 PDF")
+        raise OfficialCardRecordError(
+            "official_sources must include the exact Ver.1.55 PDF and official Dimension FAQ 49932"
+        )
 
     model = document.get("physical_card_model")
     if not isinstance(model, Mapping):
