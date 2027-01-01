@@ -10,6 +10,7 @@ against arbitrary code execution inside the process.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import Enum
 import re
@@ -33,6 +34,7 @@ class EvidenceActionKind(str, Enum):
     ATTACK_DECLARATION = "attack_declaration"
     BATTLE_COMMIT = "battle_commit"
     SHIELD_MOVE = "shield_move"
+    GAME_OUTCOME = "game_outcome"
 
 
 class EvidenceParticipantRole(str, Enum):
@@ -102,7 +104,7 @@ class EvidenceParticipant:
 
     role: EvidenceParticipantRole
     player_id: str
-    card_instance_id: str
+    card_instance_id: str | None
     zone_id: str
     effective_face_id: str | None
 
@@ -172,13 +174,15 @@ class EvidencePaymentSource:
             raise ValueError("assigned_civilization は既知文明またはNoneである必要があります")
 
 
-# Closed authorization registry. Entries exist only for adapters whose rule
-# mapping has been reviewed. Other action kinds remain non-issuable (UNKNOWN).
-# No production evaluator is registered yet. The evidence issuer must
-# remain fail-closed until a trusted adapter derives its decision from the
-# authoritative rules and the live GameState. Test-only registrations are
-# scoped to individual unit tests and never exist in production.
-_AUDITED_EVALUATOR_RULES = MappingProxyType({})
+# Closed authorization registry. The only production evaluator currently
+# registered is the card-independent deck-out condition in Ver.1.55 104.2b.
+# Card execution, mana, attack, battle, and shield actions remain UNKNOWN until
+# their own authoritative state/card evaluators are implemented.
+_AUDITED_EVALUATOR_RULES = MappingProxyType({
+    "official.deck-out.104.2b": MappingProxyType({
+        EvidenceActionKind.GAME_OUTCOME: frozenset({"104.2b"}),
+    }),
+})
 
 _RULE_CLAUSE_TOKEN_RE = re.compile(
     r"(?<![A-Za-z0-9])\d+(?:\.\d+)*[a-z]?(?![A-Za-z0-9])"
@@ -196,7 +200,7 @@ def _is_approved_evaluation(
     except (AttributeError, TypeError, ValueError):
         return False
     allowed_actions = _AUDITED_EVALUATOR_RULES.get(evaluator_id)
-    if not isinstance(allowed_actions, dict):
+    if not isinstance(allowed_actions, Mapping):
         return False
     allowed_clauses = allowed_actions.get(binding.action_kind)
     if not isinstance(allowed_clauses, frozenset):
@@ -228,6 +232,9 @@ class EvidenceBinding:
     effective_face_id: str | None
     rule_version: str
     rule_clauses: tuple[str, ...]
+    # GAME_OUTCOME binds the winner and the losing player's exact deck zone;
+    # it is intentionally not tied to a physical card.
+    game_loser_id: str | None = None
     # Distinct parent attack event for atomic battle/shield-break receipts.
     # event_id identifies this receipt's battle or shield-break event.
     parent_event_id: str | None = None
@@ -266,13 +273,23 @@ class EvidenceBinding:
             raise ValueError("game_id は空でない文字列である必要があります")
         if type(self.state_revision) is not int or self.state_revision < 0:
             raise ValueError("state_revision は0以上の整数である必要があります")
-        for name in (
-            "player_id", "card_instance_id", "execution_id", "event_id",
-            "source_zone_id",
-        ):
+        for name in ("player_id", "execution_id", "event_id", "source_zone_id"):
             value = getattr(self, name)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} は空でない文字列である必要があります")
+        if self.action_kind is EvidenceActionKind.GAME_OUTCOME:
+            if self.card_instance_id is not None:
+                raise ValueError("GAME_OUTCOME は物理カードIDに束縛できません")
+            if (not isinstance(self.game_loser_id, str) or not self.game_loser_id.strip()
+                    or self.game_loser_id == self.player_id):
+                raise ValueError("GAME_OUTCOME には勝者と異なる敗者IDが必要です")
+            if self.effective_face_id is not None:
+                raise ValueError("GAME_OUTCOME にカード面IDは指定できません")
+        else:
+            if not isinstance(self.card_instance_id, str) or not self.card_instance_id.strip():
+                raise ValueError("card_instance_id は空でない文字列である必要があります")
+            if self.game_loser_id is not None:
+                raise ValueError("GAME_OUTCOME 以外に game_loser_id は指定できません")
         if not isinstance(self.action_kind, EvidenceActionKind):
             raise ValueError("action_kind は EvidenceActionKind である必要があります")
         if self.action_kind in {
