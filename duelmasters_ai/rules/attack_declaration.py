@@ -84,6 +84,13 @@ class AttackDeclaration:
     def next_attack(self, *, attack_triggers_resolved: bool):
         if self.phase is not AttackPhase.DECLARED:
             return self, _unknown("攻撃宣言が完了していません")
+        if (
+            type(self.forced_attackers_remaining) is not tuple
+            or any(type(card_id) is not str or not card_id.strip()
+                   for card_id in self.forced_attackers_remaining)
+            or len(set(self.forced_attackers_remaining)) != len(self.forced_attackers_remaining)
+        ):
+            return self, _unknown("次の攻撃へ進む前に強制攻撃対象リストを検証できません")
         if type(attack_triggers_resolved) is not bool or attack_triggers_resolved is not True:
             return self, _unknown("攻撃宣言による誘発能力の解決を確認できていません")
         return AttackDeclaration(AttackPhase.SELECT_ATTACKER,
