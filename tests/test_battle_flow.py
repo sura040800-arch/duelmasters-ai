@@ -231,10 +231,6 @@ class BattleFlowTests(unittest.TestCase):
         self.assertEqual(advanced.after_triggers_resolved, 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_power_comparison_requires_exact_boolean_attestations(self):
         flow = self.start()
         invalid_pairs = (
@@ -257,3 +253,7 @@ if __name__ == "__main__":
                 )
                 self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
                 self.assertIs(unchanged, flow)
+
+
+if __name__ == "__main__":
+    unittest.main()
