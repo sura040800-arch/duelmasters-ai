@@ -16,12 +16,15 @@ from duelmasters_ai.rules.evidence import (
     EvidenceTarget,
     EvidenceTargetKind,
     EvidenceZoneMove,
+    resolve_trusted_mana_charge_turn_context,
     RuleEvidence,
     _AUDITED_EVALUATOR_RULES,
     _VerifiedRuleEvaluation,
     _make_verified_rule_evaluation,
 )
 from duelmasters_ai.rules.status import DecisionStatus, RuleDecision
+from duelmasters_ai.game.state import GameState, PlayerState
+from duelmasters_ai.game.turn import TurnCursor, TurnStep
 
 
 def binding():
@@ -1090,6 +1093,57 @@ class EvidenceIssuerTests(unittest.TestCase):
                     issuer.consume(receipt, expected).status,
                     DecisionStatus.UNKNOWN,
                 )
+
+
+    def test_trusted_mana_turn_context_requires_live_cursor_and_resolved_limit(self):
+        state = GameState(
+            players=(PlayerState("p1"), PlayerState("p2")),
+            zones=(),
+            active_player_id="p1",
+            revision=7,
+            turn_cursor=TurnCursor(4, "p1", TurnStep.MANA_CHARGE),
+            mana_charges_used=0,
+            mana_charge_limit=1,
+        )
+        context = resolve_trusted_mana_charge_turn_context(state, "p1")
+        self.assertIsNotNone(context)
+        self.assertEqual(
+            (
+                context.game_id,
+                context.state_revision,
+                context.player_id,
+                context.turn_number,
+                context.turn_step,
+                context.mana_charges_used,
+                context.mana_charge_limit,
+            ),
+            (state.game_id, 7, "p1", 4, "mana_charge", 0, 1),
+        )
+
+        unresolved = replace(state, mana_charge_limit=None)
+        exhausted = replace(state, mana_charges_used=1)
+        wrong_step = replace(
+            state, turn_cursor=TurnCursor(4, "p1", TurnStep.MAIN)
+        )
+        wrong_player = replace(
+            state, turn_cursor=TurnCursor(4, "p2", TurnStep.MANA_CHARGE),
+            active_player_id="p2",
+        )
+        for candidate, player in (
+            (unresolved, "p1"),
+            (exhausted, "p1"),
+            (wrong_step, "p1"),
+            (wrong_player, "p1"),
+        ):
+            with self.subTest(candidate=candidate):
+                self.assertIsNone(
+                    resolve_trusted_mana_charge_turn_context(candidate, player)
+                )
+
+        self.assertIsNone(
+            resolve_trusted_mana_charge_turn_context(object(), "p1")
+        )
+
 
 
 if __name__ == "__main__":
