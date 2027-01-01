@@ -1158,6 +1158,13 @@ class EvidenceIssuerTests(unittest.TestCase):
             resolve_trusted_mana_charge_turn_context(object(), "p1")
         )
 
+        class PlayerIdString(str):
+            pass
+
+        self.assertIsNone(
+            resolve_trusted_mana_charge_turn_context(state, PlayerIdString("p1"))
+        )
+
 
     def test_trusted_mana_turn_context_fails_closed_when_structure_validation_raises(self):
         state = GameState(
