@@ -2,6 +2,7 @@ import copy
 import json
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from duelmasters_ai.rules.official_dimension_printings import (
     OFFICIAL_RULE_PDF,
@@ -102,7 +103,6 @@ class ReviewedDimensionPrintingAdapterTests(unittest.TestCase):
         with self.assertRaises(OfficialCardRecordError):
             parse_reviewed_dimension_printing_index(changed)
 
-
     def test_rejects_noncanonical_or_invalid_review_date(self):
         for checked_date in ("2026/12/24", "2026-13-01", "20261224", ""):
             with self.subTest(checked_date=checked_date):
@@ -116,6 +116,16 @@ class ReviewedDimensionPrintingAdapterTests(unittest.TestCase):
         changed["official_rules_version"] = "1.54"
         with self.assertRaises(OfficialCardRecordError):
             parse_reviewed_dimension_printing_index(changed)
+
+    def test_exact_lookup_rejects_duplicate_json_keys(self):
+        # json.loads normally keeps the last duplicate key. The reviewed index
+        # must reject ambiguous provenance instead of silently choosing a value.
+        with patch(
+            "duelmasters_ai.rules.official_dimension_printings.Path.read_text",
+            return_value='{"schema_version":1,"schema_version":1}',
+        ):
+            with self.assertRaises(OfficialCardRecordError):
+                find_reviewed_dimension_printing("dm26rp4-SEC003")
 
 
 if __name__ == "__main__":
