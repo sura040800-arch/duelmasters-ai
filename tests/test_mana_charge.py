@@ -100,6 +100,18 @@ class ManaChargeMovementTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertIs(result.game_state, wrong)
 
+    def test_unexpected_state_validation_exception_fails_closed(self):
+        class BrokenState:
+            def validate_structure(self):
+                raise RuntimeError("validator failure")
+
+        broken = BrokenState()
+        result = perform_mana_charge(
+            broken, **self.args, is_multicolor_card=False
+        )
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, broken)
+
     def test_non_boolean_multicolor_fact_fails_closed(self):
         result = perform_mana_charge(self.state, **self.args, is_multicolor_card="false")
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
