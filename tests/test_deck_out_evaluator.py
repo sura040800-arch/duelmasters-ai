@@ -1,0 +1,85 @@
+import unittest
+from dataclasses import replace
+
+from duelmasters_ai.game.state import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
+from duelmasters_ai.rules.deck_out_evaluator import EVALUATOR_ID, evaluate_deck_out
+from duelmasters_ai.rules.evidence import EvidenceIssuer
+from duelmasters_ai.rules.status import DecisionStatus
+
+
+def state_with_decks(p1_cards=(), p2_cards=(), *, p1_owner="p1", p2_owner="p2"):
+    return GameState(
+        players=(PlayerState("p1"), PlayerState("p2")),
+        zones=(
+            ZoneState("deck-p1", tuple(p1_cards), p1_owner, ZoneKind.DECK),
+            ZoneState("deck-p2", tuple(p2_cards), p2_owner, ZoneKind.DECK),
+        ),
+        active_player_id="p1",
+        revision=9,
+        game_id="game-deck-out-1",
+    )
+
+
+def card(instance_id, owner):
+    return CardInstance(instance_id, f"definition-{instance_id}", owner)
+
+
+class DeckOutEvaluatorTests(unittest.TestCase):
+    def test_exactly_one_empty_opponent_deck_issues_and_consumes_game_outcome(self):
+        state = state_with_decks((card("p1-card", "p1"),), ())
+        issuer = EvidenceIssuer()
+        before = state
+
+        receipt, decision = evaluate_deck_out(state, issuer)
+
+        self.assertIs(decision.status, DecisionStatus.LEGAL)
+        self.assertIsNotNone(receipt)
+        self.assertEqual(receipt.evaluator_id, EVALUATOR_ID)
+        self.assertEqual(receipt.binding.player_id, "p1")
+        self.assertEqual(receipt.binding.game_loser_id, "p2")
+        self.assertIsNone(receipt.binding.card_instance_id)
+        self.assertEqual(receipt.binding.source_zone_id, "deck-p2")
+        self.assertEqual(receipt.binding.rule_clauses, ("104.2b",))
+        self.assertEqual(state, before)
+        self.assertIs(issuer.consume(receipt, receipt.binding).status, DecisionStatus.LEGAL)
+        self.assertIs(issuer.consume(receipt, receipt.binding).status, DecisionStatus.UNKNOWN)
+
+    def test_no_empty_deck_returns_unknown_without_receipt(self):
+        state = state_with_decks((card("p1-card", "p1"),), (card("p2-card", "p2"),))
+        receipt, decision = evaluate_deck_out(state, EvidenceIssuer())
+        self.assertIsNone(receipt)
+        self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+
+    def test_both_empty_decks_are_ambiguous_and_fail_closed(self):
+        receipt, decision = evaluate_deck_out(state_with_decks(), EvidenceIssuer())
+        self.assertIsNone(receipt)
+        self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+
+    def test_missing_deck_zone_returns_unknown(self):
+        state = replace(state_with_decks(), zones=(ZoneState("deck-p1", (), "p1", ZoneKind.DECK),))
+        receipt, decision = evaluate_deck_out(state, EvidenceIssuer())
+        self.assertIsNone(receipt)
+        self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+
+    def test_unverified_or_duplicate_deck_owner_returns_unknown(self):
+        state = state_with_decks(p1_owner="p1", p2_owner="p1")
+        receipt, decision = evaluate_deck_out(state, EvidenceIssuer())
+        self.assertIsNone(receipt)
+        self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+
+    def test_stale_revision_binding_is_rejected(self):
+        state = state_with_decks((card("p1-card", "p1"),), ())
+        issuer = EvidenceIssuer()
+        receipt, decision = evaluate_deck_out(state, issuer)
+        self.assertIs(decision.status, DecisionStatus.LEGAL)
+        stale = replace(receipt.binding, state_revision=state.revision + 1)
+        self.assertIs(issuer.consume(receipt, stale).status, DecisionStatus.UNKNOWN)
+
+    def test_non_game_state_is_unknown(self):
+        receipt, decision = evaluate_deck_out(object(), EvidenceIssuer())
+        self.assertIsNone(receipt)
+        self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+
+
+if __name__ == "__main__":
+    unittest.main()
