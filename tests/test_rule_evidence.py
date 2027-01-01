@@ -271,7 +271,7 @@ class EvidenceBindingTests(unittest.TestCase):
             self.assertIs(issued.status, DecisionStatus.LEGAL)
             for mismatch in (
                 replace(expected, mana_turn_number=5),
-                replace(expected, mana_turn_player_id="p2"),
+                forge_dataclass(expected, mana_turn_player_id="p2"),
                 replace(expected, mana_charges_used=1, mana_charge_limit=2),
                 replace(expected, mana_charge_limit=2),
             ):
