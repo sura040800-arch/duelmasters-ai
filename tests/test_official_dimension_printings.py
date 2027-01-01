@@ -7,6 +7,7 @@ from duelmasters_ai.rules.official_dimension_printings import (
     OFFICIAL_RULE_PDF,
     OfficialCardRecordError,
     parse_reviewed_dimension_printing_index,
+    find_reviewed_dimension_printing,
 )
 
 
@@ -28,6 +29,17 @@ class ReviewedDimensionPrintingAdapterTests(unittest.TestCase):
         self.assertIn("S・トリガー", first.spell_abilities)
         self.assertEqual(first.official_rules_version, "1.55")
         self.assertTrue(first.source_url.startswith("https://dm.takaratomy.co.jp/card/detail/?id="))
+
+    def test_exact_printing_lookup_uses_checked_in_reviewed_index(self):
+        record = find_reviewed_dimension_printing("dm26rp4-SEC003")
+        self.assertIsNotNone(record)
+        self.assertEqual(record.official_print_id, "dm26rp4-SEC003")
+        self.assertEqual(record.whole_card_civilizations, ("闇", "火"))
+        self.assertFalse(record.authorization_eligible)
+
+    def test_exact_printing_lookup_fails_closed_for_unknown_or_malformed_id(self):
+        self.assertIsNone(find_reviewed_dimension_printing("dm26rp4-SEC999"))
+        self.assertIsNone(find_reviewed_dimension_printing("caller-supplied-id"))
 
     def test_catalog_facts_never_authorize_a_game_action(self):
         records = parse_reviewed_dimension_printing_index(self.document)
