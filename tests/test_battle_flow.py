@@ -233,3 +233,27 @@ class BattleFlowTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_power_comparison_requires_exact_boolean_attestations(self):
+        flow = self.start()
+        invalid_pairs = (
+            (1, True),
+            ("yes", True),
+            (True, 1),
+            (True, "yes"),
+            (None, True),
+            (True, None),
+        )
+        for power_verified, modifiers_checked in invalid_pairs:
+            with self.subTest(power_verified=power_verified,
+                              modifiers_checked=modifiers_checked):
+                unchanged, decision = flow.compare_power(
+                    "attacker", "defender",
+                    power_values_verified=power_verified,
+                    attacker_power=5000,
+                    defender_power=4000,
+                    battle_result_modifiers_checked=modifiers_checked,
+                )
+                self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
