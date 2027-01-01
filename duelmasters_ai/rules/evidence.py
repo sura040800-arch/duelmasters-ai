@@ -706,6 +706,26 @@ class ManaChargeTurnContext:
     mana_charges_used: int
     mana_charge_limit: int
 
+    def __post_init__(self) -> None:
+        # This context is not an authorization receipt, but its public value
+        # object must still reject malformed or forged turn facts.
+        if type(self.game_id) is not str or not self.game_id.strip():
+            raise ValueError("mana turn context game_id が不正です")
+        if type(self.state_revision) is not int or self.state_revision < 0:
+            raise ValueError("mana turn context revision が不正です")
+        if type(self.player_id) is not str or not self.player_id.strip():
+            raise ValueError("mana turn context player_id が不正です")
+        if type(self.turn_number) is not int or self.turn_number < 1:
+            raise ValueError("mana turn context turn_number が不正です")
+        if self.turn_step != TurnStep.MANA_CHARGE.value:
+            raise ValueError("mana turn context step が不正です")
+        if type(self.mana_charges_used) is not int or self.mana_charges_used < 0:
+            raise ValueError("mana turn context charge count が不正です")
+        if type(self.mana_charge_limit) is not int or self.mana_charge_limit < 0:
+            raise ValueError("mana turn context charge limit が不正です")
+        if self.mana_charges_used >= self.mana_charge_limit:
+            raise ValueError("mana turn context charge limit is exhausted")
+
 
 def resolve_trusted_mana_charge_turn_context(
     state: object, acting_player_id: object
