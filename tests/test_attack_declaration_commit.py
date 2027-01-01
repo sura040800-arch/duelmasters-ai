@@ -85,6 +85,51 @@ class AttackDeclarationCommitTests(unittest.TestCase):
         self.assertIs(decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(updated, self.state)
 
+    def test_missing_attacker_effective_face_is_unknown_and_state_is_unchanged(self):
+        updated, decision = commit_verified_attack_declaration(
+            self.state,
+            attacker_instance_id="attacker",
+            target_player_id="opponent",
+            execution_id="exec-face-1",
+            event_id="attack-face-1",
+            receipt=None,
+            issuer=None,
+        )
+        self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(updated, self.state)
+
+    def test_missing_target_effective_face_is_unknown_and_state_is_unchanged(self):
+        from dataclasses import replace
+
+        class GameStateWithId(GameState):
+            @property
+            def game_id(self):
+                return "game-face"
+
+        attacker_zone, target_zone = self.state.zones
+        attacker = replace(attacker_zone.cards[0], current_face_id="attacker-face")
+        target = replace(target_zone.cards[0], current_face_id=None)
+        state = GameStateWithId(
+            self.state.players,
+            (
+                replace(attacker_zone, cards=(attacker,)),
+                replace(target_zone, cards=(target,)),
+            ),
+            self.state.active_player_id,
+            self.state.revision,
+        )
+        updated, decision = commit_verified_attack_declaration(
+            state,
+            attacker_instance_id="attacker",
+            target_card_instance_id="target",
+            execution_id="exec-face-2",
+            event_id="attack-face-2",
+            receipt=None,
+            issuer=None,
+        )
+        self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(updated, state)
+
     def _shared_evidence_stub(self):
         class FakeEvidenceIssuer:
             pass
