@@ -31,6 +31,20 @@ class AttackEndFlowTests(unittest.TestCase):
         flow, result = flow.start_effect("n2")
         self.assertEqual(result.status, DecisionStatus.LEGAL)
 
+    def test_turn_trigger_from_final_non_turn_effect_does_not_reenter_drained_queue(self):
+        flow = AttackEndFlow()
+        flow, _ = flow.collect_triggers((), ("n1",), detection_complete=True)
+        flow, _ = flow.start_effect("n1")
+        flow, _ = flow.finish_effect(
+            "n1", resolution_confirmed=True,
+            newly_triggered_turn_ids=("t-new",),
+        )
+        self.assertEqual(flow.phase, AttackEndPhase.RESOLVE_TURN_PLAYER)
+        flow, _ = flow.start_effect("t-new")
+        flow, result = flow.finish_effect("t-new", resolution_confirmed=True)
+        self.assertEqual(result.status, DecisionStatus.LEGAL)
+        self.assertEqual(flow.phase, AttackEndPhase.EXPIRE_COMBAT_EFFECTS)
+
     def test_combat_effects_cannot_expire_before_triggers_finish(self):
         flow = AttackEndFlow()
         flow, _ = flow.collect_triggers(("t1",), (), detection_complete=True)
