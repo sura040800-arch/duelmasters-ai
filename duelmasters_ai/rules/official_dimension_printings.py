@@ -43,6 +43,19 @@ class ReviewedDimensionPrinting:
         """A catalog snapshot never authorizes a live game action."""
         return False
 
+    @property
+    def whole_card_civilizations(self) -> tuple[str, ...] | None:
+        """Return no whole-card result until the combined-face source is reviewed.
+
+        This index records the separate printed Cell and Spell faces only.
+        Ver.1.55 823.2a says a combined card has the characteristics of its
+        combined face, not the Dimension Spell face. Unioning these two
+        printed-face civilizations would therefore be an unsupported inference.
+        Consumers requiring whole-card civilizations (including MANA_CHARGE)
+        must remain UNKNOWN until an authoritative combined-face record exists.
+        """
+        return None
+
 
 def _required_text(value: object, field: str) -> str:
     if not isinstance(value, str) or not value.strip():
