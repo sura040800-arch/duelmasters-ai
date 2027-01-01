@@ -1,4 +1,7 @@
+import sys
+import types
 import unittest
+from unittest.mock import patch
 
 from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
 from duelmasters_ai.rules.attack_declaration_commit import commit_verified_attack_declaration
@@ -82,26 +85,26 @@ class AttackDeclarationCommitTests(unittest.TestCase):
         self.assertIs(decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(updated, self.state)
 
-    def test_unknown_receipt_never_taps_attacker(self):
-        class GameStateWithId(GameState):
-            @property
-            def game_id(self):
-                return "game-1"
+    def _shared_evidence_stub(self):
+        class FakeEvidenceIssuer:
+            pass
 
-        state = GameStateWithId(
-            self.state.players, self.state.zones, self.state.active_player_id, 0
-        )
-        updated, decision = commit_verified_attack_declaration(
-            state,
-            attacker_instance_id="attacker",
-            target_card_instance_id="target",
-            execution_id="exec-4",
-            event_id="attack-4",
-            receipt=None,
-            issuer=None,
-        )
-        self.assertIs(decision.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(updated, state)
+        class FakeEvidenceBinding:
+            def __init__(self, **kwargs):
+                self.values = kwargs
+
+        class FakeEvidenceTarget:
+            def __init__(self, **kwargs):
+                self.values = kwargs
+
+        return types.SimpleNamespace(
+            OFFICIAL_RULE_VERSION="1.55",
+            EvidenceActionKind=types.SimpleNamespace(ATTACK_DECLARATION="attack_declaration"),
+            EvidenceBinding=FakeEvidenceBinding,
+            EvidenceIssuer=FakeEvidenceIssuer,
+            EvidenceTarget=FakeEvidenceTarget,
+            EvidenceTargetKind=types.SimpleNamespace(PLAYER="player", CARD_INSTANCE="card_instance"),
+        ), FakeEvidenceIssuer
 
     def test_issuer_exception_is_unknown_and_state_is_unchanged(self):
         class GameStateWithId(GameState):
@@ -109,22 +112,62 @@ class AttackDeclarationCommitTests(unittest.TestCase):
             def game_id(self):
                 return "game-1"
 
-        class RaisingIssuer:
+        evidence_module, issuer_type = self._shared_evidence_stub()
+
+        class RaisingIssuer(issuer_type):
             def consume(self, receipt, expected_binding):
+                self.expected_binding = expected_binding
                 raise RuntimeError("issuer unavailable")
 
         state = GameStateWithId(
             self.state.players, self.state.zones, self.state.active_player_id, 0
         )
-        updated, decision = commit_verified_attack_declaration(
-            state,
-            attacker_instance_id="attacker",
-            target_card_instance_id="target",
-            execution_id="exec-5",
-            event_id="attack-5",
-            receipt=object(),
-            issuer=RaisingIssuer(),
+        issuer = RaisingIssuer()
+        with patch.dict(sys.modules, {"duelmasters_ai.rules.evidence": evidence_module}):
+            updated, decision = commit_verified_attack_declaration(
+                state,
+                attacker_instance_id="attacker",
+                target_card_instance_id="target",
+                execution_id="exec-5",
+                event_id="attack-5",
+                receipt=object(),
+                issuer=issuer,
+            )
+        self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(updated, state)
+        self.assertEqual(issuer.expected_binding.values["game_id"], "game-1")
+        self.assertEqual(issuer.expected_binding.values["state_revision"], 0)
+        self.assertEqual(issuer.expected_binding.values["event_id"], "attack-5")
+        self.assertIs(
+            issuer.expected_binding.values["action_kind"],
+            evidence_module.EvidenceActionKind.ATTACK_DECLARATION,
         )
+
+    def test_non_shared_issuer_is_unknown_without_consumption(self):
+        class GameStateWithId(GameState):
+            @property
+            def game_id(self):
+                return "game-1"
+
+        evidence_module, _ = self._shared_evidence_stub()
+
+        class UntrustedIssuer:
+            def consume(self, receipt, expected_binding):
+                raise AssertionError("untrusted issuer must not be called")
+
+        state = GameStateWithId(
+            self.state.players, self.state.zones, self.state.active_player_id, 0
+        )
+        with patch.dict(sys.modules, {"duelmasters_ai.rules.evidence": evidence_module}):
+            updated, decision = commit_verified_attack_declaration(
+                state,
+                attacker_instance_id="attacker",
+                target_card_instance_id="target",
+                execution_id="exec-6",
+                event_id="attack-6",
+                receipt=object(),
+                issuer=UntrustedIssuer(),
+            )
         self.assertIs(decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(updated, state)
 
