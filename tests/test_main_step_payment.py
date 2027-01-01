@@ -47,8 +47,8 @@ class MainStepPaymentTests(unittest.TestCase):
     def test_untrusted_caller_flags_cannot_authorize_payment(self):
         result = execute_main_step_payment(self.state, self.turn, **self.args)
         self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertIn("総合ゲームルール Ver.1.55", result.decision.source)
-        self.assertNotIn("Ver.1.54", result.decision.source)
+        self.assertIn("総合ゲームルール Ver.1.55", result.decision.rule_reference)
+        self.assertNotIn("Ver.1.54", result.decision.rule_reference)
         self.assert_unchanged(result)
 
     def test_wrong_step_is_illegal_without_payment(self):
