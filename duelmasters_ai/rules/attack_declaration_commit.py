@@ -72,6 +72,8 @@ def commit_verified_attack_declaration(
         return stop(DecisionStatus.ILLEGAL, "攻撃者が既にタップされています")
     if attacker.physical_orientation != "vertical":
         return stop(DecisionStatus.UNKNOWN, "攻撃者の位相情報が整合していません")
+    if type(attacker.current_face_id) is not str or not attacker.current_face_id.strip():
+        return stop(DecisionStatus.UNKNOWN, "攻撃者の実効カード面を特定できません")
 
     opponent_id = next(player_id for player_id in players if player_id != attacker.owner_id)
     if target_player_id is not None:
@@ -91,6 +93,8 @@ def commit_verified_attack_declaration(
             return stop(DecisionStatus.ILLEGAL, "攻撃先カードが対戦相手のバトルゾーンにありません")
         if not target.tapped:
             return stop(DecisionStatus.ILLEGAL, "攻撃先クリーチャーがタップされていません")
+        if type(target.current_face_id) is not str or not target.current_face_id.strip():
+            return stop(DecisionStatus.UNKNOWN, "攻撃対象の実効カード面を特定できません")
 
     game_id = getattr(game_state, "game_id", None)
     if type(game_id) is not str or not game_id.strip():
