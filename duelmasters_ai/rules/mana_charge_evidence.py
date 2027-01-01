@@ -93,12 +93,3 @@ def consume_mana_charge_receipt(
         "期待バインディングをライブ状態から再構築できません"
     )
 
-    return _apply_verified_mana_charge_transition(
-        game_state,
-        player_id=player_id,
-        hand_zone_id=hand_zone_id,
-        mana_zone_id=mana_zone_id,
-        card_instance_id=card_instance_id,
-        whole_card_civilizations=issued_binding.whole_card_civilizations,
-        placement_effect_ids=(),
-    )
