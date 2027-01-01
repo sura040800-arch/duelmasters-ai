@@ -99,18 +99,15 @@ class AttackEndFlow:
             resolved_non_turn += (effect_id,)
         turns += newly_triggered_turn_ids
         non_turns += newly_triggered_non_turn_ids
-        if self.phase is AttackEndPhase.RESOLVE_TURN_PLAYER:
-            phase = (AttackEndPhase.RESOLVE_TURN_PLAYER
-                     if len(resolved_turn) < len(turns)
-                     else AttackEndPhase.RESOLVE_NON_TURN_PLAYER if non_turns
-                     else AttackEndPhase.EXPIRE_COMBAT_EFFECTS)
+        # Re-evaluate both queues after every completed effect. A turn-player
+        # trigger raised during the final non-turn-player effect takes priority,
+        # but once it resolves we must not re-enter an already-drained non-turn queue.
+        if len(resolved_turn) < len(turns):
+            phase = AttackEndPhase.RESOLVE_TURN_PLAYER
+        elif len(resolved_non_turn) < len(non_turns):
+            phase = AttackEndPhase.RESOLVE_NON_TURN_PLAYER
         else:
-            # Any new turn-player triggers take priority before remaining non-turn effects.
-            phase = (AttackEndPhase.RESOLVE_TURN_PLAYER
-                     if len(resolved_turn) < len(turns)
-                     else AttackEndPhase.RESOLVE_NON_TURN_PLAYER
-                     if len(resolved_non_turn) < len(non_turns)
-                     else AttackEndPhase.EXPIRE_COMBAT_EFFECTS)
+            phase = AttackEndPhase.EXPIRE_COMBAT_EFFECTS
         return AttackEndFlow(phase, turns, non_turns, resolved_turn,
                              resolved_non_turn), _legal("攻撃終了時能力の解決を記録しました")
 
