@@ -753,5 +753,7 @@ def resolve_trusted_mana_charge_turn_context(
             mana_charges_used=used,
             mana_charge_limit=limit,
         )
-    except (AttributeError, TypeError, ValueError):
+    except Exception:
+        # Structural validation is an external trust boundary. Any unexpected
+        # validator failure must leave the charge context unresolved.
         return None
