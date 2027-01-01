@@ -33,17 +33,30 @@ class ReviewedDimensionPrintingAdapterTests(unittest.TestCase):
         records = parse_reviewed_dimension_printing_index(self.document)
         self.assertTrue(all(item.authorization_eligible is False for item in records))
 
-    def test_separate_printed_faces_do_not_infer_whole_card_civilizations(self):
+    def test_whole_card_civilizations_follow_official_dimension_faq(self):
         records = parse_reviewed_dimension_printing_index(self.document)
-        for item in records:
-            # The reviewed index has Cell and Spell face facts, not the
-            # authoritative combined-face characteristics required by 823.2a.
-            self.assertIsNone(item.whole_card_civilizations)
-            self.assertFalse(item.authorization_eligible)
+        by_id = {item.official_print_id: item for item in records}
+        # FAQ 49932 says a physical Dimension Card has both Cell and Spell
+        # civilizations as a card; e.g. the dark/fire printing is multicolor.
+        self.assertEqual(
+            by_id["dm26rp4-SEC003"].whole_card_civilizations,
+            ("闇", "火"),
+        )
+        self.assertEqual(
+            by_id["dm26rp4-SEC001"].whole_card_civilizations,
+            ("闇", "光"),
+        )
+        self.assertTrue(all(item.authorization_eligible is False for item in records))
 
     def test_rejects_missing_official_rule_source(self):
         changed = copy.deepcopy(self.document)
         changed["official_sources"].remove(OFFICIAL_RULE_PDF)
+        with self.assertRaises(OfficialCardRecordError):
+            parse_reviewed_dimension_printing_index(changed)
+
+    def test_rejects_missing_official_dimension_faq(self):
+        changed = copy.deepcopy(self.document)
+        changed["official_sources"].remove("https://dm.takaratomy.co.jp/rule/qa/49932/")
         with self.assertRaises(OfficialCardRecordError):
             parse_reviewed_dimension_printing_index(changed)
 
