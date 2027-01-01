@@ -61,10 +61,20 @@ class ShieldBreakFlow:
             return self, _unknown("ブレイク数とシールドを選ぶ段階ではありません")
         if not breaker_abilities_verified or not shield_selection_verified:
             return self, _unknown("ブレイカー能力またはシールド選択の適正性が未確認です")
+        # 509.2 selection is a count of distinct physical shield cards.
+        # Reject bool-as-int, malformed collections, and non-physical IDs before
+        # constructing the next immutable flow.
+        if type(chosen_break_count) is not int or type(self.shield_count_at_start) is not int:
+            return self, _unknown("ブレイク枚数または開始時シールド枚数が整数ではありません")
         if chosen_break_count <= 0 or chosen_break_count > self.shield_count_at_start:
             return self, _unknown("ブレイク枚数がシールド枚数と整合しません")
-        if len(shield_ids) != chosen_break_count or len(set(shield_ids)) != len(shield_ids):
-            return self, _unknown("ブレイクするシールドの選択数が不正または重複しています")
+        if (
+            type(shield_ids) is not tuple
+            or any(type(card_id) is not str or not card_id.strip() for card_id in shield_ids)
+            or len(shield_ids) != chosen_break_count
+            or len(set(shield_ids)) != len(shield_ids)
+        ):
+            return self, _unknown("ブレイクする物理シールドIDの選択数・形式が不正または重複しています")
         return ShieldBreakFlow(ShieldBreakPhase.PRE_BREAK_TRIGGERS,
                                self.shield_count_at_start, chosen_break_count,
                                tuple(shield_ids), 0), _legal(
