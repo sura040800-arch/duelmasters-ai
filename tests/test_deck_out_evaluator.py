@@ -24,7 +24,21 @@ def card(instance_id, owner):
     return CardInstance(instance_id, f"definition-{instance_id}", owner)
 
 
+class BrokenValidationGameState(GameState):
+    def validate_structure(self):
+        raise RuntimeError("malformed nested state")
+
+
 class DeckOutEvaluatorTests(unittest.TestCase):
+    def test_structural_validation_exception_returns_unknown_without_receipt(self):
+        valid = state_with_decks((card("p1-card", "p1"),), ())
+        state = BrokenValidationGameState(**valid.__dict__)
+        before = state.__dict__.copy()
+        receipt, decision = evaluate_deck_out(state, EvidenceIssuer())
+        self.assertIsNone(receipt)
+        self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(state.__dict__, before)
+
     def test_exactly_one_empty_opponent_deck_issues_and_consumes_game_outcome(self):
         state = state_with_decks((card("p1-card", "p1"),), ())
         issuer = EvidenceIssuer()
