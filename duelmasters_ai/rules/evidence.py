@@ -372,8 +372,9 @@ class EvidenceBinding:
                 raise ValueError("MANA_CHARGE には重複のないカード全体の文明tupleが必要です")
             if (
                 type(self.mana_turn_number) is not int or self.mana_turn_number < 1
-                or not isinstance(self.mana_turn_player_id, str)
+                or type(self.mana_turn_player_id) is not str
                 or self.mana_turn_player_id != self.player_id
+                or type(self.mana_turn_step) is not str
                 or self.mana_turn_step != "mana_charge"
                 or type(self.mana_charges_used) is not int or self.mana_charges_used < 0
                 or type(self.mana_charge_limit) is not int or self.mana_charge_limit < 0
