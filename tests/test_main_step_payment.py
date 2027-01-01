@@ -2,7 +2,10 @@ import unittest
 
 from duelmasters_ai.game import CardInstance, GameState, PlayerState, ZoneKind, ZoneState, TurnCursor, TurnStep
 from duelmasters_ai.rules import DecisionStatus
-from duelmasters_ai.rules.mana_payment import ManaSourceFacts
+from duelmasters_ai.rules.mana_payment import (
+    ManaSourceFacts,
+    _apply_verified_mana_payment_transition,
+)
 from duelmasters_ai.rules.main_step_payment import execute_main_step_payment
 
 
@@ -76,6 +79,79 @@ class MainStepPaymentTests(unittest.TestCase):
             self.state, self.turn, **dict(self.args, player_id="p2"))
         self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
         self.assert_unchanged(result)
+
+
+    # Test-local adapter: these fixture-selected IDs exercise only the final
+    # immutable transition. They are not passed to any production entry point
+    # and do not establish cost, civilization, timing, or payment legality.
+    def test_fixture_adapter_applies_exact_physical_mana_taps(self):
+        result = _apply_verified_mana_payment_transition(
+            self.state,
+            player_id="p1",
+            mana_zone_id="mana",
+            selected_card_ids=("m-light", "m-water"),
+        )
+        self.assertIs(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.game_state.revision, self.state.revision + 1)
+        before = {card.instance_id: card for card in self.state.zones[1].cards}
+        after = {card.instance_id: card for card in result.game_state.zones[1].cards}
+        self.assertEqual(set(before), set(after))
+        for card_id in before:
+            self.assertIs(after[card_id].card_definition_id, before[card_id].card_definition_id)
+            self.assertEqual(after[card_id].tapped, card_id in {"m-light", "m-water"})
+        self.assertEqual(result.paid_card_ids, ("m-light", "m-water"))
+        self.assertFalse(self.state.zones[1].cards[0].tapped)
+
+    def test_fixture_adapter_rejects_missing_card_without_mutation(self):
+        result = _apply_verified_mana_payment_transition(
+            self.state,
+            player_id="p1",
+            mana_zone_id="mana",
+            selected_card_ids=("m-light", "missing"),
+        )
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.game_state.revision, self.state.revision)
+        self.assertEqual(result.game_state.zones, self.state.zones)
+
+    def test_fixture_adapter_rejects_duplicate_physical_card_without_mutation(self):
+        result = _apply_verified_mana_payment_transition(
+            self.state,
+            player_id="p1",
+            mana_zone_id="mana",
+            selected_card_ids=("m-light", "m-light"),
+        )
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.game_state.revision, self.state.revision)
+        self.assertEqual(result.game_state.zones, self.state.zones)
+
+    def test_fixture_adapter_rejects_tapped_card_without_mutation(self):
+        tapped_state = GameState(
+            self.state.players,
+            (
+                self.state.zones[0],
+                ZoneState(
+                    "mana",
+                    (CardInstance("m-light", "m1", "p1", tapped=True),
+                     CardInstance("m-water", "m2", "p1"),
+                     CardInstance("m-fire", "m3", "p1")),
+                    "p1", ZoneKind.MANA,
+                ),
+            ),
+            "p1",
+            revision=self.state.revision,
+        )
+        result = _apply_verified_mana_payment_transition(
+            tapped_state,
+            player_id="p1",
+            mana_zone_id="mana",
+            selected_card_ids=("m-light",),
+        )
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, tapped_state)
+        self.assertEqual(result.game_state.revision, tapped_state.revision)
+        self.assertEqual(result.game_state.zones, tapped_state.zones)
 
 
 if __name__ == "__main__":
