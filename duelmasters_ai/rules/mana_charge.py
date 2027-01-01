@@ -105,11 +105,12 @@ def _apply_verified_mana_charge_transition(
     an explicitly test-only fixture adapter; fixture facts are never authority
     for the public production path.
 
-    Ver.1.55 503.1-503.2: move the same physical card from hand to mana,
+    Ver.1.55 503.1 and 405.1: move the same physical card from hand to mana,
     invert it, and enter it tapped iff the whole card has multiple civilizations.
-    Replacement/card-specific placement outcomes are outside this slice.
+    Colorless cards enter untapped. Unresolved replacement/card-specific placement
+    outcomes are outside this slice and are rejected.
     """
-    source = "総合ゲームルール Ver.1.55 503.1-503.2, 105.1-105.4a, 106.2a-106.2b"
+    source = "総合ゲームルール Ver.1.55 503.1-503.2, 405.1, 106.2a-106.2c"
 
     def stop(reason: str) -> ManaChargeResult:
         return ManaChargeResult(RuleDecision(DecisionStatus.UNKNOWN, reason, source), game_state)
@@ -121,9 +122,10 @@ def _apply_verified_mana_charge_transition(
         return stop("検証済みチャージ遷移の状態または識別子が不正です")
     if (not isinstance(whole_card_civilizations, tuple)
             or any(not isinstance(x, str) or x not in valid for x in whole_card_civilizations)
-            or len(whole_card_civilizations) != len(set(whole_card_civilizations))
-            or not whole_card_civilizations):
+            or len(whole_card_civilizations) != len(set(whole_card_civilizations))):
         return stop("カード全体の文明情報が不正または不明です")
+    if placement_effect_ids:
+        return stop("配置置換効果が存在する場合の移動先処理は未対応です")
     if (not isinstance(placement_effect_ids, tuple)
             or any(not isinstance(x, str) or not x.strip() for x in placement_effect_ids)
             or len(placement_effect_ids) != len(set(placement_effect_ids))):
