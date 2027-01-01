@@ -53,12 +53,23 @@ class AttackDeclarationCommitTests(unittest.TestCase):
 
     def test_untapped_creature_target_is_illegal_and_state_is_unchanged(self):
         from dataclasses import replace
-        zone = self.state.zones[1]
+
+        # Supply valid effective faces so the test reaches target-tap validation
+        # rather than stopping earlier at the attacker's missing-face UNKNOWN gate.
+        attacker_zone, target_zone = self.state.zones
+        attacker = replace(attacker_zone.cards[0], current_face_id="attacker-face")
+        target = replace(
+            target_zone.cards[0],
+            tapped=False,
+            physical_orientation="vertical",
+            current_face_id="target-face",
+        )
         untapped = replace(
             self.state,
-            zones=(self.state.zones[0],
-                   replace(zone, cards=(replace(zone.cards[0], tapped=False,
-                                                 physical_orientation="vertical"),))),
+            zones=(
+                replace(attacker_zone, cards=(attacker,)),
+                replace(target_zone, cards=(target,)),
+            ),
         )
         updated, decision = commit_verified_attack_declaration(
             untapped,
