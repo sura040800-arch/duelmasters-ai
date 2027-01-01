@@ -42,6 +42,10 @@ def evaluate_deck_out(
     )
     if not isinstance(state, GameState) or not isinstance(issuer, EvidenceIssuer):
         return unknown("GameStateまたはEvidenceIssuerが不正です")
+    # EvidenceBinding requires a non-negative exact int; bool is an int subclass
+    # in Python, so reject it explicitly before constructing the binding.
+    if type(state.revision) is not int or state.revision < 0:
+        return unknown("GameState revision が0以上の整数ではありません")
     if state.validate_structure():
         return unknown("GameState構造が未検証です")
     if len(state.players) != 2:
