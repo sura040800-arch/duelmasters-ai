@@ -44,6 +44,19 @@ class DeckOutEvaluatorTests(unittest.TestCase):
         self.assertIs(issuer.consume(receipt, receipt.binding).status, DecisionStatus.LEGAL)
         self.assertIs(issuer.consume(receipt, receipt.binding).status, DecisionStatus.UNKNOWN)
 
+    def test_winner_selection_is_deterministic_and_independent_of_player_tuple_order(self):
+        base = state_with_decks((card("p1-card", "p1"),), ())
+        reversed_players = replace(
+            base,
+            players=(PlayerState("p2"), PlayerState("p1")),
+            active_player_id="p2",
+        )
+        receipt, decision = evaluate_deck_out(reversed_players, EvidenceIssuer())
+        self.assertIs(decision.status, DecisionStatus.LEGAL)
+        self.assertIsNotNone(receipt)
+        self.assertEqual(receipt.binding.game_loser_id, "p2")
+        self.assertEqual(receipt.binding.player_id, "p1")
+
     def test_no_empty_deck_returns_unknown_without_receipt(self):
         state = state_with_decks((card("p1-card", "p1"),), (card("p2-card", "p2"),))
         receipt, decision = evaluate_deck_out(state, EvidenceIssuer())
