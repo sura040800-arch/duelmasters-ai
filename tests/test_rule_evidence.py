@@ -254,7 +254,12 @@ class EvidenceBindingTests(unittest.TestCase):
 
     def test_mana_charge_requires_live_turn_cursor_and_resolved_charge_limit(self):
         valid = mana_charge_binding()
+        class StringSubclass(str):
+            pass
+
         invalid = (
+            {"mana_turn_player_id": StringSubclass("p1")},
+            {"mana_turn_step": StringSubclass("mana_charge")},
             {"mana_turn_number": None},
             {"mana_turn_player_id": "p2"},
             {"mana_turn_step": "main"},
