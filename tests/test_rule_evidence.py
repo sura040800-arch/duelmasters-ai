@@ -1122,6 +1122,8 @@ class EvidenceIssuerTests(unittest.TestCase):
 
         unresolved = replace(state, mana_charge_limit=None)
         exhausted = replace(state, mana_charges_used=1)
+        boolean_used_count = replace(state, mana_charges_used=True)
+        boolean_limit = replace(state, mana_charge_limit=True)
         wrong_step = replace(
             state, turn_cursor=TurnCursor(4, "p1", TurnStep.MAIN)
         )
@@ -1132,6 +1134,8 @@ class EvidenceIssuerTests(unittest.TestCase):
         for candidate, player in (
             (unresolved, "p1"),
             (exhausted, "p1"),
+            (boolean_used_count, "p1"),
+            (boolean_limit, "p1"),
             (wrong_step, "p1"),
             (wrong_player, "p1"),
         ):
