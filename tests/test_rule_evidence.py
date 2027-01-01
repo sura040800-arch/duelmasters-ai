@@ -827,6 +827,21 @@ class EvidenceIssuerTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             RuleEvidence(binding(), 1, 1, "forged")
 
+    def test_same_binding_cannot_be_issued_twice(self):
+        with _test_evaluator():
+            issuer = EvidenceIssuer()
+            expected = binding()
+            evaluation = verified_evaluation(expected)
+
+            first_receipt, first_decision = issuer.issue(evaluation)
+            duplicate_receipt, duplicate_decision = issuer.issue(evaluation)
+
+            self.assertIs(first_decision.status, DecisionStatus.LEGAL)
+            self.assertIsNotNone(first_receipt)
+            self.assertIsNone(duplicate_receipt)
+            self.assertIs(duplicate_decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(issuer.consume(first_receipt, expected).status, DecisionStatus.LEGAL)
+
     def test_exact_binding_is_consumed_once(self):
         with _test_evaluator():
             issuer = EvidenceIssuer()
