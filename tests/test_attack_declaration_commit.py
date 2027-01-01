@@ -103,6 +103,31 @@ class AttackDeclarationCommitTests(unittest.TestCase):
         self.assertIs(decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(updated, state)
 
+    def test_issuer_exception_is_unknown_and_state_is_unchanged(self):
+        class GameStateWithId(GameState):
+            @property
+            def game_id(self):
+                return "game-1"
+
+        class RaisingIssuer:
+            def consume(self, receipt, expected_binding):
+                raise RuntimeError("issuer unavailable")
+
+        state = GameStateWithId(
+            self.state.players, self.state.zones, self.state.active_player_id, 0
+        )
+        updated, decision = commit_verified_attack_declaration(
+            state,
+            attacker_instance_id="attacker",
+            target_card_instance_id="target",
+            execution_id="exec-5",
+            event_id="attack-5",
+            receipt=object(),
+            issuer=RaisingIssuer(),
+        )
+        self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(updated, state)
+
 
 if __name__ == "__main__":
     unittest.main()
