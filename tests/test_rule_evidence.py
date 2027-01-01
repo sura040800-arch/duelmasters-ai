@@ -1153,6 +1153,26 @@ class EvidenceIssuerTests(unittest.TestCase):
         )
 
 
+    def test_trusted_mana_turn_context_fails_closed_when_structure_validation_raises(self):
+        state = GameState(
+            players=(PlayerState("p1"), PlayerState("p2")),
+            zones=(),
+            active_player_id="p1",
+            revision=7,
+            turn_cursor=TurnCursor(4, "p1", TurnStep.MANA_CHARGE),
+            mana_charges_used=0,
+            mana_charge_limit=1,
+        )
+        with patch.object(
+            GameState,
+            "validate_structure",
+            side_effect=RuntimeError("unexpected validator failure"),
+        ):
+            self.assertIsNone(
+                resolve_trusted_mana_charge_turn_context(state, "p1")
+            )
+
+
 
 if __name__ == "__main__":
     unittest.main()
