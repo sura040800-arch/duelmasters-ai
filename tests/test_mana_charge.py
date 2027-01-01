@@ -143,67 +143,6 @@ class VerifiedManaChargeTransitionPrimitiveTests(unittest.TestCase):
         hand, mana = result.game_state.zones
         self.assertEqual(hand.cards, ())
         self.assertEqual(len(mana.cards), 1)
-        self.assertEqual(mana.cards[0].instance_id, self.state.zones[0].cards[0].instance_id)
-        self.assertEqual(mana.cards[0].card_definition_id, self.state.zones[0].cards[0].card_definition_id)
-        self.assertFalse(mana.cards[0].tapped)
-        self.assertEqual(mana.cards[0].physical_orientation, "inverted")
-        self.assertEqual(result.game_state.revision, self.state.revision + 1)
-        self.assertEqual(self.state.zones[0].cards[0].instance_id, "c1")
-
-    def test_multicolor_enters_mana_tapped(self):
-        result = _TrustedManaChargeFixtureAdapter.apply(
-            self.state, civilizations=("光", "水")
-        )
-        self.assertIs(result.decision.status, DecisionStatus.LEGAL)
-        self.assertTrue(result.game_state.zones[1].cards[0].tapped)
-        self.assertEqual(result.game_state.zones[1].cards[0].instance_id, "c1")
-
-    def test_invalid_fixture_civilization_preserves_identical_state(self):
-        result = _TrustedManaChargeFixtureAdapter.apply(
-            self.state, civilizations=("火", "火")
-        )
-        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertIs(result.game_state, self.state)
-        self.assertEqual(result.game_state.revision, self.state.revision)
-
-    def test_public_production_entry_still_cannot_use_fixture_facts(self):
-        args = dict(player_id="p1", hand_zone_id="hand-p1", mana_zone_id="mana-p1",
-                    card_instance_id="c1", charges_already_made=0,
-                    allowed_charges_this_step=1, placement_effects_checked=True)
-        result = perform_mana_charge(self.state, **args, is_multicolor_card=False)
-        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertIs(result.game_state, self.state)
-
-
-
-
-class _TrustedManaChargeFixtureAdapter:
-    """Test-only adapter; never imported by production modules."""
-    @staticmethod
-    def apply(state, *, civilizations):
-        from duelmasters_ai.rules.mana_charge import _apply_verified_mana_charge_transition
-        return _apply_verified_mana_charge_transition(
-            state, player_id="p1", hand_zone_id="hand-p1", mana_zone_id="mana-p1",
-            card_instance_id="c1", whole_card_civilizations=civilizations,
-        )
-
-
-class VerifiedManaChargeTransitionPrimitiveTests(unittest.TestCase):
-    def setUp(self):
-        card = CardInstance("c1", "definition-1", "p1")
-        self.state = GameState(
-            players=(PlayerState("p1"), PlayerState("p2")),
-            zones=(ZoneState("hand-p1", (card,), "p1", ZoneKind.HAND),
-                   ZoneState("mana-p1", (), "p1", ZoneKind.MANA)),
-            active_player_id="p1",
-        )
-
-    def test_single_civilization_moves_same_physical_card_untapped(self):
-        result = _TrustedManaChargeFixtureAdapter.apply(self.state, civilizations=("火",))
-        self.assertIs(result.decision.status, DecisionStatus.LEGAL)
-        hand, mana = result.game_state.zones
-        self.assertEqual(hand.cards, ())
-        self.assertEqual(len(mana.cards), 1)
         self.assertIs(mana.cards[0], self.state.zones[0].cards[0])
         self.assertEqual(mana.cards[0].instance_id, "c1")
         self.assertFalse(mana.cards[0].tapped)
