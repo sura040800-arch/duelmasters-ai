@@ -70,7 +70,9 @@ def evaluate_deck_out(
         return unknown("両プレイヤーの山札が空で勝者を一意に決定できません")
 
     loser_id = empty_owners[0]
-    winner_id = next(player_id for player_id in player_ids if player_id != loser_id)
+    winner_id = next(
+        player.player_id for player in state.players if player.player_id != loser_id
+    )
     losing_deck = by_owner[loser_id]
     binding = EvidenceBinding(
         game_id=state.game_id,
