@@ -169,6 +169,29 @@ class ShieldBreakTests(unittest.TestCase):
         self.assertEqual(flow.phase, ShieldBreakPhase.CHECK_DIRECT_ATTACK)
 
 
+    def test_breaker_rejects_boolean_count_without_advancing(self):
+        flow, _ = ShieldBreakFlow().check_direct_attack(
+            attack_target_unchanged=True, defender_shield_count_verified=True,
+            defender_shield_count=2)
+        unchanged, decision = flow.choose_breaker(
+            breaker_abilities_verified=True, chosen_break_count=True,
+            shield_ids=("s1",), shield_selection_verified=True)
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(unchanged, flow)
+
+    def test_breaker_rejects_non_tuple_or_malformed_physical_ids(self):
+        flow, _ = ShieldBreakFlow().check_direct_attack(
+            attack_target_unchanged=True, defender_shield_count_verified=True,
+            defender_shield_count=2)
+        for ids in (["s1"], ("s1", 2), (" ",)):
+            with self.subTest(ids=ids):
+                unchanged, decision = flow.choose_breaker(
+                    breaker_abilities_verified=True, chosen_break_count=1,
+                    shield_ids=ids, shield_selection_verified=True)
+                self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
+
+
 if __name__ == "__main__":
     unittest.main()
 
