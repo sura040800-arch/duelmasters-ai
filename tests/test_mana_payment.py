@@ -193,5 +193,80 @@ class ManaPaymentTests(unittest.TestCase):
         self.assertEqual(result.game_state, state)
 
 
+
+class _VerifiedManaPaymentFixtureAdapter:
+    """Test-only adapter for the deterministic post-evaluation transition."""
+    @staticmethod
+    def apply(state, selected_card_ids):
+        from duelmasters_ai.rules.mana_payment import _apply_verified_mana_payment_transition
+        return _apply_verified_mana_payment_transition(
+            state,
+            player_id="p1",
+            mana_zone_id="mana-p1",
+            selected_card_ids=selected_card_ids,
+        )
+
+
+class VerifiedManaPaymentTransitionPrimitiveTests(unittest.TestCase):
+    def setUp(self):
+        self.first = CardInstance("physical-a", "definition-a", "p1")
+        self.second = CardInstance("physical-b", "definition-b", "p1")
+        self.state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (ZoneState("mana-p1", (self.first, self.second), "p1", ZoneKind.MANA),),
+            "p1",
+        )
+
+    def test_selected_physical_card_is_tapped_and_identity_is_preserved(self):
+        result = _VerifiedManaPaymentFixtureAdapter.apply(
+            self.state, ("physical-b",)
+        )
+        self.assertIs(result.decision.status, DecisionStatus.LEGAL)
+        before = {card.instance_id: card for card in self.state.zones[0].cards}
+        after = {card.instance_id: card for card in result.game_state.zones[0].cards}
+        self.assertEqual(set(after), set(before))
+        self.assertIs(after["physical-a"], before["physical-a"])
+        self.assertEqual(after["physical-b"].instance_id, before["physical-b"].instance_id)
+        self.assertEqual(after["physical-b"].card_definition_id, before["physical-b"].card_definition_id)
+        self.assertTrue(after["physical-b"].tapped)
+        self.assertFalse(after["physical-a"].tapped)
+        self.assertEqual(result.paid_card_ids, ("physical-b",))
+        self.assertEqual(result.game_state.revision, self.state.revision + 1)
+        self.assertFalse(before["physical-b"].tapped)
+
+    def test_duplicate_or_empty_selection_is_unknown_without_mutation(self):
+        for selected in ((), ("physical-a", "physical-a")):
+            with self.subTest(selected=selected):
+                result = _VerifiedManaPaymentFixtureAdapter.apply(self.state, selected)
+                self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(result.game_state, self.state)
+                self.assertEqual(result.game_state.revision, self.state.revision)
+
+    def test_missing_physical_card_is_unknown_without_mutation(self):
+        result = _VerifiedManaPaymentFixtureAdapter.apply(
+            self.state, ("not-in-mana",)
+        )
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.game_state.zones, self.state.zones)
+
+    def test_public_payment_entry_remains_unknown_and_cannot_use_fixture(self):
+        result = pay_mana_cost(
+            self.state,
+            player_id="p1",
+            mana_zone_id="mana-p1",
+            required_civilizations=("光",),
+            effective_cost=1,
+            sources=(ManaSourceFacts("physical-b", ("光",), False),),
+            selected_card_ids=("physical-b",),
+            assigned_civilizations=(("physical-b", "光"),),
+            payment_effects_checked=True,
+        )
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.game_state.revision, self.state.revision)
+        self.assertFalse(result.game_state.zones[0].cards[1].tapped)
+
+
 if __name__ == "__main__":
     unittest.main()
