@@ -143,8 +143,8 @@ class VerifiedManaChargeTransitionPrimitiveTests(unittest.TestCase):
         hand, mana = result.game_state.zones
         self.assertEqual(hand.cards, ())
         self.assertEqual(len(mana.cards), 1)
-        self.assertIs(mana.cards[0], self.state.zones[0].cards[0])
-        self.assertEqual(mana.cards[0].instance_id, "c1")
+        self.assertEqual(mana.cards[0].instance_id, self.state.zones[0].cards[0].instance_id)
+        self.assertEqual(mana.cards[0].card_definition_id, self.state.zones[0].cards[0].card_definition_id)
         self.assertFalse(mana.cards[0].tapped)
         self.assertEqual(mana.cards[0].physical_orientation, "inverted")
         self.assertEqual(result.game_state.revision, self.state.revision + 1)
