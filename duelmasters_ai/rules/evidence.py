@@ -717,7 +717,7 @@ class ManaChargeTurnContext:
             raise ValueError("mana turn context player_id が不正です")
         if type(self.turn_number) is not int or self.turn_number < 1:
             raise ValueError("mana turn context turn_number が不正です")
-        if self.turn_step != TurnStep.MANA_CHARGE.value:
+        if type(self.turn_step) is not str or self.turn_step != "mana_charge":
             raise ValueError("mana turn context step が不正です")
         if type(self.mana_charges_used) is not int or self.mana_charges_used < 0:
             raise ValueError("mana turn context charge count が不正です")
