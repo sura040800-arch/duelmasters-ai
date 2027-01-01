@@ -734,9 +734,17 @@ def resolve_trusted_mana_charge_turn_context(
         limit = state.mana_charge_limit
         if (
             type(cursor) is not TurnCursor
+            or type(cursor.turn_number) is not int
+            or cursor.turn_number < 1
+            or type(cursor.active_player_id) is not str
+            or not cursor.active_player_id.strip()
+            or type(cursor.step) is not TurnStep
             or cursor.step is not TurnStep.MANA_CHARGE
-            or cursor.active_player_id != acting_player_id
+            or type(state.game_id) is not str
+            or not state.game_id.strip()
+            or type(state.active_player_id) is not str
             or state.active_player_id != acting_player_id
+            or cursor.active_player_id != acting_player_id
             or type(used) is not int
             or type(limit) is not int
             or used < 0
