@@ -252,6 +252,12 @@ class EvidenceBinding:
     whole_card_civilizations: tuple[str, ...] | None = None
     placement_outcome: EvidencePlacementOutcome | None = None
     placement_effect_ids: tuple[str, ...] = ()
+    # MANA_CHARGE binds the authoritative turn/step and resolved per-turn limit (Ver.1.55 500.1, 503.2).
+    mana_turn_number: int | None = None
+    mana_turn_player_id: str | None = None
+    mana_turn_step: str | None = None
+    mana_charges_used: int | None = None
+    mana_charge_limit: int | None = None
     applied_effect_ids: tuple[str, ...] = ()
     # Typed result is required for BATTLE_COMMIT; it is data from an audited evaluator,
     # never a caller-provided power comparison or legality flag.
@@ -364,6 +370,16 @@ class EvidenceBinding:
                    != len(set(self.whole_card_civilizations))
             ):
                 raise ValueError("MANA_CHARGE には重複のないカード全体の文明tupleが必要です")
+            if (
+                type(self.mana_turn_number) is not int or self.mana_turn_number < 1
+                or not isinstance(self.mana_turn_player_id, str)
+                or self.mana_turn_player_id != self.player_id
+                or self.mana_turn_step != "mana_charge"
+                or type(self.mana_charges_used) is not int or self.mana_charges_used < 0
+                or type(self.mana_charge_limit) is not int or self.mana_charge_limit < 0
+                or self.mana_charges_used >= self.mana_charge_limit
+            ):
+                raise ValueError("MANA_CHARGE には一致するターンカーソルと解決済みチャージ上限が必要です")
             if not isinstance(self.placement_outcome, EvidencePlacementOutcome):
                 raise ValueError("MANA_CHARGE には型付きplacement outcomeが必要です")
             if (
@@ -381,6 +397,11 @@ class EvidenceBinding:
                 and not self.placement_effect_ids
             ):
                 raise ValueError("placement outcomeと適用済み置換効果IDが一致しません")
+        elif any(value is not None for value in (
+            self.mana_turn_number, self.mana_turn_player_id, self.mana_turn_step,
+            self.mana_charges_used, self.mana_charge_limit,
+        )):
+            raise ValueError("MANA_CHARGE以外の証明にターン/チャージ情報を指定できません")
         elif (
             self.destination_zone_id is not None
             or self.whole_card_civilizations is not None
