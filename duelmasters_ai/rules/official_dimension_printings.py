@@ -1,4 +1,4 @@
-"""Bounded ingestion of the reviewed official Dimension Card printing index.
+""""Bounded ingestion of the reviewed official Dimension Card printing index.
 
 This adapter exposes printed-face facts only. The checked-in index is a reviewed
 source record, not a signature, live retrieval proof, rules evaluator, or
@@ -19,12 +19,22 @@ OFFICIAL_RULE_VERSION = "1.55"
 OFFICIAL_RULE_PDF = "https://dm.takaratomy.co.jp/img/dm_rule_20261214.pdf"
 _OFFICIAL_CARD_DETAIL = "https://dm.takaratomy.co.jp/card/detail/?id="
 _OFFICIAL_DIMENSION_QA = "https://dm.takaratomy.co.jp/rule/qa/49932/"
-_PRINT_ID = re.compile(r"dm26rp4-(?:SEC|SPR)\d{3}\Z")
+_PRINT_ID = re.compile(r"dm26rp4-(?:SEC|SPR)\\d{3}\\Z")
 _CIVILIZATIONS = frozenset({"光", "水", "闇", "火", "自然"})
 
 
 class OfficialCardRecordError(ValueError):
     """The reviewed source record is incomplete or internally inconsistent."""
+
+
+def _reject_duplicate_json_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Reject ambiguous JSON objects instead of silently keeping the last key."""
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise OfficialCardRecordError(f"duplicate JSON key in reviewed index: {key}")
+        result[key] = value
+    return result
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,7 +186,12 @@ def find_reviewed_dimension_printing(official_print_id: str) -> ReviewedDimensio
         return None
     index_path = Path(__file__).resolve().parents[2] / "data" / "official_cards" / "dimension_card_quaon_gerdo.json"
     try:
-        document = json.loads(index_path.read_text(encoding="utf-8"))
+        document = json.loads(
+            index_path.read_text(encoding="utf-8"),
+            object_pairs_hook=_reject_duplicate_json_keys,
+        )
+    except OfficialCardRecordError:
+        raise
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise OfficialCardRecordError("reviewed official Dimension index is unavailable or malformed") from exc
     records = parse_reviewed_dimension_printing_index(document)
