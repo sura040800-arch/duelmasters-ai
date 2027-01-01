@@ -190,5 +190,46 @@ class BattleFlowTests(unittest.TestCase):
                 self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
                 self.assertIs(unchanged, flow)
 
+
+    def test_result_trigger_resolution_requires_exact_true(self):
+        flow = self.compared()
+        flow, _ = flow.submit_loser_destruction(
+            destruction_and_replacements_checked=True,
+            loser_destroyed_or_replacement_applied=True)
+        flow, _ = flow.collect_result_triggers(detection_complete=True, count=1)
+        for value in (1, "yes", None, False):
+            with self.subTest(value=value):
+                unchanged, decision = flow.resolve_result_trigger(resolution_confirmed=value)
+                self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
+        advanced, decision = flow.resolve_result_trigger(resolution_confirmed=True)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(advanced.result_triggers_resolved, 1)
+
+    def test_battle_end_requires_exact_true(self):
+        flow = self.through_result_triggers(self.compared())
+        for value in (1, "yes", None, False):
+            with self.subTest(value=value):
+                unchanged, decision = flow.end_battle(battle_end_effects_checked=value)
+                self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
+        advanced, decision = flow.end_battle(battle_end_effects_checked=True)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(advanced.phase, BattlePhase.AFTER_BATTLE_TRIGGERS)
+
+    def test_after_battle_trigger_resolution_requires_exact_true(self):
+        flow = self.through_result_triggers(self.compared())
+        flow, _ = flow.end_battle(battle_end_effects_checked=True)
+        flow, _ = flow.collect_after_battle_triggers(detection_complete=True, count=1)
+        for value in (1, "yes", None, False):
+            with self.subTest(value=value):
+                unchanged, decision = flow.resolve_after_battle_trigger(resolution_confirmed=value)
+                self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
+        advanced, decision = flow.resolve_after_battle_trigger(resolution_confirmed=True)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(advanced.after_triggers_resolved, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
