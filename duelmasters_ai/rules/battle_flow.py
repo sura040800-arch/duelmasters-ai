@@ -78,8 +78,8 @@ class BattleFlow:
     def submit_before_battle_triggers(self, *, all_resolved: bool):
         if self.phase is not BattlePhase.BEFORE_BATTLE_TRIGGERS:
             return self, _unknown("バトル前能力を受け付ける段階ではありません")
-        if not all_resolved:
-            return self, _unknown("バトルする時の能力が未解決です")
+        if type(all_resolved) is not bool or all_resolved is not True:
+            return self, _unknown("バトルする時の能力の解決完了を確認できていません")
         return BattleFlow(BattlePhase.POWER_COMPARISON, self.attacker_id, self.defender_id), _legal(
             "バトル前能力の解決完了を確認しました")
 
@@ -90,10 +90,19 @@ class BattleFlow:
     ):
         if self.phase is not BattlePhase.POWER_COMPARISON:
             return self, _unknown("パワー比較の段階ではありません")
-        if not power_values_verified or not battle_result_modifiers_checked:
+        if (
+            type(power_values_verified) is not bool or power_values_verified is not True
+            or type(battle_result_modifiers_checked) is not bool
+            or battle_result_modifiers_checked is not True
+        ):
             return self, _unknown("現在のパワーまたは勝敗変更効果を確認できていません")
-        if not attacker_id.strip() or not defender_id.strip() or attacker_id == defender_id:
-            return self, _unknown("バトルする2体を特定できません")
+        if (
+            type(attacker_id) is not str or not attacker_id.strip()
+            or type(defender_id) is not str or not defender_id.strip()
+            or attacker_id == defender_id
+            or type(attacker_power) is not int or type(defender_power) is not int
+        ):
+            return self, _unknown("バトル参加者または整数パワー値を確認できません")
         if attacker_power > defender_power:
             winner, loser, both_lost = attacker_id, defender_id, False
         elif defender_power > attacker_power:
@@ -107,10 +116,13 @@ class BattleFlow:
                                  loser_destroyed_or_replacement_applied: bool):
         if self.phase is not BattlePhase.LOSER_DESTRUCTION:
             return self, _unknown("敗者の破壊処理を受け付ける段階ではありません")
-        if not destruction_and_replacements_checked:
-            return self, _unknown("破壊および置換効果を確認できていません")
-        if not loser_destroyed_or_replacement_applied:
-            return self, _unknown("敗者への破壊または置換処理の結果が不明です")
+        if (
+            type(destruction_and_replacements_checked) is not bool
+            or destruction_and_replacements_checked is not True
+            or type(loser_destroyed_or_replacement_applied) is not bool
+            or loser_destroyed_or_replacement_applied is not True
+        ):
+            return self, _unknown("敗者への破壊・置換処理の正式な完了を確認できていません")
         return BattleFlow(BattlePhase.RESULT_TRIGGERS, self.attacker_id, self.defender_id,
                           self.winner_id, self.loser_id, self.both_lost, 0, 0), _legal(
             "敗者の破壊・置換処理を確認しました")
@@ -120,8 +132,11 @@ class BattleFlow:
             return self, _unknown("バトル結果能力の収集段階ではありません")
         if self.result_trigger_count != 0 or self.result_triggers_resolved != 0:
             return self, _unknown("バトル結果能力の初回収集は既に完了しています")
-        if not detection_complete or count < 0:
-            return self, _unknown("バトル結果能力を完全に検出できていません")
+        if (
+            type(detection_complete) is not bool or detection_complete is not True
+            or type(count) is not int or count < 0
+        ):
+            return self, _unknown("バトル結果能力の検出完了または待機数が不正です")
         phase = BattlePhase.BATTLE_END if count == 0 else BattlePhase.RESULT_TRIGGERS
         return BattleFlow(phase, self.attacker_id, self.defender_id,
                           self.winner_id, self.loser_id, self.both_lost, count, 0), _legal(
@@ -155,8 +170,11 @@ class BattleFlow:
             return self, _unknown("バトル後能力の収集段階ではありません")
         if self.after_trigger_count != 0 or self.after_triggers_resolved != 0:
             return self, _unknown("バトル後能力の初回収集は既に完了しています")
-        if not detection_complete or count < 0:
-            return self, _unknown("バトル後能力を完全に検出できていません")
+        if (
+            type(detection_complete) is not bool or detection_complete is not True
+            or type(count) is not int or count < 0
+        ):
+            return self, _unknown("バトル後能力の検出完了または待機数が不正です")
         phase = BattlePhase.COMPLETE if count == 0 else BattlePhase.AFTER_BATTLE_TRIGGERS
         return BattleFlow(phase, self.attacker_id, self.defender_id,
                           self.winner_id, self.loser_id, self.both_lost,
