@@ -46,7 +46,14 @@ def evaluate_deck_out(
     # in Python, so reject it explicitly before constructing the binding.
     if type(state.revision) is not int or state.revision < 0:
         return unknown("GameState revision が0以上の整数ではありません")
-    if state.validate_structure():
+    try:
+        structure_errors = state.validate_structure()
+    except Exception:
+        # A malformed/substituted state validator must fail closed at the
+        # evaluator boundary; it must never escape as an action-authorizing
+        # exception or allow receipt issuance.
+        return unknown("GameState構造検証中に例外が発生しました")
+    if structure_errors:
         return unknown("GameState構造が未検証です")
     if len(state.players) != 2:
         return unknown("104.2bの二人対戦としてプレイヤー数を確認できません")
