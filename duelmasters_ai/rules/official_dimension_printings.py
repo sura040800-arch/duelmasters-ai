@@ -9,13 +9,14 @@ Official basis: Takara Tomy Comprehensive Game Rules Ver.1.55, 823.1-823.2a.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Mapping
 import re
 
 OFFICIAL_RULE_VERSION = "1.55"
 OFFICIAL_RULE_PDF = "https://dm.takaratomy.co.jp/img/dm_rule_20261214.pdf"
 _OFFICIAL_CARD_DETAIL = "https://dm.takaratomy.co.jp/card/detail/?id="
-_PRINT_ID = re.compile(r"dm26rp4-(?:SEC|SPR)\d{3}\Z")
+_PRINT_ID = re.compile(r"dm26rp4-(?:SEC|SPR)\\d{3}\\Z")
 _CIVILIZATIONS = frozenset({"光", "水", "闇", "火", "自然"})
 
 
@@ -49,6 +50,17 @@ def _required_text(value: object, field: str) -> str:
     return value
 
 
+def _required_iso_date(value: object, field: str) -> str:
+    text = _required_text(value, field)
+    try:
+        parsed = date.fromisoformat(text)
+    except ValueError as exc:
+        raise OfficialCardRecordError(f"{field} must use YYYY-MM-DD") from exc
+    if parsed.isoformat() != text:
+        raise OfficialCardRecordError(f"{field} must use canonical YYYY-MM-DD")
+    return text
+
+
 def parse_reviewed_dimension_printing_index(
     document: Mapping[str, object],
 ) -> tuple[ReviewedDimensionPrinting, ...]:
@@ -67,7 +79,7 @@ def parse_reviewed_dimension_printing_index(
     rules_version = _required_text(document.get("official_rules_version"), "official_rules_version")
     if rules_version != OFFICIAL_RULE_VERSION:
         raise OfficialCardRecordError("official rules version is not the supported Ver.1.55")
-    checked_date = _required_text(document.get("checked_date"), "checked_date")
+    checked_date = _required_iso_date(document.get("checked_date"), "checked_date")
     sources = document.get("official_sources")
     if (
         not isinstance(sources, list)
