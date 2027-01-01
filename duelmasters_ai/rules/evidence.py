@@ -83,19 +83,19 @@ class EvidenceTarget:
             raise ValueError("attack target kind が不正です")
         if self.kind is EvidenceTargetKind.PLAYER:
             if (
-                not isinstance(self.player_id, str) or not self.player_id.strip()
+                type(self.player_id) is not str or not self.player_id.strip()
                 or self.card_instance_id is not None
                 or self.zone_id is not None
                 or self.effective_face_id is not None
             ):
-                raise ValueError("PLAYER target は player_id のみを持つ必要があります")
+                raise ValueError("PLAYER target は組み込みstr型のplayer_idのみを持つ必要があります")
         elif (
             self.player_id is not None
-            or not isinstance(self.card_instance_id, str) or not self.card_instance_id.strip()
-            or not isinstance(self.zone_id, str) or not self.zone_id.strip()
-            or not isinstance(self.effective_face_id, str) or not self.effective_face_id.strip()
+            or type(self.card_instance_id) is not str or not self.card_instance_id.strip()
+            or type(self.zone_id) is not str or not self.zone_id.strip()
+            or type(self.effective_face_id) is not str or not self.effective_face_id.strip()
         ):
-            raise ValueError("CARD_INSTANCE target は物理カードID・ゾーン・実効面が必要です")
+            raise ValueError("CARD_INSTANCE target は組み込みstr型の物理カードID・ゾーン・実効面が必要です")
 
 
 @dataclass(frozen=True, slots=True)
