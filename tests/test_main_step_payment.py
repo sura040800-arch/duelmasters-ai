@@ -5,6 +5,7 @@ from duelmasters_ai.rules import DecisionStatus
 from duelmasters_ai.rules.mana_payment import (
     ManaSourceFacts,
     _apply_verified_mana_payment_transition,
+    pay_mana_cost,
 )
 from duelmasters_ai.rules.main_step_payment import execute_main_step_payment
 
@@ -80,6 +81,26 @@ class MainStepPaymentTests(unittest.TestCase):
         self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
         self.assert_unchanged(result)
 
+
+
+    def test_public_payment_entry_rejects_caller_facts_without_mutation(self):
+        result = pay_mana_cost(
+            self.state,
+            player_id="p1",
+            mana_zone_id="mana",
+            required_civilizations=("光", "水"),
+            effective_cost=3,
+            sources=self.sources,
+            selected_card_ids=("m-light", "m-water", "m-fire"),
+            assigned_civilizations=(
+                ("m-light", "光"), ("m-water", "水"), ("m-fire", "火")
+            ),
+            payment_effects_checked=True,
+        )
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.game_state.revision, self.state.revision)
+        self.assertEqual(result.game_state.zones, self.state.zones)
 
     # Test-local adapter: these fixture-selected IDs exercise only the final
     # immutable transition. They are not passed to any production entry point
