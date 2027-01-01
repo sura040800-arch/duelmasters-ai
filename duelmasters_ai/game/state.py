@@ -94,6 +94,33 @@ class PlayerState:
     player_id: str
 
 
+class TurnStep(str, Enum):
+    """Major turn steps from Comprehensive Rules Ver.1.55, section 5."""
+
+    TURN_START = "turn_start"
+    DRAW = "draw"
+    MANA_CHARGE = "mana_charge"
+    MAIN = "main"
+    ATTACK = "attack"
+    TURN_END = "turn_end"
+
+
+@dataclass(frozen=True)
+class TurnContext:
+    """Observed turn facts; this record does not itself authorize an action.
+
+    mana_charges_used and mana_charge_limit may be None when the trusted
+    event/effect ledger cannot establish them. In particular, rule 503.2
+    allows continuous effects to change the normal one-card limit.
+    """
+
+    turn_number: int
+    turn_player_id: str
+    step: TurnStep
+    mana_charges_used: int | None = None
+    mana_charge_limit: int | None = None
+
+
 class ZoneKind(str, Enum):
     """Official game-zone identity from Comprehensive Rules Ver.1.55, section 4."""
 
@@ -132,6 +159,8 @@ class GameState:
     # Stable identity for this game across immutable state revisions. Replay/import
     # callers must persist and restore this value rather than minting a new game.
     game_id: str = field(default_factory=lambda: uuid4().hex)
+    # None means turn/step provenance has not been established; action evaluators must fail closed.
+    turn_context: TurnContext | None = None
 
     def validate_structure(self) -> tuple[str, ...]:
         """Return structural errors; an empty tuple means structurally consistent.
@@ -142,6 +171,28 @@ class GameState:
         errors: list[str] = []
         if not isinstance(self.game_id, str) or not self.game_id.strip():
             errors.append("game_id は空でない文字列である必要があります")
+        if self.turn_context is not None:
+            context = self.turn_context
+            if not isinstance(context, TurnContext):
+                errors.append("turn_context の型が不正です")
+            else:
+                if type(context.turn_number) is not int or context.turn_number < 1:
+                    errors.append("turn_number は1以上の整数である必要があります")
+                if not isinstance(context.turn_player_id, str) or not context.turn_player_id.strip():
+                    errors.append("turn_player_id が空または不正です")
+                if not isinstance(context.step, TurnStep):
+                    errors.append("turn step が不正です")
+                for name in ("mana_charges_used", "mana_charge_limit"):
+                    value = getattr(context, name)
+                    if value is not None and (type(value) is not int or value < 0):
+                        errors.append(f"{name} は0以上の整数またはNoneである必要があります")
+                if (context.mana_charges_used is not None
+                        and context.mana_charge_limit is not None
+                        and context.mana_charges_used > context.mana_charge_limit):
+                    errors.append("mana_charges_used が mana_charge_limit を超えています")
+                if (isinstance(context.turn_player_id, str)
+                        and context.turn_player_id != self.active_player_id):
+                    errors.append("turn_player_id と active_player_id が一致しません")
         if not isinstance(self.players, tuple):
             errors.append("players は tuple である必要があります")
             players: tuple = ()
