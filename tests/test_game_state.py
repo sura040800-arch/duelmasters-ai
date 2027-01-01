@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import AuraAttachment, CardComposition, CardInstance, CardLink, CastleFortification, CrossgearAttachment, WeaponAttachment, GameState, PlayerState, TurnContext, TurnStep, ZoneState
+from duelmasters_ai.game import AuraAttachment, CardComposition, CardInstance, CardLink, CastleFortification, CrossgearAttachment, WeaponAttachment, GameState, PlayerState, TurnCursor, TurnStep, ZoneState
 
 
 class GameStateStructureTests(unittest.TestCase):
@@ -323,40 +323,35 @@ class GameStateStructureTests(unittest.TestCase):
         self.assertEqual(state.game_id, "replay-game-001")
         self.assertEqual(state.validate_structure(), ())
 
-    def test_turn_context_records_verified_major_step_and_charge_facts(self):
-        context = TurnContext(
-            turn_number=3,
-            turn_player_id="p1",
-            step=TurnStep.MANA_CHARGE,
-            mana_charges_used=0,
-            mana_charge_limit=1,
+    def test_turn_cursor_and_charge_facts_are_structurally_valid(self):
+        cursor = TurnCursor(3, "p1", TurnStep.MANA_CHARGE)
+        state = GameState(
+            self.players, (), "p1", turn_cursor=cursor,
+            mana_charges_used=0, mana_charge_limit=1,
         )
-        state = GameState(self.players, (), "p1", turn_context=context)
         self.assertEqual(state.validate_structure(), ())
 
-    def test_turn_context_allows_unknown_charge_limit_without_authorizing_it(self):
-        context = TurnContext(
-            turn_number=3,
-            turn_player_id="p1",
-            step=TurnStep.MANA_CHARGE,
-            mana_charges_used=0,
-            mana_charge_limit=None,
+    def test_unknown_charge_limit_is_preserved_as_unknown(self):
+        cursor = TurnCursor(3, "p1", TurnStep.MANA_CHARGE)
+        state = GameState(
+            self.players, (), "p1", turn_cursor=cursor,
+            mana_charges_used=0, mana_charge_limit=None,
         )
-        state = GameState(self.players, (), "p1", turn_context=context)
         self.assertEqual(state.validate_structure(), ())
-        self.assertIsNone(state.turn_context.mana_charge_limit)
+        self.assertIsNone(state.mana_charge_limit)
 
-    def test_turn_context_rejects_invalid_counters_and_wrong_player(self):
-        invalid_contexts = (
-            TurnContext(True, "p1", TurnStep.MANA_CHARGE, 0, 1),
-            TurnContext(3, "p1", TurnStep.MANA_CHARGE, True, 1),
-            TurnContext(3, "p1", TurnStep.MANA_CHARGE, 0, -1),
-            TurnContext(3, "p2", TurnStep.MANA_CHARGE, 0, 1),
-            TurnContext(3, "p1", TurnStep.MAIN, 2, 1),
+    def test_turn_cursor_rejects_invalid_counters_and_wrong_player(self):
+        cursor = TurnCursor(3, "p1", TurnStep.MANA_CHARGE)
+        invalid_states = (
+            GameState(self.players, (), "p1", turn_cursor=cursor, mana_charges_used=True),
+            GameState(self.players, (), "p1", turn_cursor=cursor, mana_charge_limit=-1),
+            GameState(self.players, (), "p2", turn_cursor=cursor),
+            GameState(self.players, (), "p1", turn_cursor=cursor,
+                      mana_charges_used=2, mana_charge_limit=1),
+            GameState(self.players, (), "p1", mana_charges_used=0),
         )
-        for context in invalid_contexts:
-            with self.subTest(context=context):
-                state = GameState(self.players, (), "p1", turn_context=context)
+        for state in invalid_states:
+            with self.subTest(state=state):
                 self.assertTrue(state.validate_structure())
 
     def test_empty_game_identity_is_rejected(self):
