@@ -164,8 +164,19 @@ class AttackDeclarationCommitTests(unittest.TestCase):
                 self.expected_binding = expected_binding
                 raise RuntimeError("issuer unavailable")
 
+        from dataclasses import replace
+
+        attacker_zone, target_zone = self.state.zones
+        attacker = replace(attacker_zone.cards[0], current_face_id="attacker-face")
+        target = replace(target_zone.cards[0], current_face_id="target-face")
         state = GameStateWithId(
-            self.state.players, self.state.zones, self.state.active_player_id, 0
+            self.state.players,
+            (
+                replace(attacker_zone, cards=(attacker,)),
+                replace(target_zone, cards=(target,)),
+            ),
+            self.state.active_player_id,
+            0,
         )
         issuer = RaisingIssuer()
         with patch.dict(sys.modules, {"duelmasters_ai.rules.evidence": evidence_module}):
