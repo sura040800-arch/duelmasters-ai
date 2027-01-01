@@ -59,7 +59,10 @@ def perform_mana_charge(
             DecisionStatus.UNKNOWN,
             "マナチャージ回数の上限を信頼できるターン状態から確認できません",
         )
-    errors = game_state.validate_structure()
+    try:
+        errors = game_state.validate_structure()
+    except Exception:
+        return result(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査で例外が発生しました")
     if errors:
         return result(DecisionStatus.UNKNOWN, "ゲーム状態の構造検査に失敗: " + "; ".join(errors))
 
