@@ -723,6 +723,10 @@ def resolve_trusted_mana_charge_turn_context(
     if not isinstance(acting_player_id, str) or not acting_player_id.strip():
         return None
     try:
+        # Revision is part of every evidence binding. GameState structural
+        # validation does not itself establish this evidence-specific invariant.
+        if type(state.revision) is not int or state.revision < 0:
+            return None
         if state.validate_structure():
             return None
         cursor = state.turn_cursor
