@@ -138,9 +138,12 @@ def commit_verified_attack_declaration(
     except (AttributeError, TypeError, ValueError):
         return stop(DecisionStatus.UNKNOWN, "攻撃宣言の期待バインディングを構築できません")
 
-    decision = issuer.consume(receipt, expected)
-    if decision.status is not DecisionStatus.LEGAL:
-        return game_state, decision
+    try:
+        decision = issuer.consume(receipt, expected)
+    except Exception:
+        return stop(DecisionStatus.UNKNOWN, "共有EvidenceIssuerの証拠消費に失敗しました")
+    if not isinstance(decision, RuleDecision) or decision.status is not DecisionStatus.LEGAL:
+        return stop(DecisionStatus.UNKNOWN, "共有EvidenceIssuerから有効なLEGAL判定を取得できません")
 
     updated_zone = replace(
         attacker_zone,
