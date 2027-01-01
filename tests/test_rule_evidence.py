@@ -1124,6 +1124,8 @@ class EvidenceIssuerTests(unittest.TestCase):
         exhausted = replace(state, mana_charges_used=1)
         boolean_used_count = replace(state, mana_charges_used=True)
         boolean_limit = replace(state, mana_charge_limit=True)
+        boolean_revision = replace(state, revision=True)
+        negative_revision = replace(state, revision=-1)
         wrong_step = replace(
             state, turn_cursor=TurnCursor(4, "p1", TurnStep.MAIN)
         )
@@ -1136,6 +1138,8 @@ class EvidenceIssuerTests(unittest.TestCase):
             (exhausted, "p1"),
             (boolean_used_count, "p1"),
             (boolean_limit, "p1"),
+            (boolean_revision, "p1"),
+            (negative_revision, "p1"),
             (wrong_step, "p1"),
             (wrong_player, "p1"),
         ):
