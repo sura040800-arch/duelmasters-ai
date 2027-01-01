@@ -1,6 +1,8 @@
 import unittest
 
-from duelmasters_ai.rules.battle_flow import BattleFlow, BattlePhase
+from duelmasters_ai.rules.battle_flow import (
+    BattleFlow, BattlePhase, TriggeredBattleAbility, order_battle_triggers,
+)
 from duelmasters_ai.rules.status import DecisionStatus
 
 
@@ -112,6 +114,47 @@ class BattleFlowTests(unittest.TestCase):
         next_flow, decision = flow.end_battle(battle_end_effects_checked=True)
         self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(next_flow, flow)
+
+    def test_turn_player_triggers_precede_non_turn_player_preserving_each_order(self):
+        pending = (
+            TriggeredBattleAbility("defender-first", "p2"),
+            TriggeredBattleAbility("attacker-first", "p1"),
+            TriggeredBattleAbility("defender-second", "p2"),
+            TriggeredBattleAbility("attacker-second", "p1"),
+        )
+        ordered, decision = order_battle_triggers(
+            pending, turn_player_id="p1", non_turn_player_id="p2")
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(tuple(x.ability_event_id for x in ordered), (
+            "attacker-first", "attacker-second", "defender-first", "defender-second"))
+
+    def test_trigger_order_is_deterministic_on_replay(self):
+        pending = (
+            TriggeredBattleAbility("b", "p2"),
+            TriggeredBattleAbility("a", "p1"),
+            TriggeredBattleAbility("c", "p2"),
+        )
+        first = order_battle_triggers(pending, turn_player_id="p1", non_turn_player_id="p2")
+        second = order_battle_triggers(pending, turn_player_id="p1", non_turn_player_id="p2")
+        self.assertEqual(first, second)
+        self.assertEqual(pending[0].ability_event_id, "b")
+
+    def test_invalid_or_duplicate_trigger_identity_is_unknown_without_mutation(self):
+        pending = (
+            TriggeredBattleAbility("same", "p2"),
+            TriggeredBattleAbility("same", "p1"),
+        )
+        ordered, decision = order_battle_triggers(
+            pending, turn_player_id="p1", non_turn_player_id="p2")
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(ordered, pending)
+
+    def test_unknown_controller_is_rejected_without_mutation(self):
+        pending = (TriggeredBattleAbility("event", "outsider"),)
+        ordered, decision = order_battle_triggers(
+            pending, turn_player_id="p1", non_turn_player_id="p2")
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(ordered, pending)
 
 
 if __name__ == "__main__":
