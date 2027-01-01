@@ -157,5 +157,38 @@ class BattleFlowTests(unittest.TestCase):
         self.assertEqual(ordered, pending)
 
 
+    def test_battle_rejects_boolean_or_non_integer_power_without_advancing(self):
+        flow = self.start()
+        invalid_pairs = ((True, 4000), (5000, False), (5000.0, 4000), ("5000", 4000))
+        for attacker_power, defender_power in invalid_pairs:
+            with self.subTest(attacker_power=attacker_power, defender_power=defender_power):
+                unchanged, decision = flow.compare_power(
+                    "attacker", "defender", power_values_verified=True,
+                    attacker_power=attacker_power, defender_power=defender_power,
+                    battle_result_modifiers_checked=True)
+                self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
+
+    def test_battle_rejects_non_boolean_acknowledgements(self):
+        flow = BattleFlow()
+        for value in (1, "yes", None):
+            with self.subTest(value=value):
+                unchanged, decision = flow.submit_before_battle_triggers(all_resolved=value)
+                self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
+
+    def test_trigger_counts_require_non_boolean_nonnegative_integers(self):
+        flow = self.compared()
+        flow, decision = flow.submit_loser_destruction(
+            destruction_and_replacements_checked=True,
+            loser_destroyed_or_replacement_applied=True)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        for count in (True, 1.5, "1", -1):
+            with self.subTest(count=count):
+                unchanged, decision = flow.collect_result_triggers(
+                    detection_complete=True, count=count)
+                self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
+
 if __name__ == "__main__":
     unittest.main()
