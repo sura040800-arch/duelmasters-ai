@@ -588,6 +588,7 @@ class EvidenceIssuer:
         self._issuer_id = id(self)
         self._next_nonce = 1
         self._issued: dict[int, RuleEvidence] = {}
+        self._issued_bindings: set[EvidenceBinding] = set()
         self._consumed: set[int] = set()
         self._lock = Lock()
 
@@ -611,6 +612,13 @@ class EvidenceIssuer:
                 f"総合ゲームルール Ver.{OFFICIAL_RULE_VERSION}",
             )
         with self._lock:
+            if evaluation.binding in self._issued_bindings:
+                return None, RuleDecision(
+                    DecisionStatus.UNKNOWN,
+                    "同一の状態・実行・イベントバインディングには証拠を再発行できません",
+                    f"総合ゲームルール Ver.{OFFICIAL_RULE_VERSION}",
+                )
+            self._issued_bindings.add(evaluation.binding)
             nonce = self._next_nonce
             self._next_nonce += 1
             receipt = RuleEvidence(
