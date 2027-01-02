@@ -22,13 +22,14 @@ class ManaChargeActionIntegrationTests(unittest.TestCase):
             civilization_count=1, card_civilizations_checked=True, placement_effects_checked=True,
         )
 
-    def test_charge_is_integrated_with_turn_step_and_state(self):
+    def test_eligible_charge_without_authoritative_provenance_is_unknown(self):
         result = execute_mana_charge_action(self.state, self.turn, **self.args)
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(result.charges_made, 1)
-        self.assertEqual(result.game_state.revision, 1)
-        self.assertEqual(result.game_state.zones[0].cards, ())
-        self.assertEqual(len(result.game_state.zones[1].cards), 1)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.charges_made, 0)
+        self.assertEqual(len(result.game_state.zones[0].cards), 1)
+        self.assertEqual(result.game_state.zones[1].cards, ())
+        self.assertEqual(result.game_state.revision, 0)
 
     def test_wrong_step_does_not_mutate(self):
         wrong_turn = TurnCursor(1, "p1", TurnStep.MAIN)
@@ -55,11 +56,22 @@ class ManaChargeActionIntegrationTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, self.state)
 
-    def test_multicolor_card_enters_tapped_from_verified_count(self):
-        args = dict(self.args, civilization_count=2)
+    def test_caller_supplied_multicolor_count_is_not_authority(self):
+        args = dict(self.args, civilization_count=2, card_civilizations_checked=True)
         result = execute_mana_charge_action(self.state, self.turn, **args)
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertTrue(result.game_state.zones[1].cards[0].tapped)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.game_state.revision, 0)
+        self.assertEqual(result.game_state.zones[1].cards, ())
+
+    def test_true_caller_check_boolean_does_not_authorize_zone_movement(self):
+        args = dict(self.args, card_civilizations_checked=True,
+                    civilization_count=1, placement_effects_checked=True)
+        result = execute_mana_charge_action(self.state, self.turn, **args)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.charges_made, 0)
+        self.assertEqual(result.game_state.revision, 0)
 
     def test_unknown_placement_effects_do_not_execute(self):
         args = dict(self.args, placement_effects_checked=False)
@@ -67,6 +79,26 @@ class ManaChargeActionIntegrationTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, self.state)
         self.assertEqual(result.charges_made, 0)
+
+
+    def test_unknown_preserves_exact_physical_card_identity_and_orientation(self):
+        original_card = self.state.zones[0].cards[0]
+        original_orientation = original_card.physical_orientation
+        original_tapped = original_card.tapped
+
+        result = execute_mana_charge_action(self.state, self.turn, **self.args)
+
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertIs(result.game_state.zones[0].cards[0], original_card)
+        self.assertEqual(result.game_state.zones[0].cards[0].instance_id, "c1")
+        self.assertEqual(result.game_state.zones[0].cards[0].physical_orientation,
+                         original_orientation)
+        self.assertEqual(result.game_state.zones[0].cards[0].tapped, original_tapped)
+        self.assertEqual(result.game_state.zones[1].cards, ())
+        self.assertEqual(result.game_state.revision, 0)
+        self.assertEqual(result.charges_made, 0)
+
 
 
 if __name__ == "__main__":
