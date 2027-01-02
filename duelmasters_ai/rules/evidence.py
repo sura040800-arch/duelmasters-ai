@@ -48,6 +48,13 @@ class EvidencePlacementOutcome(str, Enum):
     REPLACEMENT_APPLIED = "replacement_applied"
 
 
+class EvidenceManaChargeLimitSource(str, Enum):
+    """Provenance for the resolved per-turn MANA_CHARGE limit (Ver.1.55 503.2)."""
+
+    RULE_DEFAULT = "rule_default"
+    CONTINUOUS_EFFECT = "continuous_effect"
+
+
 class EvidenceBattleOutcome(str, Enum):
     """Outcome established by an audited battle evaluator (Ver.1.55 115.3a-d)."""
 
@@ -265,6 +272,8 @@ class EvidenceBinding:
     mana_turn_step: str | None = None
     mana_charges_used: int | None = None
     mana_charge_limit: int | None = None
+    mana_charge_limit_source: EvidenceManaChargeLimitSource | None = None
+    mana_charge_limit_effect_ids: tuple[str, ...] = ()
     applied_effect_ids: tuple[str, ...] = ()
     # Typed result is required for BATTLE_COMMIT; it is data from an audited evaluator,
     # never a caller-provided power comparison or legality flag.
@@ -390,6 +399,24 @@ class EvidenceBinding:
                 or self.mana_charges_used >= self.mana_charge_limit
             ):
                 raise ValueError("MANA_CHARGE には一致するターンカーソルと解決済みチャージ上限が必要です")
+            if type(self.mana_charge_limit_source) is not EvidenceManaChargeLimitSource:
+                raise ValueError("MANA_CHARGE にはチャージ上限の信頼できる根拠種別が必要です")
+            if (
+                type(self.mana_charge_limit_effect_ids) is not tuple
+                or any(type(x) is not str or not x.strip()
+                       for x in self.mana_charge_limit_effect_ids)
+                or len(self.mana_charge_limit_effect_ids)
+                   != len(set(self.mana_charge_limit_effect_ids))
+            ):
+                raise ValueError("mana_charge_limit_effect_ids は重複のないID tupleが必要です")
+            if (
+                self.mana_charge_limit_source is EvidenceManaChargeLimitSource.RULE_DEFAULT
+                and (self.mana_charge_limit != 1 or self.mana_charge_limit_effect_ids)
+            ) or (
+                self.mana_charge_limit_source is EvidenceManaChargeLimitSource.CONTINUOUS_EFFECT
+                and not self.mana_charge_limit_effect_ids
+            ):
+                raise ValueError("チャージ上限の値と公式ルール/継続的効果の根拠が一致しません")
             if not isinstance(self.placement_outcome, EvidencePlacementOutcome):
                 raise ValueError("MANA_CHARGE には型付きplacement outcomeが必要です")
             if (
@@ -409,8 +436,8 @@ class EvidenceBinding:
                 raise ValueError("placement outcomeと適用済み置換効果IDが一致しません")
         elif any(value is not None for value in (
             self.mana_turn_number, self.mana_turn_player_id, self.mana_turn_step,
-            self.mana_charges_used, self.mana_charge_limit,
-        )):
+            self.mana_charges_used, self.mana_charge_limit, self.mana_charge_limit_source,
+        )) or self.mana_charge_limit_effect_ids != ():
             raise ValueError("MANA_CHARGE以外の証明にターン/チャージ情報を指定できません")
         elif (
             self.destination_zone_id is not None
