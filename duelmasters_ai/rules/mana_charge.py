@@ -183,6 +183,37 @@ def _apply_verified_mana_charge_transition(
     )
     if updated.validate_structure():
         return stop("マナチャージ後のゲーム状態が不整合です")
+
+    # Verify the committed transition, not just structural validity: the exact
+    # physical instance must leave the source, occur once in the destination,
+    # retain its definition/owner, and leave every unrelated zone unchanged.
+    updated_zones = {z.zone_id: z for z in updated.zones}
+    moved_occurrences = [
+        (z.zone_id, candidate)
+        for z in updated.zones
+        for candidate in z.cards
+        if candidate.instance_id == card_instance_id
+    ]
+    committed = updated_zones.get(mana_zone_id)
+    if (
+        len(moved_occurrences) != 1
+        or moved_occurrences[0][0] != mana_zone_id
+        or moved_occurrences[0][1] != moved
+        or any(c.instance_id == card_instance_id for c in updated_zones[hand_zone_id].cards)
+        or committed is None
+        or sum(c.instance_id == card_instance_id for c in committed.cards) != 1
+        or moved.owner_id != card.owner_id
+        or moved.card_definition_id != card.card_definition_id
+        or moved.instance_id != card.instance_id
+        or updated.revision != game_state.revision + 1
+    ):
+        return stop("マナチャージ後の物理カード同一性または原子的遷移を確認できません")
+    original_unrelated = {
+        z.zone_id: z for z in game_state.zones
+        if z.zone_id not in {hand_zone_id, mana_zone_id}
+    }
+    if any(updated_zones.get(zone_id) != zone for zone_id, zone in original_unrelated.items()):
+        return stop("マナチャージ対象外ゾーンが変更されています")
     return ManaChargeResult(
         RuleDecision(DecisionStatus.LEGAL,
                      "検証済み通常マナチャージの物理カード移動を適用しました", source),
