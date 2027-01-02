@@ -1262,5 +1262,40 @@ class EvidenceIssuerTests(unittest.TestCase):
             ManaChargeTurnContext(**exhausted)
 
 
+    def test_nested_evidence_records_reject_string_subclasses(self):
+        class UntrustedText(str):
+            pass
+
+        valid_participant = EvidenceParticipant(
+            EvidenceParticipantRole.ATTACKER, "p1", "card-1", "battle", "face-1"
+        )
+        with self.assertRaises(ValueError):
+            replace(valid_participant, player_id=UntrustedText("p1"))
+        with self.assertRaises(ValueError):
+            replace(valid_participant, card_instance_id=UntrustedText("card-1"))
+        with self.assertRaises(ValueError):
+            replace(valid_participant, zone_id=UntrustedText("battle"))
+        with self.assertRaises(ValueError):
+            replace(valid_participant, effective_face_id=UntrustedText("face-1"))
+
+        valid_move = EvidenceZoneMove("card-1", "p1", "hand", "mana", ("effect-1",))
+        for field, value in (
+            ("card_instance_id", UntrustedText("card-1")),
+            ("owner_id", UntrustedText("p1")),
+            ("source_zone_id", UntrustedText("hand")),
+            ("destination_zone_id", UntrustedText("mana")),
+            ("applied_replacement_effect_ids", (UntrustedText("effect-1"),)),
+        ):
+            with self.subTest(record="zone_move", field=field):
+                with self.assertRaises(ValueError):
+                    replace(valid_move, **{field: value})
+
+        valid_payment = EvidencePaymentSource("mana-card", "光")
+        with self.assertRaises(ValueError):
+            replace(valid_payment, card_instance_id=UntrustedText("mana-card"))
+        with self.assertRaises(ValueError):
+            replace(valid_payment, assigned_civilization=UntrustedText("光"))
+
+
 if __name__ == "__main__":
     unittest.main()
