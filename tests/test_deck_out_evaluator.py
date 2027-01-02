@@ -35,6 +35,10 @@ class ForgedValidationGameState(GameState):
         return ()
 
 
+class PlayerIdString(str):
+    pass
+
+
 class DeckOutEvaluatorTests(unittest.TestCase):
     def test_structural_validation_exception_returns_unknown_without_receipt(self):
         valid = state_with_decks((card("p1-card", "p1"),), ())
@@ -88,6 +92,21 @@ class DeckOutEvaluatorTests(unittest.TestCase):
         self.assertIsNotNone(receipt)
         self.assertEqual(receipt.binding.game_loser_id, "p2")
         self.assertEqual(receipt.binding.player_id, "p1")
+
+    def test_string_subclass_player_id_returns_unknown_without_exception_or_mutation(self):
+        valid = state_with_decks((card("p1-card", "p1"),), ())
+        state = replace(
+            valid,
+            players=(PlayerState(PlayerIdString("p1")), PlayerState("p2")),
+        )
+        issuer = EvidenceIssuer()
+        before = state
+
+        receipt, decision = evaluate_deck_out(state, issuer)
+
+        self.assertIsNone(receipt)
+        self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(state, before)
 
     def test_no_empty_deck_returns_unknown_without_receipt(self):
         state = state_with_decks((card("p1-card", "p1"),), (card("p2-card", "p2"),))
