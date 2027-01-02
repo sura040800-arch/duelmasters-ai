@@ -43,6 +43,12 @@ class GameIdString(str):
     pass
 
 
+class ForgedEmptyDeckZone(ZoneState):
+    @property
+    def cards(self):
+        return ()
+
+
 class DeckOutEvaluatorTests(unittest.TestCase):
     def test_structural_validation_exception_returns_unknown_without_receipt(self):
         valid = state_with_decks((card("p1-card", "p1"),), ())
@@ -123,6 +129,25 @@ class DeckOutEvaluatorTests(unittest.TestCase):
         self.assertIsNone(receipt)
         self.assertIs(decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(state, before)
+
+    def test_zone_subclass_cannot_spoof_an_empty_deck(self):
+        valid = state_with_decks((card("p1-card", "p1"),), (card("p2-card", "p2"),))
+        genuine_deck = valid.zones[1]
+        forged = ForgedEmptyDeckZone(
+            genuine_deck.zone_id,
+            genuine_deck.cards,
+            genuine_deck.owner_id,
+            genuine_deck.kind,
+        )
+        state = replace(valid, zones=(valid.zones[0], forged))
+        issuer = EvidenceIssuer()
+
+        receipt, decision = evaluate_deck_out(state, issuer)
+
+        self.assertIsNone(receipt)
+        self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(valid.zones[1].cards, (card("p2-card", "p2"),))
+        self.assertEqual(state.zones[1].__dict__["cards"], (card("p2-card", "p2"),))
 
     def test_no_empty_deck_returns_unknown_without_receipt(self):
         state = state_with_decks((card("p1-card", "p1"),), (card("p2-card", "p2"),))
