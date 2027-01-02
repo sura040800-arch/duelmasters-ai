@@ -288,5 +288,27 @@ class VerifiedManaChargeTransitionPrimitiveTests(unittest.TestCase):
         self.assertEqual(result.game_state.zones, state.zones)
 
 
+    def test_multicolor_transition_preserves_every_other_card_field(self):
+        from dataclasses import replace
+
+        original = self.state.zones[0].cards[0]
+        result = _TrustedManaChargeFixtureAdapter.apply(
+            self.state, civilizations=("光", "水")
+        )
+        self.assertIs(result.decision.status, DecisionStatus.LEGAL)
+        moved = result.game_state.zones[1].cards[0]
+        self.assertEqual(
+            moved,
+            replace(original, tapped=True, physical_orientation="inverted"),
+        )
+        self.assertEqual(
+            sum(card.instance_id == original.instance_id
+                for zone in result.game_state.zones for card in zone.cards),
+            1,
+        )
+        self.assertEqual(result.game_state.revision, self.state.revision + 1)
+        self.assertEqual(self.state.zones[0].cards, (original,))
+
+
 if __name__ == "__main__":
     unittest.main()
