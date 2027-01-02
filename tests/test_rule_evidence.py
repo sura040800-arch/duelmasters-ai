@@ -338,7 +338,12 @@ class EvidenceBindingTests(unittest.TestCase):
                     replace(valid, **changes)
 
     def test_mana_charge_receipt_binds_turn_and_charge_count(self):
-        expected = mana_charge_binding()
+        expected = replace(
+            mana_charge_binding(),
+            mana_charge_limit=2,
+            mana_charge_limit_source=EvidenceManaChargeLimitSource.CONTINUOUS_EFFECT,
+            mana_charge_limit_effect_ids=("continuous-charge-limit-7",),
+        )
         with _test_evaluator():
             issuer = EvidenceIssuer()
             receipt, issued = issuer.issue(verified_evaluation(expected))
@@ -346,8 +351,8 @@ class EvidenceBindingTests(unittest.TestCase):
             for mismatch in (
                 replace(expected, mana_turn_number=5),
                 forge_dataclass(expected, mana_turn_player_id="p2"),
-                replace(expected, mana_charges_used=1, mana_charge_limit=2),
-                replace(expected, mana_charge_limit=2),
+                replace(expected, mana_charges_used=1),
+                replace(expected, mana_charge_limit=3),
             ):
                 self.assertIs(issuer.consume(receipt, mismatch).status, DecisionStatus.UNKNOWN)
             self.assertIs(issuer.consume(receipt, expected).status, DecisionStatus.LEGAL)
