@@ -29,12 +29,30 @@ class BrokenValidationGameState(GameState):
         raise RuntimeError("malformed nested state")
 
 
+class ForgedValidationGameState(GameState):
+    def validate_structure(self):
+        # A caller-controlled subclass could claim arbitrary malformed state is valid.
+        return ()
+
+
 class DeckOutEvaluatorTests(unittest.TestCase):
     def test_structural_validation_exception_returns_unknown_without_receipt(self):
         valid = state_with_decks((card("p1-card", "p1"),), ())
         state = BrokenValidationGameState(**valid.__dict__)
         before = state.__dict__.copy()
         receipt, decision = evaluate_deck_out(state, EvidenceIssuer())
+        self.assertIsNone(receipt)
+        self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(state.__dict__, before)
+
+    def test_subclass_cannot_override_validation_to_authorize_deck_out(self):
+        valid = state_with_decks((card("p1-card", "p1"),), ())
+        state = ForgedValidationGameState(**valid.__dict__)
+        issuer = EvidenceIssuer()
+        before = state.__dict__.copy()
+
+        receipt, decision = evaluate_deck_out(state, issuer)
+
         self.assertIsNone(receipt)
         self.assertIs(decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(state.__dict__, before)
