@@ -230,6 +230,7 @@ class DeckOutEvaluatorTests(unittest.TestCase):
         invalid_states = (
             replace(before, game_id="different-game", revision=before.revision + 1),
             replace(before, revision=before.revision),
+            replace(before, revision=before.revision + 2),
         )
         for after in invalid_states:
             with self.subTest(game_id=after.game_id, revision=after.revision):
