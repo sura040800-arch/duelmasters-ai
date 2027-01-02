@@ -1398,6 +1398,7 @@ class EvidenceIssuerTests(unittest.TestCase):
             valid,
             action_kind=EvidenceActionKind.GAME_OUTCOME,
             card_instance_id=None,
+            card_definition_id=None,
             effective_face_id=None,
             game_loser_id="p2",
             rule_clauses=("104.2b",),
