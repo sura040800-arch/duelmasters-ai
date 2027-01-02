@@ -1,8 +1,10 @@
 import unittest
 
-from duelmasters_ai.game.state import (AuraAttachment, CardComposition, CardInstance, CrossgearAttachment, GameState, PlayerState, WeaponAttachment, ZoneState)
+from duelmasters_ai.game.state import (
+    CardInstance, GameState, PlayerState, ZoneKind, ZoneState,
+)
 from duelmasters_ai.rules.battle_action import commit_battle_losers
-from duelmasters_ai.rules.battle_flow import BattleFlow
+from duelmasters_ai.rules.battle_flow import BattleFlow, BattlePhase
 from duelmasters_ai.rules.status import DecisionStatus
 
 
@@ -11,169 +13,64 @@ class BattleActionTests(unittest.TestCase):
         return GameState(
             (PlayerState("p1"), PlayerState("p2")),
             (
-                ZoneState("battle-p1", (CardInstance("a", "creature-a", "p1", True),), "p1"),
-                ZoneState("battle-p2", (CardInstance("b", "creature-b", "p2", True),), "p2"),
-                ZoneState("grave-p1", (), "p1"),
-                ZoneState("grave-p2", (), "p2"),
+                ZoneState("battle-p1", (CardInstance("a", "creature-a", "p1", True),),
+                          "p1", ZoneKind.BATTLE),
+                ZoneState("battle-p2", (CardInstance("b", "creature-b", "p2", True),),
+                          "p2", ZoneKind.BATTLE),
+                ZoneState("grave-p1", (), "p1", ZoneKind.GRAVEYARD),
+                ZoneState("grave-p2", (), "p2", ZoneKind.GRAVEYARD),
             ),
             "p1",
         )
 
-    def make_flow(self, a=6000, b=4000):
-        flow = BattleFlow()
-        flow, _ = flow.submit_before_battle_triggers(all_resolved=True)
-        flow, decision = flow.compare_power(
-            "a", "b", power_values_verified=True, attacker_power=a,
-            defender_power=b, battle_result_modifiers_checked=True,
+    def make_flow(self, phase=BattlePhase.LOSER_DESTRUCTION):
+        return BattleFlow(
+            phase=phase, attacker_id="a", defender_id="b",
+            winner_id="a", loser_id="b", both_lost=False,
         )
-        self.assertEqual(decision.status, DecisionStatus.LEGAL)
-        return flow
 
-    def test_loser_moves_and_winner_stays(self):
-        state = self.make_state()
-        flow = self.make_flow()
-        result = commit_battle_losers(
-            state, flow, attacker_zone_id="battle-p1", defender_zone_id="battle-p2",
+    def commit_with_all_legacy_acknowledgements(self, state, flow):
+        return commit_battle_losers(
+            state, flow,
+            attacker_zone_id="battle-p1",
+            defender_zone_id="battle-p2",
             loser_destination_by_card={"b": "grave-p2"},
             destruction_or_leave_prevention_by_card={"b": False},
             destruction_and_replacements_checked=True,
             destination_authorization_checked=True,
         )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(tuple(c.instance_id for c in result.game_state.zones[0].cards), ("a",))
-        self.assertEqual(tuple(c.instance_id for c in result.game_state.zones[1].cards), ())
-        self.assertEqual(tuple(c.instance_id for c in result.game_state.zones[3].cards), ("b",))
-        self.assertEqual(result.game_state.revision, 1)
-        self.assertEqual(state.zones[1].cards[0].instance_id, "b")
 
-    def test_equal_power_moves_both_losers(self):
+    def test_caller_booleans_and_destinations_cannot_authorize_loser_move(self):
         state = self.make_state()
+        result = self.commit_with_all_legacy_acknowledgements(state, self.make_flow())
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, state)
+        self.assertEqual(state.revision, 0)
+        self.assertEqual(tuple(c.instance_id for c in state.zones[1].cards), ("b",))
+        self.assertEqual(state.zones[3].cards, ())
+
+    def test_equal_power_test_fixture_cannot_authorize_both_loser_moves(self):
+        state = self.make_state()
+        flow = BattleFlow(
+            phase=BattlePhase.LOSER_DESTRUCTION,
+            attacker_id="a", defender_id="b",
+            winner_id=None, loser_id=None, both_lost=True,
+        )
         result = commit_battle_losers(
-            state, self.make_flow(4000, 4000),
+            state, flow,
             attacker_zone_id="battle-p1", defender_zone_id="battle-p2",
             loser_destination_by_card={"a": "grave-p1", "b": "grave-p2"},
             destruction_or_leave_prevention_by_card={"a": False, "b": False},
             destruction_and_replacements_checked=True,
             destination_authorization_checked=True,
         )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(result.game_state.zones[0].cards, ())
-        self.assertEqual(result.game_state.zones[1].cards, ())
-        self.assertEqual(result.game_state.zones[2].cards[0].instance_id, "a")
-        self.assertEqual(result.game_state.zones[3].cards[0].instance_id, "b")
-
-
-    def test_battle_loser_detaches_crossgear_but_keeps_it_in_battle_zone(self):
-        state = self.make_state()
-        gear = CardInstance("g", "crossgear", "p2")
-        zones = list(state.zones)
-        zones[1] = ZoneState("battle-p2", (zones[1].cards[0], gear), "p2")
-        state = GameState(state.players, tuple(zones), state.active_player_id,
-                          crossgear_attachments=(CrossgearAttachment("g", "b"),))
-        result = commit_battle_losers(
-            state, self.make_flow(), attacker_zone_id="battle-p1",
-            defender_zone_id="battle-p2", loser_destination_by_card={"b": "grave-p2"},
-            destruction_or_leave_prevention_by_card={"b": False},
-            destruction_and_replacements_checked=True,
-            destination_authorization_checked=True,
-        )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(result.game_state.crossgear_attachments, ())
-        self.assertEqual(tuple(x.instance_id for x in result.game_state.zones[1].cards), ("g",))
-
-    def test_battle_loser_detaches_weapon_for_later_sba(self):
-        state = self.make_state()
-        weapon = CardInstance("w", "weapon", "p2")
-        zones = list(state.zones)
-        zones[1] = ZoneState("battle-p2", (zones[1].cards[0], weapon), "p2")
-        state = GameState(state.players, tuple(zones), state.active_player_id,
-                          weapon_attachments=(WeaponAttachment("w", "b"),))
-        result = commit_battle_losers(
-            state, self.make_flow(), attacker_zone_id="battle-p1",
-            defender_zone_id="battle-p2", loser_destination_by_card={"b": "grave-p2"},
-            destruction_or_leave_prevention_by_card={"b": False},
-            destruction_and_replacements_checked=True,
-            destination_authorization_checked=True,
-        )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(result.game_state.weapon_attachments, ())
-        self.assertEqual(tuple(x.instance_id for x in result.game_state.zones[1].cards), ("w",))
-
-    def test_aura_host_loser_fails_closed_without_splitting_aura(self):
-        state = self.make_state()
-        aura = CardInstance("au", "aura", "p2")
-        zones = list(state.zones)
-        zones[1] = ZoneState("battle-p2", (zones[1].cards[0], aura), "p2")
-        state = GameState(state.players, tuple(zones), state.active_player_id,
-                          aura_attachments=(AuraAttachment("au", "b", 0),))
-        result = commit_battle_losers(
-            state, self.make_flow(), attacker_zone_id="battle-p1",
-            defender_zone_id="battle-p2", loser_destination_by_card={"b": "grave-p2"},
-            destruction_or_leave_prevention_by_card={"b": False},
-            destruction_and_replacements_checked=True,
-            destination_authorization_checked=True,
-        )
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(result.game_state, state)
+        self.assertIs(result.game_state, state)
+        self.assertEqual(state.revision, 0)
+        self.assertEqual(tuple(c.instance_id for c in state.zones[0].cards), ("a",))
+        self.assertEqual(tuple(c.instance_id for c in state.zones[1].cards), ("b",))
 
-    def test_battle_movement_preserves_unrelated_composition_state(self):
-        state = self.make_state()
-        extra = CardInstance("x", "other", "p1")
-        zones = list(state.zones)
-        zones[0] = ZoneState("battle-p1", (zones[0].cards[0], extra), "p1")
-        state = GameState(state.players, tuple(zones), state.active_player_id,
-                          compositions=(CardComposition("unrelated", "opaque", ("x",)),))
-        result = commit_battle_losers(
-            state, self.make_flow(), attacker_zone_id="battle-p1",
-            defender_zone_id="battle-p2", loser_destination_by_card={"b": "grave-p2"},
-            destruction_or_leave_prevention_by_card={"b": False},
-            destruction_and_replacements_checked=True,
-            destination_authorization_checked=True,
-        )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(result.game_state.compositions, state.compositions)
-
-
-    def test_700_3_protected_battle_loser_stays_in_battle_zone(self):
-        state = self.make_state()
-        result = commit_battle_losers(
-            state, self.make_flow(), attacker_zone_id="battle-p1",
-            defender_zone_id="battle-p2", loser_destination_by_card={},
-            destruction_or_leave_prevention_by_card={"b": True},
-            destruction_and_replacements_checked=True,
-            destination_authorization_checked=True,
-        )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(result.game_state, state)
-
-    def test_700_3_equal_power_only_unprotected_loser_is_destroyed(self):
-        state = self.make_state()
-        result = commit_battle_losers(
-            state, self.make_flow(4000, 4000),
-            attacker_zone_id="battle-p1", defender_zone_id="battle-p2",
-            loser_destination_by_card={"b": "grave-p2"},
-            destruction_or_leave_prevention_by_card={"a": True, "b": False},
-            destruction_and_replacements_checked=True,
-            destination_authorization_checked=True,
-        )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(tuple(c.instance_id for c in result.game_state.zones[0].cards), ("a",))
-        self.assertEqual(result.game_state.zones[1].cards, ())
-        self.assertEqual(result.game_state.zones[3].cards[0].instance_id, "b")
-
-    def test_missing_700_3_check_fails_closed(self):
-        state = self.make_state()
-        result = commit_battle_losers(
-            state, self.make_flow(), attacker_zone_id="battle-p1",
-            defender_zone_id="battle-p2", loser_destination_by_card={"b": "grave-p2"},
-            destruction_or_leave_prevention_by_card={},
-            destruction_and_replacements_checked=True,
-            destination_authorization_checked=True,
-        )
-        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(result.game_state, state)
-
-    def test_unverified_replacement_does_not_move_cards(self):
+    def test_missing_or_false_acknowledgements_still_leave_state_unchanged(self):
         state = self.make_state()
         result = commit_battle_losers(
             state, self.make_flow(),
@@ -181,23 +78,18 @@ class BattleActionTests(unittest.TestCase):
             loser_destination_by_card={"b": "grave-p2"},
             destruction_or_leave_prevention_by_card={"b": False},
             destruction_and_replacements_checked=False,
-            destination_authorization_checked=True,
+            destination_authorization_checked=False,
         )
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(result.game_state, state)
+        self.assertIs(result.game_state, state)
 
-    def test_missing_loser_destination_does_not_move_cards(self):
+    def test_wrong_phase_is_unknown_and_state_unchanged(self):
         state = self.make_state()
-        result = commit_battle_losers(
-            state, self.make_flow(4000, 4000),
-            attacker_zone_id="battle-p1", defender_zone_id="battle-p2",
-            loser_destination_by_card={"b": "grave-p2"},
-            destruction_or_leave_prevention_by_card={"b": False},
-            destruction_and_replacements_checked=True,
-            destination_authorization_checked=True,
+        result = self.commit_with_all_legacy_acknowledgements(
+            state, self.make_flow(BattlePhase.BEFORE_BATTLE_TRIGGERS)
         )
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
-        self.assertEqual(result.game_state, state)
+        self.assertIs(result.game_state, state)
 
 
 if __name__ == "__main__":

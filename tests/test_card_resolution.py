@@ -487,20 +487,20 @@ class ShieldBreakMovementTests(unittest.TestCase):
         args.update(overrides)
         return move_broken_shields_after_declarations(self.state, **args)
 
-    def test_moves_broken_shields_atomically_and_supports_verified_s_back_destination(self):
+    def test_missing_trusted_shield_move_evidence_preserves_all_zones_and_revision(self):
         result = self.move()
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
         zones = {z.zone_id: z for z in result.game_state.zones}
-        self.assertEqual(tuple(c.instance_id for c in zones["shields"].cards), ())
-        self.assertEqual(tuple(c.instance_id for c in zones["hand"].cards), ("s1",))
-        self.assertEqual(tuple(c.instance_id for c in zones["grave"].cards), ("s2",))
-        self.assertEqual(result.game_state.revision, 1)
-        self.assertEqual(tuple(c.instance_id for c in self.state.zones[0].cards), ("s1", "s2"))
+        self.assertEqual(tuple(c.instance_id for c in zones["shields"].cards), ("s1", "s2"))
+        self.assertEqual(tuple(c.instance_id for c in zones["hand"].cards), ())
+        self.assertEqual(tuple(c.instance_id for c in zones["grave"].cards), ())
+        self.assertEqual(result.game_state.revision, 0)
 
-    def test_refuses_movement_before_declarations_complete(self):
+    def test_incomplete_declarations_still_cannot_move_without_trusted_evidence(self):
         result = self.move(declarations_complete=False)
-        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
-        self.assertEqual(result.game_state, self.state)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
 
     def test_refuses_unresolved_replacement_effects(self):
         result = self.move(no_unresolved_replacement=False)

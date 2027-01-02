@@ -515,6 +515,16 @@ def move_broken_shields_after_declarations(
     def stop(status, reason):
         return ShieldBreakMovementResult(RuleDecision(status, reason, source), game_state)
 
+    # Ver.1.55 509.5a-509.5d: caller acknowledgements are not trusted
+    # provenance. The integration-owned SHIELD_MOVE evaluator is not yet
+    # registered, so this live GameState transition must remain fail-closed.
+    # Keep the legacy signature for compatibility, but never let its booleans
+    # authorize movement.
+    return stop(
+        DecisionStatus.UNKNOWN,
+        "統合担当の正式なSHIELD_MOVE評価証拠が未接続です。呼び出し側の確認値だけではシールドを移動できません",
+    )
+
     flags = (declarations_complete, replacement_effects_checked,
              no_unresolved_replacement, zone_identities_checked,
              s_back_declarations_verified)

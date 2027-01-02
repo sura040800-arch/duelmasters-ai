@@ -63,6 +63,53 @@ class BlockFlowTests(unittest.TestCase):
         self.assertEqual(flow.phase, BlockPhase.COMPLETE)
         self.assertFalse(flow.blocked)
 
+    def test_malformed_selection_inputs_fail_closed_without_mutation(self):
+        flow = BlockFlow("attacker")
+        cases = (
+            (( "blocker",), 1, ()),
+            (( "blocker",), True, ["blocker"]),
+            ([ "blocker"], True, ()),
+            (( "",), True, ()),
+            ((1,), True, ()),
+            (( "blocker",), True, (1,)),
+        )
+        for selected, verified, forced in cases:
+            with self.subTest(selected=selected, verified=verified, forced=forced):
+                unchanged, decision = flow.select_blockers(
+                    selected, eligibility_verified=verified, forced_ids=forced)
+                self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+                self.assertIs(unchanged, flow)
+
+    def test_malformed_resolution_and_completion_inputs_fail_closed(self):
+        flow = BlockFlow("attacker")
+        flow, decision = flow.select_blockers(
+            ("blocker",), eligibility_verified=True, forced_ids=())
+        self.assertIs(decision.status, DecisionStatus.LEGAL)
+        invalid_cases = (
+            {"resolution_confirmed": 1, "target_changed_to": "blocker",
+             "target_change_is_blocker": True},
+            {"resolution_confirmed": True, "target_changed_to": "blocker",
+             "target_change_is_blocker": 1},
+            {"resolution_confirmed": True, "target_changed_to": "",
+             "target_change_is_blocker": True},
+            {"resolution_confirmed": True, "target_changed_to": None,
+             "target_change_is_blocker": True},
+        )
+        for values in invalid_cases:
+            unchanged, decision = flow.resolve_selected_ability("blocker", **values)
+            self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+            self.assertIs(unchanged, flow)
+        complete, decision = flow.resolve_selected_ability(
+            "blocker", resolution_confirmed=True, target_changed_to="blocker",
+            target_change_is_blocker=True)
+        self.assertIs(decision.status, DecisionStatus.LEGAL)
+        unchanged, decision = complete.confirm_block_status(all_abilities_resolved=1)
+        self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(unchanged, complete)
+        accepted, decision = complete.confirm_block_status(all_abilities_resolved=True)
+        self.assertIs(decision.status, DecisionStatus.LEGAL)
+        self.assertIs(accepted, complete)
+
     def test_unknown_eligibility_stops(self):
         flow = BlockFlow("attacker")
         next_flow, decision = flow.select_blockers(
