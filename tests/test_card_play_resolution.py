@@ -69,7 +69,10 @@ if __name__ == "__main__":
 
 class TestOnlyOrdinaryCardTransitionTests(unittest.TestCase):
     def setUp(self):
-        self.creature = CardInstance("creature-physical", "creature-def", "p1")
+        self.creature = CardInstance(
+            "creature-physical", "creature-def", "p1",
+            physical_orientation="inverted", current_face_id="creature-face",
+        )
         self.spell = CardInstance("spell-physical", "spell-def", "p1")
         self.unrelated = CardInstance("unrelated-physical", "other-def", "p2")
         self.state = GameState(
@@ -104,7 +107,12 @@ class TestOnlyOrdinaryCardTransitionTests(unittest.TestCase):
         self.assertEqual(moved.card_definition_id, self.creature.card_definition_id)
         self.assertEqual(moved.owner_id, "p1")
         self.assertTrue(moved.tapped)
+        self.assertEqual(moved.physical_orientation, self.creature.physical_orientation)
+        self.assertEqual(moved.current_face_id, self.creature.current_face_id)
+        self.assertEqual(moved, self.creature)
         self.assertEqual(result.result.game_state.revision, self.state.revision + 1)
+        self.assertEqual(self.state.zones[0].cards[0], self.creature)
+        self.assertEqual(self.state.revision, 0)
         self.assertEqual(
             tuple(card.instance_id for card in result.result.game_state.zones[0].cards),
             ("spell-physical",),
