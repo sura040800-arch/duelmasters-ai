@@ -13,6 +13,7 @@ from duelmasters_ai.rules.evidence import (
     EvidenceParticipantRole,
     EvidencePaymentSource,
     EvidencePlacementOutcome,
+    EvidenceManaChargeLimitSource,
     EvidenceTarget,
     EvidenceTargetKind,
     EvidenceZoneMove,
@@ -87,6 +88,8 @@ def mana_charge_binding():
         mana_turn_step="mana_charge",
         mana_charges_used=0,
         mana_charge_limit=1,
+        mana_charge_limit_source=EvidenceManaChargeLimitSource.RULE_DEFAULT,
+        mana_charge_limit_effect_ids=(),
     )
 
 
@@ -272,6 +275,36 @@ class EvidenceBindingTests(unittest.TestCase):
         )
         with self.assertRaises(TypeError):
             _AUDITED_EVALUATOR_RULES["unreviewed.evaluator"] = {}
+
+    def test_mana_charge_limit_requires_explicit_rule_or_effect_provenance(self):
+        valid = mana_charge_binding()
+        with self.assertRaisesRegex(ValueError, "根拠種別"):
+            replace(valid, mana_charge_limit_source=None)
+        with self.assertRaisesRegex(ValueError, "根拠が一致"):
+            replace(valid, mana_charge_limit=2)
+        with self.assertRaisesRegex(ValueError, "根拠が一致"):
+            replace(
+                valid,
+                mana_charge_limit_source=EvidenceManaChargeLimitSource.CONTINUOUS_EFFECT,
+            )
+        effect_bound = replace(
+            valid,
+            mana_charge_limit=2,
+            mana_charge_limit_source=EvidenceManaChargeLimitSource.CONTINUOUS_EFFECT,
+            mana_charge_limit_effect_ids=("continuous-charge-limit-7",),
+        )
+        self.assertEqual(effect_bound.mana_charge_limit, 2)
+        self.assertEqual(
+            effect_bound.mana_charge_limit_effect_ids,
+            ("continuous-charge-limit-7",),
+        )
+        with self.assertRaisesRegex(ValueError, "重複のないID"):
+            replace(
+                effect_bound,
+                mana_charge_limit_effect_ids=(
+                    "continuous-charge-limit-7", "continuous-charge-limit-7"
+                ),
+            )
 
     def test_mana_charge_requires_effective_face_identity(self):
         with self.assertRaisesRegex(ValueError, "実効カード面ID"):
