@@ -197,6 +197,43 @@ class DeckOutEvaluatorTests(unittest.TestCase):
                 self.assertIs(decision.status, DecisionStatus.UNKNOWN)
                 self.assertEqual(state, before)
 
+    def test_transition_hook_issues_deck_out_receipt_after_intermediate_deck_emptying(self):
+        before = state_with_decks(
+            (card("p1-card", "p1"),),
+            (card("p2-card", "p2"),),
+        )
+        after = replace(
+            before,
+            zones=(before.zones[0], replace(before.zones[1], cards=())),
+            revision=before.revision + 1,
+        )
+        issuer = EvidenceIssuer()
+
+        receipt, decision = evaluate_deck_out_after_transition(before, after, issuer)
+
+        self.assertIs(decision.status, DecisionStatus.LEGAL)
+        self.assertIsNotNone(receipt)
+        self.assertEqual(receipt.binding.game_id, before.game_id)
+        self.assertEqual(receipt.binding.state_revision, after.revision)
+        self.assertEqual(receipt.binding.game_loser_id, "p2")
+        self.assertEqual(after.zones[1].cards, ())
+        self.assertIs(issuer.consume(receipt, receipt.binding).status, DecisionStatus.LEGAL)
+        self.assertIs(issuer.consume(receipt, receipt.binding).status, DecisionStatus.UNKNOWN)
+
+    def test_transition_hook_rejects_cross_game_or_nonadvancing_revision(self):
+        before = state_with_decks((card("p1-card", "p1"),), (card("p2-card", "p2"),))
+        issuer = EvidenceIssuer()
+        invalid_states = (
+            replace(before, game_id="different-game", revision=before.revision + 1),
+            replace(before, revision=before.revision),
+        )
+        for after in invalid_states:
+            with self.subTest(game_id=after.game_id, revision=after.revision):
+                receipt, decision = evaluate_deck_out_after_transition(before, after, issuer)
+                self.assertIsNone(receipt)
+                self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+                self.assertEqual(after.zones[1].cards, (card("p2-card", "p2"),))
+
 
 if __name__ == "__main__":
     unittest.main()
