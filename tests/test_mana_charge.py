@@ -191,13 +191,31 @@ class VerifiedManaChargeTransitionPrimitiveTests(unittest.TestCase):
         )
         self.assertEqual(result.game_state.revision, state.revision + 1)
 
-    def test_multicolor_enters_mana_tapped(self):
+    def test_multicolor_enters_mana_tapped_with_exact_physical_identity(self):
+        original = self.state.zones[0].cards[0]
         result = _TrustedManaChargeFixtureAdapter.apply(
             self.state, civilizations=("光", "水")
         )
         self.assertIs(result.decision.status, DecisionStatus.LEGAL)
-        self.assertTrue(result.game_state.zones[1].cards[0].tapped)
-        self.assertEqual(result.game_state.zones[1].cards[0].instance_id, "c1")
+        hand, mana = result.game_state.zones
+        self.assertEqual(hand.cards, ())
+        self.assertEqual(len(mana.cards), 1)
+        moved = mana.cards[0]
+        self.assertTrue(moved.tapped)
+        self.assertEqual(
+            (moved.instance_id, moved.card_definition_id, moved.owner_id,
+             moved.physical_orientation, moved.current_face_id),
+            (original.instance_id, original.card_definition_id, original.owner_id,
+             "inverted", original.current_face_id),
+        )
+        self.assertEqual(result.game_state.revision, self.state.revision + 1)
+        self.assertEqual(self.state.zones[0].cards, (original,))
+        self.assertEqual(self.state.zones[1].cards, ())
+        self.assertEqual(
+            sum(card.instance_id == original.instance_id
+                for zone in result.game_state.zones for card in zone.cards),
+            1,
+        )
 
     def test_colorless_card_enters_mana_untapped(self):
         result = _TrustedManaChargeFixtureAdapter.apply(self.state, civilizations=())
