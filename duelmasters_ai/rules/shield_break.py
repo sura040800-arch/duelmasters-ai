@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from enum import Enum
 
 from .status import DecisionStatus, RuleDecision
-from .card_resolution import move_broken_shields_after_declarations
 
 SOURCE = "総合ゲームルール Ver.1.55 509.1-509.5"
 
@@ -37,6 +36,8 @@ class ShieldBreakFlow:
     resolved_shield_ability_ids: tuple[str, ...] = ()
     discarded_from_hand_card_instance_ids: tuple[str, ...] = ()
     sabaki_z_declared_ability_ids: tuple[str, ...] = ()
+    priority_shield_ability_ids: tuple[str, ...] = ()
+    priority_shield_batches: tuple[tuple[str, ...], ...] = ()
 
     def check_direct_attack(self, *, attack_target_unchanged: bool,
                             defender_shield_count_verified: bool,
@@ -204,24 +205,106 @@ class ShieldBreakFlow:
             x for x in self.sabaki_z_declared_ability_ids
             if x not in self.declared_shield_ability_ids
         )
+        # 509.5e resolves only abilities that were actually declared.
+        # An empty declaration scan has nothing to resolve, so complete now.
+        next_phase = (
+            ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES
+            if all_declared else ShieldBreakPhase.COMPLETE
+        )
         return ShieldBreakFlow(
-            ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES,
+            next_phase,
             self.shield_count_at_start, self.break_count,
             self.selected_shield_ids, self.pre_break_trigger_count,
             self.pre_break_resolved, all_declared,
             all_declared, self.resolved_shield_ability_ids,
             self.discarded_from_hand_card_instance_ids,
             self.sabaki_z_declared_ability_ids,
-        ), _legal("509.5dの宣言を確定し、509.5eの能力解決へ進みます")
+        ), _legal(
+            "509.5dの宣言を確定しました。宣言済み能力がある場合のみ509.5eの解決へ進みます"
+        )
+
+    def enqueue_new_shield_abilities_during_resolution(
+        self, ability_ids: tuple[str, ...], *, declarations_verified: bool
+    ):
+        """Place newly declared shield abilities ahead of older pending ones.
+
+        Comprehensive Game Rules Ver.1.55 101.4g: shield abilities newly
+        waiting during resolution of an S-Trigger/S-Back/G-Strike/Sabaki Z
+        resolve before abilities that were already waiting. The currently
+        resolving effect is not interrupted; call this after its resolution
+        has completed and the new declarations have been verified.
+        """
+        if self.phase is not ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES:
+            return self, _unknown("シールド由来能力の解決中ではありません")
+        if type(declarations_verified) is not bool or not declarations_verified:
+            return self, _unknown("新たなシールド由来能力の宣言を確認できていません")
+        if (
+            not isinstance(ability_ids, tuple)
+            or any(not isinstance(x, str) or not x.strip() for x in ability_ids)
+            or len(set(ability_ids)) != len(ability_ids)
+        ):
+            return self, _unknown("新たな宣言能力ID一覧が不正です")
+        if set(ability_ids).intersection(self.declared_shield_ability_ids):
+            return self, _unknown("新たな宣言能力に既存の能力IDが含まれています")
+        if not ability_ids:
+            return self, _legal("新たに待機したシールド由来能力はありません")
+        pending = tuple(
+            x for x in self.declared_shield_ability_ids
+            if x not in self.resolved_shield_ability_ids
+        )
+        # A newly waiting batch forms the highest-priority tier. If an earlier
+        # 101.4g batch is still pending, keep it behind this newer batch.
+        existing_batches = self.priority_shield_batches
+        if not existing_batches and self.priority_shield_ability_ids:
+            # Backward-compatible state created before batch boundaries existed.
+            existing_batches = (tuple(
+                x for x in self.priority_shield_ability_ids
+                if x not in self.resolved_shield_ability_ids
+            ),)
+        remaining_batches = tuple(
+            tuple(x for x in batch if x not in self.resolved_shield_ability_ids)
+            for batch in existing_batches
+        )
+        remaining_batches = tuple(batch for batch in remaining_batches if batch)
+        updated_batches = (ability_ids,) + remaining_batches
+        updated_priority = tuple(x for batch in updated_batches for x in batch)
+        updated_declared = (
+            self.resolved_shield_ability_ids + ability_ids + pending
+        )
+        return ShieldBreakFlow(
+            ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES,
+            self.shield_count_at_start, self.break_count,
+            self.selected_shield_ids, self.pre_break_trigger_count,
+            self.pre_break_resolved, updated_declared,
+            updated_declared, self.resolved_shield_ability_ids,
+            self.discarded_from_hand_card_instance_ids,
+            self.sabaki_z_declared_ability_ids,
+            updated_priority,
+            updated_batches,
+        ), _legal(
+            "総合ゲームルール101.4gに従い、新たに待機した能力を既存の未解決能力より先に処理します"
+        )
 
     def resolve_shield_ability(self, ability_id: str, *, resolution_confirmed: bool):
         if self.phase is not ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES:
             return self, _unknown("シールド由来能力の解決段階ではありません")
         if ability_id not in self.declared_shield_ability_ids or ability_id in self.resolved_shield_ability_ids:
             return self, _unknown("宣言されていない、または解決済みの能力です")
+        active_priority_batch = (
+            self.priority_shield_batches[0]
+            if self.priority_shield_batches
+            else self.priority_shield_ability_ids
+        )
+        if active_priority_batch and ability_id not in active_priority_batch:
+            return self, _unknown("101.4gにより、最も新しく待機したシールド由来能力グループを先に解決する必要があります")
         if not resolution_confirmed:
             return self, _unknown("能力の解決完了を確認できていません")
         resolved = self.resolved_shield_ability_ids + (ability_id,)
+        remaining_batches = self.priority_shield_batches
+        if remaining_batches:
+            first_remaining = tuple(x for x in remaining_batches[0] if x != ability_id)
+            remaining_batches = ((first_remaining,) if first_remaining else ()) + remaining_batches[1:]
+        remaining_priority = tuple(x for batch in remaining_batches for x in batch)
         phase = (ShieldBreakPhase.COMPLETE if len(resolved) == len(self.declared_shield_ability_ids)
                  else ShieldBreakPhase.RESOLVE_SHIELD_ABILITIES)
         return ShieldBreakFlow(phase, self.shield_count_at_start, self.break_count,
@@ -229,7 +312,9 @@ class ShieldBreakFlow:
                                self.pre_break_resolved, self.shield_ability_ids,
                                self.declared_shield_ability_ids, resolved,
                                self.discarded_from_hand_card_instance_ids,
-                               self.sabaki_z_declared_ability_ids), _legal(
+                               self.sabaki_z_declared_ability_ids,
+                               remaining_priority,
+                               remaining_batches), _legal(
             "シールド由来能力の解決を記録しました")
 
 
@@ -301,53 +386,14 @@ def commit_verified_broken_shield_movement(
     zone_identities_checked: bool,
     sabaki_z_ids: tuple[str, ...] = (),
 ):
-    """Commit the selected shield movement to GameState and advance the flow.
+    """Fail closed until the shared EvidenceIssuer has a shield-move evaluator.
 
-    The shield identities come from the already-verified attack flow, not
-    from a second caller-supplied selection. Sabaki Z declarations are added
-    only after the cards have actually reached the hand.
+    The legacy boolean arguments are sequencing hints only. They are not
+    trusted provenance and must never authorize a live GameState transition.
     """
     if flow.phase is not ShieldBreakPhase.MOVE_SHIELDS:
         return flow, game_state, _unknown("ブレイクシールドの移動段階ではありません")
-    if (not isinstance(sabaki_z_ids, tuple)
-        or any(not isinstance(x, str) or not x.strip() for x in sabaki_z_ids)
-        or len(set(sabaki_z_ids)) != len(sabaki_z_ids)
-        or sabaki_z_ids):
-        return flow, game_state, _unknown("サバキZは509.5dの手札移動後専用処理が未完了のため、この段階では宣言できません")
-
-    moved = move_broken_shields_after_declarations(
-        game_state,
-        defender_id=defender_id,
-        shield_zone_id=shield_zone_id,
-        hand_zone_id=hand_zone_id,
-        graveyard_zone_id=graveyard_zone_id,
-        selected_shield_instance_ids=flow.selected_shield_ids,
-        destination_by_shield=destination_by_shield,
-        s_back_shield_instance_ids=s_back_shield_instance_ids,
-        s_back_declarations_verified=s_back_declarations_verified,
-        expected_state_revision=expected_state_revision,
-        declarations_complete=declarations_complete,
-        replacement_effects_checked=replacement_effects_checked,
-        no_unresolved_replacement=no_unresolved_replacement,
-        zone_identities_checked=zone_identities_checked,
-    )
-    if moved.decision.status is not DecisionStatus.LEGAL:
-        return flow, game_state, moved.decision
-
-    all_abilities = flow.declared_shield_ability_ids
-    next_flow = ShieldBreakFlow(
-        ShieldBreakPhase.DECLARE_SABAKI_Z,
-        flow.shield_count_at_start,
-        flow.break_count,
-        flow.selected_shield_ids,
-        flow.pre_break_trigger_count,
-        flow.pre_break_resolved,
-        all_abilities,
-        all_abilities,
-        (),
-        moved.discarded_from_hand_card_instance_ids,
-        (),
-    )
-    return next_flow, moved.game_state, _legal(
-        "宣言済みシールド能力を保持して実際のシールド移動を反映しました。509.5dのサバキZ確認へ進みます"
+    return flow, game_state, _unknown(
+        "509.5のシールド移動には統合担当のstate-bound SHIELD_MOVE証拠が必要です。"
+        "現在のmain契約に監査済みシールド評価器がないため、GameStateは変更しません"
     )

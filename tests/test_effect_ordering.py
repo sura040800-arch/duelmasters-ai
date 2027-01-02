@@ -24,9 +24,80 @@ class EffectOrderingTests(unittest.TestCase):
         self.assertEqual(self.candidates(q), ("s-trigger-nonactive",))
 
     def test_turn_player_special_effects_before_non_turn_player_special(self):
-        q = self.add(self.queue, "s1", "nonactive", EffectClass.S_TRIGGER)
-        q = self.add(q, "s2", "active", EffectClass.S_BACK)
+        decision, q = self.queue.add_batch((
+            ("s1", "nonactive", EffectClass.S_TRIGGER),
+            ("s2", "active", EffectClass.S_BACK),
+        ))
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
         self.assertEqual(self.candidates(q), ("s2",))
+
+    def test_simultaneous_shield_effects_share_one_batch_and_turn_player_goes_first(self):
+        decision, q = self.queue.add_batch((
+            ("nonturn-trigger", "nonactive", EffectClass.S_TRIGGER),
+            ("turn-trigger-a", "active", EffectClass.S_TRIGGER),
+            ("turn-trigger-b", "active", EffectClass.S_BACK),
+        ))
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(
+            {item.arrival_order for item in q.pending},
+            {self.queue.next_arrival_order},
+        )
+        self.assertEqual(
+            set(self.candidates(q)), {"turn-trigger-a", "turn-trigger-b"}
+        )
+        _, q = q.declare("turn-trigger-a")
+        _, q = q.finish("turn-trigger-a", resolution_confirmed=True)
+        self.assertEqual(self.candidates(q), ("turn-trigger-b",))
+        _, q = q.declare("turn-trigger-b")
+        _, q = q.finish("turn-trigger-b", resolution_confirmed=True)
+        self.assertEqual(self.candidates(q), ("nonturn-trigger",))
+
+    def test_new_simultaneous_shield_batch_preempts_old_batch_as_a_group(self):
+        decision, q = self.queue.add_batch((
+            ("old-turn", "active", EffectClass.S_TRIGGER),
+            ("old-nonturn", "nonactive", EffectClass.S_TRIGGER),
+        ))
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        _, q = q.declare("old-turn")
+        decision, q = q.add_batch((
+            ("new-nonturn", "nonactive", EffectClass.G_STRIKE),
+            ("new-turn", "active", EffectClass.S_BACK),
+        ), triggered_during_special_resolution=True)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
+        _, q = q.finish("old-turn", resolution_confirmed=True)
+        self.assertEqual(self.candidates(q), ("new-turn",))
+        _, q = q.declare("new-turn")
+        _, q = q.finish("new-turn", resolution_confirmed=True)
+        self.assertEqual(self.candidates(q), ("new-nonturn",))
+
+
+    def test_new_special_effect_during_ordinary_resolution_does_not_claim_101_4g(self):
+        q = self.add(self.queue, "ordinary", "active", EffectClass.OTHER)
+        _, q = q.declare("ordinary")
+        decision, unchanged = q.add(
+            "new-shield", "active", EffectClass.S_TRIGGER,
+            triggered_during_special_resolution=True,
+        )
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(unchanged, q)
+
+    def test_new_special_batch_without_101_4g_does_not_preempt_older_special_batch(self):
+        q = self.add(self.queue, "old", "active", EffectClass.S_TRIGGER)
+        _, q = q.declare("old")
+        # The old effect has finished; this later event is not 101.4g.
+        _, q = q.finish("old", resolution_confirmed=True)
+        q = self.add(q, "older-waiting", "nonactive", EffectClass.G_STRIKE)
+        q = self.add(q, "later", "active", EffectClass.S_BACK)
+        self.assertEqual(self.candidates(q), ("older-waiting",))
+
+    def test_invalid_batch_is_atomic(self):
+        original = self.queue
+        decision, updated = original.add_batch((
+            ("valid", "active", EffectClass.S_TRIGGER),
+            ("invalid", "third-player", EffectClass.OTHER),
+        ))
+        self.assertEqual(decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(updated, original)
 
     def test_turn_player_chooses_among_own_ordinary_effects(self):
         q = self.add(self.queue, "a1", "active")
@@ -45,7 +116,9 @@ class EffectOrderingTests(unittest.TestCase):
     def test_new_shield_trigger_preempts_older_waiting_shield_trigger(self):
         q = self.add(self.queue, "old", "active", EffectClass.S_TRIGGER)
         _, q = q.declare("old")
-        q = self.add(q, "new", "nonactive", EffectClass.G_STRIKE)
+        decision, q = q.add("new", "nonactive", EffectClass.G_STRIKE,
+                            triggered_during_special_resolution=True)
+        self.assertEqual(decision.status, DecisionStatus.LEGAL)
         _, q = q.finish("old", resolution_confirmed=True)
         self.assertEqual(self.candidates(q), ("new",))
 
