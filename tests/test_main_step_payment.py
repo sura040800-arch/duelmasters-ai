@@ -125,6 +125,48 @@ class MainStepPaymentTests(unittest.TestCase):
         self.assertEqual(result.paid_card_ids, ("m-light", "m-water"))
         self.assertFalse(self.state.zones[1].cards[0].tapped)
 
+    def test_fixture_adapter_preserves_unrelated_zone_and_physical_identity(self):
+        unrelated = CardInstance("other", "other-def", "p2")
+        state = GameState(
+            self.state.players,
+            self.state.zones + (
+                ZoneState("graveyard-p2", (unrelated,), "p2", ZoneKind.GRAVEYARD),
+            ),
+            self.state.active_player_id,
+            revision=self.state.revision,
+        )
+        result = _apply_verified_mana_payment_transition(
+            state,
+            player_id="p1",
+            mana_zone_id="mana",
+            selected_card_ids=("m-light", "m-water"),
+        )
+        self.assertIs(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.game_state.revision, state.revision + 1)
+        before = {
+            card.instance_id: card
+            for zone in state.zones
+            for card in zone.cards
+        }
+        after = {
+            card.instance_id: card
+            for zone in result.game_state.zones
+            for card in zone.cards
+        }
+        self.assertEqual(set(before), set(after))
+        for card_id, original in before.items():
+            moved = after[card_id]
+            self.assertEqual(
+                (moved.instance_id, moved.card_definition_id, moved.owner_id),
+                (original.instance_id, original.card_definition_id, original.owner_id),
+            )
+            self.assertEqual(
+                moved.tapped,
+                True if card_id in ("m-light", "m-water") else original.tapped,
+            )
+        self.assertEqual(result.game_state.zones[2], state.zones[2])
+        self.assertEqual(result.paid_card_ids, ("m-light", "m-water"))
+
     def test_fixture_adapter_rejects_missing_card_without_mutation(self):
         result = _apply_verified_mana_payment_transition(
             self.state,
