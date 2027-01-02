@@ -127,12 +127,12 @@ def _apply_verified_mana_charge_transition(
             or any(not isinstance(x, str) or x not in valid for x in whole_card_civilizations)
             or len(whole_card_civilizations) != len(set(whole_card_civilizations))):
         return stop("カード全体の文明情報が不正または不明です")
-    if placement_effect_ids:
-        return stop("配置置換効果が存在する場合の移動先処理は未対応です")
     if (not isinstance(placement_effect_ids, tuple)
             or any(not isinstance(x, str) or not x.strip() for x in placement_effect_ids)
             or len(placement_effect_ids) != len(set(placement_effect_ids))):
         return stop("配置置換効果の識別情報が不正です")
+    if placement_effect_ids:
+        return stop("配置置換効果が存在する場合の移動先処理は未対応です")
     zones = {z.zone_id: z for z in game_state.zones}
     hand, mana = zones.get(hand_zone_id), zones.get(mana_zone_id)
     if (hand is None or mana is None or hand.kind is not ZoneKind.HAND
