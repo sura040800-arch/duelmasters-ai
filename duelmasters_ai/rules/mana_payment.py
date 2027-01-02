@@ -130,6 +130,37 @@ def _apply_verified_mana_payment_transition(
     if updated.validate_structure():
         return stop("支払い後のGameStateが不整合です")
 
+    # Verify the exact physical payment commit: only the selected mana cards
+    # may change phase, every selected instance remains exactly once, and
+    # unrelated zones plus all card-definition/owner identities are preserved.
+    updated_zones = {zone.zone_id: zone for zone in updated.zones}
+    updated_mana = updated_zones.get(mana_zone_id)
+    if updated_mana is None:
+        return stop("支払い後のマナゾーンを再確認できません")
+    before_mana = {card.instance_id: card for card in mana.cards}
+    after_mana = {card.instance_id: card for card in updated_mana.cards}
+    if set(before_mana) != set(after_mana):
+        return stop("支払いによってマナゾーン内の物理カード集合が変化しました")
+    for card_id, before in before_mana.items():
+        after = after_mana[card_id]
+        expected_tapped = True if card_id in selected else before.tapped
+        if (
+            after.instance_id != before.instance_id
+            or after.card_definition_id != before.card_definition_id
+            or after.owner_id != before.owner_id
+            or after.current_face_id != before.current_face_id
+            or after.physical_orientation != before.physical_orientation
+            or after.tapped is not expected_tapped
+        ):
+            return stop("支払い後の物理カード同一性またはタップ状態が不正です")
+    for zone in game_state.zones:
+        if zone.zone_id == mana_zone_id:
+            continue
+        if updated_zones.get(zone.zone_id) != zone:
+            return stop("支払い対象外ゾーンが変更されています")
+    if updated.revision != game_state.revision + 1:
+        return stop("マナ支払いのrevision増分が不正です")
+
     return ManaPaymentResult(
         RuleDecision(
             DecisionStatus.LEGAL,
