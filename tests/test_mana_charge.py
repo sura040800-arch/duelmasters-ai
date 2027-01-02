@@ -190,6 +190,13 @@ class VerifiedManaChargeTransitionPrimitiveTests(unittest.TestCase):
             1,
         )
         self.assertEqual(result.game_state.revision, state.revision + 1)
+        self.assertEqual(result.game_state.players, state.players)
+        self.assertEqual(result.game_state.active_player_id, state.active_player_id)
+        self.assertEqual(result.game_state.compositions, state.compositions)
+        self.assertEqual(result.game_state.aura_attachments, state.aura_attachments)
+        self.assertEqual(result.game_state.crossgear_attachments, state.crossgear_attachments)
+        self.assertEqual(result.game_state.castle_fortifications, state.castle_fortifications)
+        self.assertEqual(result.game_state.weapon_attachments, state.weapon_attachments)
 
     def test_multicolor_enters_mana_tapped_with_exact_physical_identity(self):
         original = self.state.zones[0].cards[0]
