@@ -140,5 +140,19 @@ class TestOnlyOrdinaryCardTransitionTests(unittest.TestCase):
                 self.assertEqual(self.state.zones[2].cards, ())
 
     def test_public_entry_cannot_use_test_only_transition(self):
-        result = self.resolve(card_kind="creature")
-        self.assert_unchanged(result)
+        result = resolve_basic_card_play(
+            self.state,
+            card_kind="creature", card_kind_checked=True,
+            player_id="p1", card_instance_id="creature-physical",
+            source_zone_id="hand", battle_zone_id="battle",
+            graveyard_zone_id="graveyard", summon_completed=True,
+            spell_text_processed_in_order=True,
+            replacement_effects_checked=True,
+            movement_authorization_checked=True,
+            movement_authorized=True, creature_enters_tapped=False,
+        )
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.result)
+        self.assertEqual(self.state.revision, 0)
+        self.assertEqual(self.state.zones[0].cards, (self.creature, self.spell))
+        self.assertEqual(self.state.zones[1].cards, (self.unrelated,))
