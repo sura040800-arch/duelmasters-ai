@@ -233,5 +233,23 @@ class VerifiedManaChargeTransitionPrimitiveTests(unittest.TestCase):
         self.assertIs(result.game_state, self.state)
 
 
+    def test_duplicate_physical_id_in_unrelated_zone_rejects_transition(self):
+        duplicate = CardInstance("c1", "definition-1", "p1")
+        state = GameState(
+            players=(PlayerState("p1"), PlayerState("p2")),
+            zones=(
+                ZoneState("hand-p1", (self.state.zones[0].cards[0],), "p1", ZoneKind.HAND),
+                ZoneState("mana-p1", (), "p1", ZoneKind.MANA),
+                ZoneState("graveyard-p1", (duplicate,), "p1", ZoneKind.GRAVEYARD),
+            ),
+            active_player_id="p1",
+        )
+        result = _TrustedManaChargeFixtureAdapter.apply(state, civilizations=("火",))
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, state)
+        self.assertEqual(result.game_state.revision, state.revision)
+        self.assertEqual(result.game_state.zones, state.zones)
+
+
 if __name__ == "__main__":
     unittest.main()
