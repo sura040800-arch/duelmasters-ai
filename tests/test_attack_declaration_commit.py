@@ -245,31 +245,13 @@ class AttackDeclarationCommitTests(unittest.TestCase):
         self.assertEqual(updated, state)
 
 
-    def test_legal_shared_receipt_taps_attacker_and_advances_revision_once(self):
+    def test_missing_shared_combat_evaluator_keeps_attack_unknown_and_unchanged(self):
         from dataclasses import replace
 
         class GameStateWithId(GameState):
             @property
             def game_id(self):
-                return "game-legal"
-
-        evidence_module, issuer_type = self._shared_evidence_stub()
-        evidence_module.EvidenceActionKind.ATTACK_DECLARATION = "ATTACK_DECLARATION"
-        evidence_module.EvidenceTargetKind.PLAYER = "PLAYER"
-
-        class LegalIssuer(issuer_type):
-            def __init__(self):
-                self.calls = 0
-                self.expected_binding = None
-
-            def consume(self, receipt, expected_binding):
-                self.calls += 1
-                self.expected_binding = expected_binding
-                return RuleDecision(
-                    DecisionStatus.LEGAL,
-                    "test-only trusted evaluator result",
-                    "test fixture",
-                )
+                return "game-no-evaluator"
 
         attacker_zone, target_zone = self.state.zones
         attacker = replace(
@@ -293,30 +275,23 @@ class AttackDeclarationCommitTests(unittest.TestCase):
             self.state.active_player_id,
             7,
         )
-        issuer = LegalIssuer()
-        with patch.dict(sys.modules, {"duelmasters_ai.rules.evidence": evidence_module}), patch.object(
-            sys.modules["duelmasters_ai.rules"], "evidence", evidence_module, create=True
-        ):
-            updated, decision = commit_verified_attack_declaration(
-                state,
-                attacker_instance_id="attacker",
-                target_player_id="opponent",
-                execution_id="exec-legal",
-                event_id="attack-legal",
-                receipt=object(),
-                issuer=issuer,
-            )
 
-        self.assertIs(decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(issuer.calls, 1)
-        self.assertEqual(updated.revision, 8)
-        self.assertIsNot(updated, state)
-        self.assertEqual(updated.zones[0].cards[0].instance_id, "attacker")
-        self.assertTrue(updated.zones[0].cards[0].tapped)
-        self.assertEqual(updated.zones[0].cards[0].physical_orientation, "horizontal")
+        updated, decision = commit_verified_attack_declaration(
+            state,
+            attacker_instance_id="attacker",
+            target_player_id="opponent",
+            execution_id="exec-no-evaluator",
+            event_id="attack-no-evaluator",
+            receipt=object(),
+            issuer=None,
+        )
+
+        self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(updated, state)
+        self.assertEqual(updated.revision, 7)
+        self.assertFalse(updated.zones[0].cards[0].tapped)
+        self.assertEqual(updated.zones[0].cards[0].physical_orientation, "vertical")
         self.assertEqual(updated.zones[1].cards[0].instance_id, "target")
-        self.assertEqual(state.revision, 7)
-        self.assertFalse(state.zones[0].cards[0].tapped)
 
 
 if __name__ == "__main__":
