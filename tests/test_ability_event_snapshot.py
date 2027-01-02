@@ -31,6 +31,7 @@ class AbilityEventSnapshotTests(unittest.TestCase):
         self.assertTrue(result.snapshot.has_ability("attack"))
         self.assertTrue(result.snapshot.has_ability("blocker"))
         self.assertEqual(("grant",), result.snapshot.applied_effect_ids)
+        self.assertTrue(result.snapshot.is_verified())
 
     def test_source_leaving_zone_removes_static_grant_at_snapshot_time(self):
         effect = StaticContinuousEffect("grant", "source-1", "battle", "battle")
@@ -44,7 +45,19 @@ class AbilityEventSnapshotTests(unittest.TestCase):
             modifiers=(AbilityModifier("grant", grant_ability_ids=frozenset({"blocker"})),),
         )
         self.assertEqual(DecisionStatus.LEGAL, result.decision.status)
+        self.assertTrue(result.snapshot.is_verified())
         self.assertFalse(result.snapshot.has_ability("blocker"))
+
+    def test_directly_constructed_snapshot_is_not_verified(self):
+        from duelmasters_ai.rules.ability_event_snapshot import AbilityEventSnapshot
+
+        snapshot = AbilityEventSnapshot(
+            subject_instance_id="creature-1",
+            event_id="attack-1",
+            effective_ability_ids=frozenset({"attack"}),
+            applied_effect_ids=(),
+        )
+        self.assertFalse(snapshot.is_verified())
 
     def test_conflicting_effects_return_unknown(self):
         effects = (
