@@ -190,7 +190,9 @@ class AttackDeclarationCommitTests(unittest.TestCase):
             0,
         )
         issuer = RaisingIssuer()
-        with patch.dict(sys.modules, {"duelmasters_ai.rules.evidence": evidence_module}):
+        with patch.dict(sys.modules, {"duelmasters_ai.rules.evidence": evidence_module}), patch.object(
+            sys.modules["duelmasters_ai.rules"], "evidence", evidence_module, create=True
+        ):
             updated, decision = commit_verified_attack_declaration(
                 state,
                 attacker_instance_id="attacker",
@@ -227,7 +229,9 @@ class AttackDeclarationCommitTests(unittest.TestCase):
         state = GameStateWithId(
             self.state.players, self.state.zones, self.state.active_player_id, 0
         )
-        with patch.dict(sys.modules, {"duelmasters_ai.rules.evidence": evidence_module}):
+        with patch.dict(sys.modules, {"duelmasters_ai.rules.evidence": evidence_module}), patch.object(
+            sys.modules["duelmasters_ai.rules"], "evidence", evidence_module, create=True
+        ):
             updated, decision = commit_verified_attack_declaration(
                 state,
                 attacker_instance_id="attacker",
@@ -290,7 +294,9 @@ class AttackDeclarationCommitTests(unittest.TestCase):
             7,
         )
         issuer = LegalIssuer()
-        with patch.dict(sys.modules, {"duelmasters_ai.rules.evidence": evidence_module}):
+        with patch.dict(sys.modules, {"duelmasters_ai.rules.evidence": evidence_module}), patch.object(
+            sys.modules["duelmasters_ai.rules"], "evidence", evidence_module, create=True
+        ):
             updated, decision = commit_verified_attack_declaration(
                 state,
                 attacker_instance_id="attacker",
