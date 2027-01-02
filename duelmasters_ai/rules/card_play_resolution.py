@@ -116,6 +116,13 @@ def _apply_verified_basic_card_play_transition(
     card = matches[0]
     if card.owner_id != player_id:
         return stop("対象の物理カードの所有者が一致しません")
+    physical_occurrences = sum(
+        candidate.instance_id == card_instance_id
+        for zone in game_state.zones
+        for candidate in zone.cards
+    )
+    if physical_occurrences != 1:
+        return stop("対象の物理カードIDがゲーム全体で一意ではありません")
     if any(
         card_instance_id in composition.component_instance_ids
         for composition in game_state.compositions
