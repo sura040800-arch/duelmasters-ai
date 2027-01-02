@@ -195,3 +195,36 @@ class TestOrdinaryCardPhysicalStatePreservation(unittest.TestCase):
         self.assertEqual(state.zones[1].cards, ())
 
 
+
+
+class TestOrdinaryCardDuplicatePhysicalIdentity(unittest.TestCase):
+    def test_duplicate_instance_in_unrelated_zone_rejects_transition_atomically(self):
+        from duelmasters_ai.rules.card_play_resolution import (
+            _apply_verified_basic_card_play_transition,
+        )
+        physical = CardInstance("duplicate-id", "creature-def", "p1")
+        duplicate = CardInstance("duplicate-id", "creature-def", "p1")
+        state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState("hand", (physical,), "p1", ZoneKind.HAND),
+                ZoneState("battle", (), None, ZoneKind.BATTLE),
+                ZoneState("graveyard", (duplicate,), "p1", ZoneKind.GRAVEYARD),
+            ),
+            "p1",
+        )
+        result = _apply_verified_basic_card_play_transition(
+            state,
+            player_id="p1",
+            card_instance_id="duplicate-id",
+            source_zone_id="hand",
+            destination_zone_id="battle",
+            card_kind="creature",
+        )
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.result)
+        self.assertIs(result.result.game_state if result.result else state, state)
+        self.assertEqual(state.revision, 0)
+        self.assertEqual(state.zones[0].cards, (physical,))
+        self.assertEqual(state.zones[1].cards, ())
+        self.assertEqual(state.zones[2].cards, (duplicate,))
