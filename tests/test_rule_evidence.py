@@ -34,6 +34,7 @@ def binding():
         state_revision=12,
         player_id="p1",
         card_instance_id="physical-card-7",
+        card_definition_id="definition-7",
         execution_id="execution-3",
         event_id="event-9",
         action_kind=EvidenceActionKind.CARD_EXECUTION,
@@ -275,6 +276,13 @@ class EvidenceBindingTests(unittest.TestCase):
     def test_mana_charge_requires_effective_face_identity(self):
         with self.assertRaisesRegex(ValueError, "実効カード面ID"):
             replace(mana_charge_binding(), effective_face_id=None)
+
+    def test_physical_card_actions_require_definition_identity(self):
+        valid = mana_charge_binding()
+        with self.assertRaisesRegex(ValueError, "card_definition_id"):
+            replace(valid, card_definition_id=None)
+        with self.assertRaisesRegex(ValueError, "card_definition_id"):
+            replace(valid, card_definition_id="")
 
     def test_mana_charge_requires_live_turn_cursor_and_resolved_charge_limit(self):
         valid = mana_charge_binding()
@@ -1040,6 +1048,7 @@ class EvidenceIssuerTests(unittest.TestCase):
                 replace(expected, state_revision=13),
                 replace(expected, player_id="p2"),
                 replace(expected, card_instance_id="different-card"),
+                replace(expected, card_definition_id="different-definition"),
                 replace(expected, execution_id="different-execution"),
                 replace(expected, event_id="different-event"),
                 payment_binding(),
@@ -1375,6 +1384,7 @@ class EvidenceIssuerTests(unittest.TestCase):
             "game_id",
             "player_id",
             "card_instance_id",
+            "card_definition_id",
             "execution_id",
             "event_id",
             "source_zone_id",
