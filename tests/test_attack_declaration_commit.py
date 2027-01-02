@@ -241,5 +241,77 @@ class AttackDeclarationCommitTests(unittest.TestCase):
         self.assertEqual(updated, state)
 
 
+    def test_legal_shared_receipt_taps_attacker_and_advances_revision_once(self):
+        from dataclasses import replace
+
+        class GameStateWithId(GameState):
+            @property
+            def game_id(self):
+                return "game-legal"
+
+        evidence_module, issuer_type = self._shared_evidence_stub()
+        evidence_module.EvidenceActionKind.ATTACK_DECLARATION = "ATTACK_DECLARATION"
+        evidence_module.EvidenceTargetKind.PLAYER = "PLAYER"
+
+        class LegalIssuer(issuer_type):
+            def __init__(self):
+                self.calls = 0
+                self.expected_binding = None
+
+            def consume(self, receipt, expected_binding):
+                self.calls += 1
+                self.expected_binding = expected_binding
+                return RuleDecision(
+                    DecisionStatus.LEGAL,
+                    "test-only trusted evaluator result",
+                    "test fixture",
+                )
+
+        attacker_zone, target_zone = self.state.zones
+        attacker = replace(
+            attacker_zone.cards[0],
+            current_face_id="attacker-face",
+            tapped=False,
+            physical_orientation="vertical",
+        )
+        target = replace(
+            target_zone.cards[0],
+            current_face_id="target-face",
+            tapped=True,
+            physical_orientation="horizontal",
+        )
+        state = GameStateWithId(
+            self.state.players,
+            (
+                replace(attacker_zone, cards=(attacker,)),
+                replace(target_zone, cards=(target,)),
+            ),
+            self.state.active_player_id,
+            7,
+        )
+        issuer = LegalIssuer()
+        with patch.dict(sys.modules, {"duelmasters_ai.rules.evidence": evidence_module}):
+            updated, decision = commit_verified_attack_declaration(
+                state,
+                attacker_instance_id="attacker",
+                target_player_id="opponent",
+                execution_id="exec-legal",
+                event_id="attack-legal",
+                receipt=object(),
+                issuer=issuer,
+            )
+
+        self.assertIs(decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(issuer.calls, 1)
+        self.assertEqual(updated.revision, 8)
+        self.assertIsNot(updated, state)
+        self.assertEqual(updated.zones[0].cards[0].instance_id, "attacker")
+        self.assertTrue(updated.zones[0].cards[0].tapped)
+        self.assertEqual(updated.zones[0].cards[0].physical_orientation, "horizontal")
+        self.assertEqual(updated.zones[1].cards[0].instance_id, "target")
+        self.assertEqual(state.revision, 7)
+        self.assertFalse(state.zones[0].cards[0].tapped)
+
+
 if __name__ == "__main__":
     unittest.main()
