@@ -130,6 +130,7 @@ def commit_verified_attack_declaration(
             state_revision=game_state.revision,
             player_id=attacker.owner_id,
             card_instance_id=attacker.instance_id,
+            card_definition_id=attacker.card_definition_id,
             execution_id=execution_id,
             event_id=event_id,
             action_kind=EvidenceActionKind.ATTACK_DECLARATION,
