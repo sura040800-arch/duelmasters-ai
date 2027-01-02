@@ -2,7 +2,11 @@ import unittest
 from dataclasses import replace
 
 from duelmasters_ai.game.state import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
-from duelmasters_ai.rules.deck_out_evaluator import EVALUATOR_ID, evaluate_deck_out
+from duelmasters_ai.rules.deck_out_evaluator import (
+    EVALUATOR_ID,
+    evaluate_deck_out,
+    evaluate_deck_out_after_transition,
+)
 from duelmasters_ai.rules.evidence import EvidenceIssuer
 from duelmasters_ai.rules.status import DecisionStatus
 
