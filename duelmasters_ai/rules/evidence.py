@@ -252,6 +252,8 @@ class EvidenceBinding:
     # MANA_PAYMENT binds the exact mana zone and each physical source card.
     payment_mana_zone_id: str | None = None
     payment_sources: tuple[EvidencePaymentSource, ...] = ()
+    # Bind the authoritative definition identity for every physical-card action.
+    card_definition_id: str | None = None
     # MANA_CHARGE binds the actual destination and resolved placement facts.
     destination_zone_id: str | None = None
     whole_card_civilizations: tuple[str, ...] | None = None
@@ -289,8 +291,8 @@ class EvidenceBinding:
             if type(value) is not str or not value.strip():
                 raise ValueError(f"{name} は空でない組み込みstr型である必要があります")
         if self.action_kind is EvidenceActionKind.GAME_OUTCOME:
-            if self.card_instance_id is not None:
-                raise ValueError("GAME_OUTCOME は物理カードIDに束縛できません")
+            if self.card_instance_id is not None or self.card_definition_id is not None:
+                raise ValueError("GAME_OUTCOME は物理カードID・カード定義IDに束縛できません")
             if (type(self.game_loser_id) is not str or not self.game_loser_id.strip()
                     or self.game_loser_id == self.player_id):
                 raise ValueError("GAME_OUTCOME には勝者と異なる敗者IDが必要です")
@@ -299,6 +301,8 @@ class EvidenceBinding:
         else:
             if type(self.card_instance_id) is not str or not self.card_instance_id.strip():
                 raise ValueError("card_instance_id は空でない組み込みstr型である必要があります")
+            if type(self.card_definition_id) is not str or not self.card_definition_id.strip():
+                raise ValueError("card_definition_id は空でない組み込みstr型である必要があります")
             if self.game_loser_id is not None:
                 raise ValueError("GAME_OUTCOME 以外に game_loser_id は指定できません")
         if not isinstance(self.action_kind, EvidenceActionKind):
