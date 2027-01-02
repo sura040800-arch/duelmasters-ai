@@ -156,3 +156,42 @@ class TestOnlyOrdinaryCardTransitionTests(unittest.TestCase):
         self.assertEqual(self.state.revision, 0)
         self.assertEqual(self.state.zones[0].cards, (self.creature, self.spell))
         self.assertEqual(self.state.zones[1].cards, (self.unrelated,))
+
+
+class TestOrdinaryCardPhysicalStatePreservation(unittest.TestCase):
+    def test_spell_move_preserves_tapped_orientation_and_effective_face(self):
+        from duelmasters_ai.rules.card_play_resolution import (
+            _apply_verified_basic_card_play_transition,
+        )
+        spell = CardInstance(
+            "spell-physical", "spell-def", "p1",
+            tapped=True, physical_orientation="inverted",
+            current_face_id="spell-face",
+        )
+        state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState("hand", (spell,), "p1", ZoneKind.HAND),
+                ZoneState("graveyard", (), "p1", ZoneKind.GRAVEYARD),
+            ),
+            "p1",
+        )
+        result = _apply_verified_basic_card_play_transition(
+            state,
+            player_id="p1",
+            card_instance_id="spell-physical",
+            source_zone_id="hand",
+            destination_zone_id="graveyard",
+            card_kind="spell",
+        )
+        self.assertIs(result.decision.status, DecisionStatus.LEGAL)
+        moved = result.result.game_state.zones[1].cards[0]
+        self.assertEqual(moved, spell)
+        self.assertTrue(moved.tapped)
+        self.assertEqual(moved.physical_orientation, "inverted")
+        self.assertEqual(moved.current_face_id, "spell-face")
+        self.assertEqual(result.result.game_state.revision, state.revision + 1)
+        self.assertEqual(state.zones[0].cards, (spell,))
+        self.assertEqual(state.zones[1].cards, ())
+
+
