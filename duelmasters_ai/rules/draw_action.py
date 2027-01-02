@@ -1,9 +1,7 @@
 """Turn-step-gated ordinary draw action.
 
-Only the baseline draw is handled. The caller must provide a complete,
-verified snapshot of replacement/prevention effects and confirm that all
-draw-trigger processing required by the current rules has completed. The
-module never guesses a deck's top card or a replacement destination.
+Only the baseline draw is handled. Live movement requires trusted rule
+provenance; caller booleans cannot authorize replacement, trigger, or movement.
 """
 from __future__ import annotations
 
@@ -38,10 +36,8 @@ def execute_normal_draw(
     draw_triggers_checked_and_resolved: bool,
 ) -> DrawActionResult:
     """Resolve the ordinary draw step, or the official first-player skip."""
-    from dataclasses import replace
     from duelmasters_ai.game.turn import TurnStep
     from duelmasters_ai.game.state import ZoneKind
-    from .status import RuleDecision
 
     source = "総合ゲームルール Ver.1.55 500.1, 500.6, 502.1, 114.1-114.6a"
 
@@ -63,13 +59,12 @@ def execute_normal_draw(
             RuleDecision(DecisionStatus.LEGAL, "先攻プレイヤーの第1ターンはドローを行いません", source),
             game_state, 0,
         )
-    if not replacement_and_prevention_checked:
-        return stop(DecisionStatus.UNKNOWN, "ドロー置換・禁止効果が未確認です")
-    if not draw_triggers_checked_and_resolved:
-        return stop(DecisionStatus.UNKNOWN, "ドローに関係する誘発能力の検出・解決が未確認です")
-    if top_card_instance_id is None or not top_card_instance_id.strip():
-        return stop(DecisionStatus.UNKNOWN, "山札の一番上のカードを特定できません")
 
+    # Deterministic structural/ownership checks precede the missing-evidence
+    # gate. A known illegal zone owner must not be downgraded to UNKNOWN.
+    if not all(isinstance(value, str) and value.strip()
+               for value in (deck_zone_id, hand_zone_id)):
+        return stop(DecisionStatus.UNKNOWN, "山札または手札ゾーンを特定できません")
     zones = {z.zone_id: z for z in game_state.zones}
     deck, hand = zones.get(deck_zone_id), zones.get(hand_zone_id)
     if deck is None or hand is None:
@@ -80,21 +75,8 @@ def execute_normal_draw(
         return stop(DecisionStatus.ILLEGAL, "自分の山札から自分の手札へのドローではありません")
     if deck_zone_id == hand_zone_id:
         return stop(DecisionStatus.UNKNOWN, "山札と手札のゾーン指定が同一です")
-    if not deck.cards:
-        return stop(DecisionStatus.UNKNOWN, "山札切れに伴う敗北判定を含む処理は未対応です")
-    if deck.cards[0].instance_id != top_card_instance_id:
-        return stop(DecisionStatus.UNKNOWN, "指定カードが山札の一番上と一致しません")
 
-    card = deck.cards[0]
-    new_deck = replace(deck, cards=deck.cards[1:])
-    new_hand = replace(hand, cards=hand.cards + (card,))
-    new_zones = tuple(new_deck if z.zone_id == deck_zone_id else
-                      new_hand if z.zone_id == hand_zone_id else z
-                      for z in game_state.zones)
-    updated = replace(game_state, zones=new_zones, revision=game_state.revision + 1)
-    if updated.validate_structure():
-        return stop(DecisionStatus.UNKNOWN, "ドロー後のゲーム状態が不整合です")
-    return DrawActionResult(
-        RuleDecision(DecisionStatus.LEGAL, "確認済みの山札最上段カードを手札に移動しました", source),
-        updated, 1,
-    )
+    # Ver.1.55 114.1-114.6a: caller booleans and caller-selected card IDs
+    # are not rule provenance. No live draw mutation is allowed until the
+    # shared audited evaluator/issuer verifies replacement, triggers, and move.
+    return stop(DecisionStatus.UNKNOWN, "正規のドロー置換・誘発・移動認証が未接続です")

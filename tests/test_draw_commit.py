@@ -27,10 +27,12 @@ class DrawCommitTests(unittest.TestCase):
             self.state, self.ready, deck_zone_id="deck",
             hand_zone_id="hand", top_card_instance_id="top",
         )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual([c.instance_id for c in result.game_state.zones[0].cards], ["next"])
-        self.assertEqual([c.instance_id for c in result.game_state.zones[1].cards], ["top"])
-        self.assertEqual(result.draw_process.phase, DrawPhase.COMPLETE)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertIs(result.draw_process, self.ready)
+        self.assertEqual([c.instance_id for c in self.state.zones[0].cards], ["top", "next"])
+        self.assertEqual(self.state.zones[1].cards, ())
+        self.assertEqual(self.state.revision, 0)
 
     def test_cannot_move_before_triggers_finish(self):
         process = DrawProcess("p1", DrawPhase.DRAW_TRIGGER_RESOLUTION, True, True, True)
