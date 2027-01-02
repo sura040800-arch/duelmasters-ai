@@ -1,6 +1,6 @@
 import unittest
 
-from duelmasters_ai.game import AuraAttachment, CardComposition, CardInstance, CardLink, CastleFortification, CrossgearAttachment, WeaponAttachment, GameState, PlayerState, ZoneState
+from duelmasters_ai.game import AuraAttachment, CardComposition, CardInstance, CardLink, CastleFortification, CrossgearAttachment, WeaponAttachment, GameState, PlayerState, TurnCursor, TurnStep, ZoneState
 
 
 class GameStateStructureTests(unittest.TestCase):
@@ -306,6 +306,58 @@ class GameStateStructureTests(unittest.TestCase):
         state = GameState(self.players, (), "p1", revision=-1)
         self.assertIn("revision は 0 以上である必要があります", state.validate_structure())
 
+
+
+    def test_game_identity_is_unique_and_stable_across_revisions(self):
+        from dataclasses import replace
+
+        first = GameState(self.players, (), "p1")
+        second = GameState(self.players, (), "p1")
+        self.assertTrue(first.game_id)
+        self.assertNotEqual(first.game_id, second.game_id)
+        revised = replace(first, revision=first.revision + 1)
+        self.assertEqual(revised.game_id, first.game_id)
+
+    def test_explicit_game_identity_is_preserved_for_replay(self):
+        state = GameState(self.players, (), "p1", game_id="replay-game-001")
+        self.assertEqual(state.game_id, "replay-game-001")
+        self.assertEqual(state.validate_structure(), ())
+
+    def test_turn_cursor_and_charge_facts_are_structurally_valid(self):
+        cursor = TurnCursor(3, "p1", TurnStep.MANA_CHARGE)
+        state = GameState(
+            self.players, (), "p1", turn_cursor=cursor,
+            mana_charges_used=0, mana_charge_limit=1,
+        )
+        self.assertEqual(state.validate_structure(), ())
+
+    def test_unknown_charge_limit_is_preserved_as_unknown(self):
+        cursor = TurnCursor(3, "p1", TurnStep.MANA_CHARGE)
+        state = GameState(
+            self.players, (), "p1", turn_cursor=cursor,
+            mana_charges_used=0, mana_charge_limit=None,
+        )
+        self.assertEqual(state.validate_structure(), ())
+        self.assertIsNone(state.mana_charge_limit)
+
+    def test_turn_cursor_rejects_invalid_counters_and_wrong_player(self):
+        cursor = TurnCursor(3, "p1", TurnStep.MANA_CHARGE)
+        invalid_states = (
+            GameState(self.players, (), "p1", turn_cursor=cursor, mana_charges_used=True),
+            GameState(self.players, (), "p1", turn_cursor=cursor, mana_charge_limit=-1),
+            GameState(self.players, (), "p2", turn_cursor=cursor),
+            GameState(self.players, (), "p1", turn_cursor=cursor,
+                      mana_charges_used=2, mana_charge_limit=1),
+            GameState(self.players, (), "p1", mana_charges_used=0),
+        )
+        for state in invalid_states:
+            with self.subTest(state=state):
+                self.assertTrue(state.validate_structure())
+
+    def test_empty_game_identity_is_rejected(self):
+        state = GameState(self.players, (), "p1", game_id=" ")
+        self.assertIn("game_id は空でない文字列である必要があります",
+                      state.validate_structure())
 
 if __name__ == "__main__":
     unittest.main()

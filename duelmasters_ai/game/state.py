@@ -4,8 +4,10 @@ These types store observations only. They do not decide whether a move is legal,
 how an effect resolves, or what the official zone/step ordering is.
 Those decisions belong to versioned, verified rules modules.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
+from uuid import uuid4
+
 
 
 @dataclass(frozen=True)
@@ -128,6 +130,15 @@ class GameState:
     crossgear_attachments: tuple[CrossgearAttachment, ...] = ()
     castle_fortifications: tuple[CastleFortification, ...] = ()
     weapon_attachments: tuple[WeaponAttachment, ...] = ()
+    # Stable identity for this game across immutable state revisions. Replay/import
+    # callers must persist and restore this value rather than minting a new game.
+    game_id: str = field(default_factory=lambda: uuid4().hex)
+    # None means turn/step provenance has not been established; action evaluators must fail closed.
+    turn_cursor: "TurnCursor | None" = None
+    # Rule 503.2 permits continuous effects to change this normal limit.
+    # None means the authoritative effect/turn ledger has not resolved the value.
+    mana_charges_used: int | None = None
+    mana_charge_limit: int | None = None
 
     def validate_structure(self) -> tuple[str, ...]:
         """Return structural errors; an empty tuple means structurally consistent.
@@ -136,6 +147,35 @@ class GameState:
         rather than trusted or allowed to raise during validation.
         """
         errors: list[str] = []
+        if not isinstance(self.game_id, str) or not self.game_id.strip():
+            errors.append("game_id は空でない文字列である必要があります")
+        if self.turn_cursor is not None:
+            # Import lazily: turn.py imports the rules package, whose adapters
+            # also import GameState. A module-level import would create a cycle.
+            from .turn import TurnCursor, TurnStep
+            cursor = self.turn_cursor
+            if not isinstance(cursor, TurnCursor):
+                errors.append("turn_cursor の型が不正です")
+            else:
+                if type(cursor.turn_number) is not int or cursor.turn_number < 1:
+                    errors.append("turn_cursor.turn_number は1以上の整数である必要があります")
+                if (not isinstance(cursor.active_player_id, str)
+                        or not cursor.active_player_id.strip()):
+                    errors.append("turn_cursor.active_player_id が空または不正です")
+                if not isinstance(cursor.step, TurnStep):
+                    errors.append("turn_cursor.step が不正です")
+                if (isinstance(cursor.active_player_id, str)
+                        and cursor.active_player_id != self.active_player_id):
+                    errors.append("turn_cursor.active_player_id と active_player_id が一致しません")
+        elif self.mana_charges_used is not None or self.mana_charge_limit is not None:
+            errors.append("turn_cursor がない状態でマナチャージ回数を指定できません")
+        for name in ("mana_charges_used", "mana_charge_limit"):
+            value = getattr(self, name)
+            if value is not None and (type(value) is not int or value < 0):
+                errors.append(f"{name} は0以上の整数またはNoneである必要があります")
+        if (self.mana_charges_used is not None and self.mana_charge_limit is not None
+                and self.mana_charges_used > self.mana_charge_limit):
+            errors.append("mana_charges_used が mana_charge_limit を超えています")
         if not isinstance(self.players, tuple):
             errors.append("players は tuple である必要があります")
             players: tuple = ()
