@@ -197,7 +197,6 @@ class AttackDeclarationCommitTests(unittest.TestCase):
                 target_card_instance_id="target",
                 execution_id="exec-5",
                 event_id="attack-5",
-                parent_event_id="attack-parent-5",
                 receipt=object(),
                 issuer=issuer,
             )
@@ -206,7 +205,7 @@ class AttackDeclarationCommitTests(unittest.TestCase):
         self.assertEqual(issuer.expected_binding.values["game_id"], "game-1")
         self.assertEqual(issuer.expected_binding.values["state_revision"], 0)
         self.assertEqual(issuer.expected_binding.values["event_id"], "attack-5")
-        self.assertEqual(issuer.expected_binding.values["parent_event_id"], "attack-parent-5")
+        self.assertIsNone(issuer.expected_binding.values.get("parent_event_id"))
         self.assertEqual(issuer.expected_binding.values["card_definition_id"], "attacker-def")
         self.assertIs(
             issuer.expected_binding.values["action_kind"],
