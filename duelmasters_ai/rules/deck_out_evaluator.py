@@ -177,7 +177,7 @@ def evaluate_deck_out_after_transition(
         type(previous_state.revision) is not int
         or previous_state.revision < 0
         or type(current_state.revision) is not int
-        or current_state.revision <= previous_state.revision
+        or current_state.revision != previous_state.revision + 1
     ):
         return unknown("遷移後のrevisionが遷移前より進んでいません")
     try:
