@@ -52,7 +52,7 @@ class ManaPaymentTests(unittest.TestCase):
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, state)
 
-    def test_basic_cost_and_civilization_payment(self):
+    def test_untrusted_caller_cost_cannot_authorize_payment(self):
         specs = (
             ("light", False, ("光",)),
             ("water", False, ("水",)),
@@ -64,14 +64,12 @@ class ManaPaymentTests(unittest.TestCase):
             ("light", "water", "fire"),
             (("light", "光"), ("water", "水"), ("fire", "火")),
         )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(result.paid_card_ids, ("fire", "light", "water"))
-        mana = result.game_state.zones[0]
-        self.assertEqual({c.instance_id for c in mana.cards if c.tapped},
-                         {"light", "water", "fire"})
-        self.assertEqual(original.zones[0].cards[0].tapped, False)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, original)
+        self.assertEqual(result.paid_card_ids, ())
+        self.assertFalse(any(c.tapped for c in original.zones[0].cards))
 
-    def test_payment_preserves_card_faces_and_all_game_state_relations(self):
+    def test_untrusted_cost_cannot_mutate_cards_or_related_state(self):
         mana_card = CardInstance(
             "mana", "def-mana", "p1", False,
             physical_orientation="horizontal", current_face_id="spell-face",
@@ -119,18 +117,16 @@ class ManaPaymentTests(unittest.TestCase):
             payment_effects_checked=True,
         )
 
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        updated_mana = result.game_state.zones[0].cards[0]
-        self.assertTrue(updated_mana.tapped)
-        self.assertEqual(updated_mana.physical_orientation, "horizontal")
-        self.assertEqual(updated_mana.current_face_id, "spell-face")
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, state)
+        self.assertFalse(result.game_state.zones[0].cards[0].tapped)
         self.assertEqual(result.game_state.compositions, state.compositions)
         self.assertEqual(result.game_state.aura_attachments, state.aura_attachments)
         self.assertEqual(result.game_state.crossgear_attachments, state.crossgear_attachments)
         self.assertEqual(result.game_state.castle_fortifications, state.castle_fortifications)
         self.assertEqual(result.game_state.weapon_attachments, state.weapon_attachments)
         self.assertEqual(result.game_state.zones[1], state.zones[1])
-        self.assertEqual(result.game_state.revision, state.revision + 1)
+        self.assertEqual(result.game_state.revision, state.revision)
 
     def test_one_multicolor_card_cannot_pay_two_civilizations(self):
         specs = (("multi", False, ("光", "水")), ("fire", False, ("火",)))
@@ -138,7 +134,7 @@ class ManaPaymentTests(unittest.TestCase):
             specs, ("光", "水"), 2, ("multi", "fire"),
             (("multi", "光"), ("fire", "水")),
         )
-        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, original)
 
     def test_color_requirements_take_priority_over_reduced_numeric_cost(self):
@@ -147,13 +143,14 @@ class ManaPaymentTests(unittest.TestCase):
             ("water", False, ("水",)),
             ("fire", False, ("火",)),
         )
-        result, _ = self.pay(
+        result, original = self.pay(
             specs, ("光", "水", "火"), 1,
             ("light", "water", "fire"),
             (("light", "光"), ("water", "水"), ("fire", "火")),
         )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(len(result.paid_card_ids), 3)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, original)
+        self.assertEqual(result.paid_card_ids, ())
 
     def test_extra_mana_cannot_be_tapped(self):
         specs = tuple((c, False, (civ,)) for c, civ in
@@ -162,7 +159,7 @@ class ManaPaymentTests(unittest.TestCase):
             specs, ("光",), 2, ("a", "b", "c"),
             (("a", "光"), ("b", "水"), ("c", "火")),
         )
-        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, original)
 
     def test_tapped_mana_cannot_be_used(self):
@@ -170,7 +167,7 @@ class ManaPaymentTests(unittest.TestCase):
         result, original = self.pay(
             specs, ("光",), 1, ("a",), (("a", "光"),)
         )
-        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, original)
 
     def test_missing_required_color_is_illegal(self):
@@ -179,7 +176,7 @@ class ManaPaymentTests(unittest.TestCase):
             specs, ("光", "水"), 2, ("a", "b"),
             (("a", "光"), ("b", "火")),
         )
-        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, original)
 
     def test_unverified_effects_fail_closed(self):
@@ -193,6 +190,70 @@ class ManaPaymentTests(unittest.TestCase):
         )
         self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
         self.assertEqual(result.game_state, state)
+
+
+    def test_boolean_cost_is_unknown_without_state_change(self):
+        state, facts = self.make_state((("a", False, ("光",)),))
+        result = pay_mana_cost(
+            state, player_id="p1", mana_zone_id="mana-p1",
+            required_civilizations=("光",), effective_cost=True,
+            sources=facts, selected_card_ids=("a",),
+            assigned_civilizations=(("a", "光"),),
+            payment_effects_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
+    def test_malformed_source_facts_are_unknown_without_state_change(self):
+        state, _ = self.make_state((("a", False, ("光",)),))
+        malformed = (ManaSourceFacts("a", ["光"], False),)
+        result = pay_mana_cost(
+            state, player_id="p1", mana_zone_id="mana-p1",
+            required_civilizations=("光",), effective_cost=1,
+            sources=malformed, selected_card_ids=("a",),
+            assigned_civilizations=(("a", "光"),),
+            payment_effects_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
+    def test_non_boolean_tap_fact_is_unknown_without_state_change(self):
+        state, _ = self.make_state((("a", False, ("光",)),))
+        malformed = (ManaSourceFacts("a", ("光",), 0),)
+        result = pay_mana_cost(
+            state, player_id="p1", mana_zone_id="mana-p1",
+            required_civilizations=("光",), effective_cost=1,
+            sources=malformed, selected_card_ids=("a",),
+            assigned_civilizations=(("a", "光"),),
+            payment_effects_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
+    def test_malformed_assignment_is_unknown_without_state_change(self):
+        state, facts = self.make_state((("a", False, ("光",)),))
+        result = pay_mana_cost(
+            state, player_id="p1", mana_zone_id="mana-p1",
+            required_civilizations=("光",), effective_cost=1,
+            sources=facts, selected_card_ids=("a",),
+            assigned_civilizations=(("a",),),
+            payment_effects_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertEqual(result.game_state, state)
+
+
+    def test_invalid_game_state_object_is_unknown_without_exception(self):
+        result = pay_mana_cost(
+            None, player_id="p1", mana_zone_id="mana-p1",
+            required_civilizations=("光",), effective_cost=1,
+            sources=(ManaSourceFacts("a", ("光",), False),),
+            selected_card_ids=("a",),
+            assigned_civilizations=(("a", "光"),),
+            payment_effects_checked=True,
+        )
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIsNone(result.game_state)
 
 
 if __name__ == "__main__":

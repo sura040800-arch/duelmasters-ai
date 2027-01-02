@@ -481,52 +481,36 @@ class QuaonGerdoAtomicSummonTests(unittest.TestCase):
             enters_tapped=False,
         )
 
-    def test_atomic_payment_and_four_card_entry(self):
+    def test_missing_authoritative_cost_provenance_blocks_atomic_assembly(self):
         result = execute_quaon_gerdo_assembly(self.state, **self.args)
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertEqual(result.paid_mana_card_ids, ("dark-mana",))
-        self.assertEqual(result.entered_card_instance_ids, self.component_ids)
-        zones = {zone.zone_id: zone for zone in result.game_state.zones}
-        self.assertEqual(zones["graveyard"].cards, ())
-        self.assertEqual(
-            tuple(card.instance_id for card in zones["battle"].cards),
-            self.component_ids,
-        )
-        self.assertTrue(zones["mana"].cards[0].tapped)
-        self.assertEqual(len(result.game_state.compositions), 1)
-        composition = result.game_state.compositions[0]
-        self.assertEqual(composition.structure_kind, "dimension_super_creature")
-        self.assertEqual(composition.component_instance_ids, self.component_ids)
-        self.assertEqual(composition.effective_face_id, "combined")
-        self.assertEqual(result.game_state.revision, self.state.revision + 2)
-        self.assertEqual(len(self.state.zones[0].cards), 4)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.game_state.revision, self.state.revision)
+        self.assertEqual(len(result.game_state.zones[0].cards), 4)
+        self.assertEqual(result.game_state.zones[2].cards, ())
+        self.assertFalse(result.game_state.zones[1].cards[0].tapped)
+        self.assertEqual(result.game_state.compositions, ())
 
-    def test_successful_summon_emits_single_verified_entry_event_for_combined_element(self):
+    def test_entry_event_is_not_emitted_without_authoritative_payment(self):
         result = execute_quaon_gerdo_assembly(self.state, **self.args)
-        event = result.battle_zone_entry_event
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        self.assertIsNotNone(event)
-        self.assertTrue(event.movement_verified)
-        self.assertEqual(event.battle_zone_id, "battle")
-        self.assertEqual(event.entered_card_instance_ids, self.component_ids)
-        self.assertEqual(event.event_id, f"dimension-entry:quaon-live-1:{result.game_state.revision}")
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertIsNone(result.battle_zone_entry_event)
+        self.assertEqual(result.entered_card_instance_ids, ())
 
-    def test_selected_component_order_is_preserved_in_battle_zone_and_composition(self):
+    def test_component_order_remains_unchanged_when_payment_is_unverified(self):
         selected = tuple(reversed(self.component_ids))
         result = execute_quaon_gerdo_assembly(
             self.state,
             **dict(self.args, selected_component_instance_ids=selected),
         )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
-        zones = {zone.zone_id: zone for zone in result.game_state.zones}
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
         self.assertEqual(
-            tuple(card.instance_id for card in zones["battle"].cards),
-            selected,
+            tuple(card.instance_id for card in result.game_state.zones[0].cards),
+            self.component_ids,
         )
-        self.assertEqual(
-            result.game_state.compositions[0].component_instance_ids,
-            selected,
-        )
+        self.assertEqual(result.game_state.compositions, ())
 
     def test_insufficient_mana_rolls_back_everything(self):
         args = dict(self.args)
@@ -545,8 +529,12 @@ class QuaonGerdoAtomicSummonTests(unittest.TestCase):
             "p1",
         )
         result = execute_quaon_gerdo_assembly(tapped_state, **args)
-        self.assertEqual(result.decision.status, DecisionStatus.ILLEGAL)
-        self.assertEqual(result.game_state, tapped_state)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, tapped_state)
+        self.assertEqual(result.game_state.revision, tapped_state.revision)
+        self.assertTrue(result.game_state.zones[1].cards[0].tapped)
+        self.assertEqual(result.game_state.zones[2].cards, ())
+        self.assertEqual(result.game_state.compositions, ())
 
     def test_unresolved_replacement_window_prevents_payment_and_entry(self):
         result = execute_quaon_gerdo_assembly(
