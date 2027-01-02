@@ -86,6 +86,8 @@ def _apply_verified_basic_card_play_transition(
         return stop("プレイヤー・物理カード・ゾーンIDが不正です")
     if type(creature_enters_tapped) is not bool:
         return stop("クリーチャーの位相を検証できません")
+    if type(card_kind) is not str:
+        return stop("カード種類の型を検証できません")
     expected_destination = {
         "creature": ZoneKind.BATTLE,
         "spell": ZoneKind.GRAVEYARD,
