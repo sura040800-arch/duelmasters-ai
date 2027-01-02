@@ -21,7 +21,6 @@ def commit_verified_attack_declaration(
     target_card_instance_id: str | None = None,
     execution_id: str,
     event_id: str,
-    parent_event_id: str | None = None,
     receipt,
     issuer,
 ) -> tuple[GameState, RuleDecision]:
@@ -42,9 +41,6 @@ def commit_verified_attack_declaration(
         type(attacker_instance_id) is not str or not attacker_instance_id.strip()
         or type(execution_id) is not str or not execution_id.strip()
         or type(event_id) is not str or not event_id.strip()
-        or (parent_event_id is not None and (
-            type(parent_event_id) is not str or not parent_event_id.strip()
-        ))
     ):
         return stop(DecisionStatus.UNKNOWN, "攻撃者・実行ID・イベントIDが不正です")
     if (target_player_id is None) == (target_card_instance_id is None):
@@ -137,7 +133,6 @@ def commit_verified_attack_declaration(
             card_definition_id=attacker.card_definition_id,
             execution_id=execution_id,
             event_id=event_id,
-            parent_event_id=parent_event_id,
             action_kind=EvidenceActionKind.ATTACK_DECLARATION,
             source_zone_id=attacker_zone.zone_id,
             effective_face_id=attacker.current_face_id,
