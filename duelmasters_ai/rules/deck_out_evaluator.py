@@ -141,3 +141,48 @@ def evaluate_deck_out(
     if evaluation is None:
         return unknown("登録済み公式評価器による証明を生成できません")
     return issuer.issue(evaluation)
+
+def evaluate_deck_out_after_transition(
+    previous_state: GameState, current_state: GameState, issuer: EvidenceIssuer
+):
+    """Check Ver.1.55 104.2b immediately after one committed state transition.
+
+    The caller must invoke this for every deck-changing transition, including
+    each intermediate step of a resolving effect. A transition must preserve
+    the stable game identity and advance the immutable state revision. The
+    current state is then evaluated by the same closed 104.2b evaluator; this
+    helper does not authorize or perform the transition itself.
+    """
+    unknown = lambda reason: (
+        None,
+        RuleDecision(
+            DecisionStatus.UNKNOWN,
+            reason,
+            f"総合ゲームルール Ver.{OFFICIAL_RULE_VERSION} {RULE_CLAUSE}",
+        ),
+    )
+    if type(previous_state) is not GameState or type(current_state) is not GameState:
+        return unknown("遷移前後のGameStateが正規の型ではありません")
+    if type(issuer) is not EvidenceIssuer:
+        return unknown("EvidenceIssuerが正規の型ではありません")
+    if (
+        type(previous_state.game_id) is not str
+        or not previous_state.game_id.strip()
+        or type(current_state.game_id) is not str
+        or not current_state.game_id.strip()
+        or previous_state.game_id != current_state.game_id
+    ):
+        return unknown("遷移前後のgame_idが一致しません")
+    if (
+        type(previous_state.revision) is not int
+        or previous_state.revision < 0
+        or type(current_state.revision) is not int
+        or current_state.revision <= previous_state.revision
+    ):
+        return unknown("遷移後のrevisionが遷移前より進んでいません")
+    try:
+        if previous_state.validate_structure():
+            return unknown("遷移前GameStateの構造を確認できません")
+    except Exception:
+        return unknown("遷移前GameStateの構造検証中に例外が発生しました")
+    return evaluate_deck_out(current_state, issuer)
