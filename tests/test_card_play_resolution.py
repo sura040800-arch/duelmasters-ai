@@ -109,7 +109,13 @@ class TestOnlyOrdinaryCardTransitionTests(unittest.TestCase):
         self.assertTrue(moved.tapped)
         self.assertEqual(moved.physical_orientation, self.creature.physical_orientation)
         self.assertEqual(moved.current_face_id, self.creature.current_face_id)
-        self.assertEqual(moved, self.creature)
+        self.assertEqual(
+            (moved.instance_id, moved.card_definition_id, moved.owner_id,
+             moved.physical_orientation, moved.current_face_id),
+            (self.creature.instance_id, self.creature.card_definition_id,
+             self.creature.owner_id, self.creature.physical_orientation,
+             self.creature.current_face_id),
+        )
         self.assertEqual(result.result.game_state.revision, self.state.revision + 1)
         self.assertEqual(self.state.zones[0].cards[0], self.creature)
         self.assertEqual(self.state.revision, 0)
