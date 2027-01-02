@@ -182,11 +182,13 @@ class TestOrdinaryCardPhysicalStatePreservation(unittest.TestCase):
             tapped=True, physical_orientation="inverted",
             current_face_id="spell-face",
         )
+        unrelated = CardInstance("other-physical", "other-def", "p2")
         state = GameState(
             (PlayerState("p1"), PlayerState("p2")),
             (
                 ZoneState("hand", (spell,), "p1", ZoneKind.HAND),
                 ZoneState("graveyard", (), "p1", ZoneKind.GRAVEYARD),
+                ZoneState("other-graveyard", (unrelated,), "p2", ZoneKind.GRAVEYARD),
             ),
             "p1",
         )
@@ -200,13 +202,22 @@ class TestOrdinaryCardPhysicalStatePreservation(unittest.TestCase):
         )
         self.assertIs(result.decision.status, DecisionStatus.LEGAL)
         moved = result.result.game_state.zones[1].cards[0]
-        self.assertEqual(moved, spell)
-        self.assertTrue(moved.tapped)
-        self.assertEqual(moved.physical_orientation, "inverted")
-        self.assertEqual(moved.current_face_id, "spell-face")
-        self.assertEqual(result.result.game_state.revision, state.revision + 1)
+        self.assertIs(moved, spell)
+        self.assertEqual(
+            (moved.instance_id, moved.card_definition_id, moved.owner_id,
+             moved.tapped, moved.physical_orientation, moved.current_face_id),
+            ("spell-physical", "spell-def", "p1", True, "inverted", "spell-face"),
+        )
+        updated = result.result.game_state
+        self.assertEqual(updated.revision, state.revision + 1)
         self.assertEqual(state.zones[0].cards, (spell,))
         self.assertEqual(state.zones[1].cards, ())
+        self.assertEqual(updated.zones[2], state.zones[2])
+        self.assertEqual(
+            sum(card.instance_id == "spell-physical"
+                for zone in updated.zones for card in zone.cards),
+            1,
+        )
 
 
 
