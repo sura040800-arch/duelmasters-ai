@@ -628,12 +628,12 @@ class EvidenceIssuer:
         self, evaluation: _VerifiedRuleEvaluation | None
     ) -> tuple[RuleEvidence | None, RuleDecision]:
         if (
-            not isinstance(evaluation, _VerifiedRuleEvaluation)
+            type(evaluation) is not _VerifiedRuleEvaluation
             or getattr(evaluation, "_seal", None) is not _AUTHORITY_SEAL
-            or not isinstance(getattr(evaluation, "decision", None), RuleDecision)
+            or type(getattr(evaluation, "decision", None)) is not RuleDecision
             or evaluation.decision.status is not DecisionStatus.LEGAL
-            or not isinstance(getattr(evaluation, "binding", None), EvidenceBinding)
-            or not isinstance(getattr(evaluation, "evaluator_id", None), str)
+            or type(getattr(evaluation, "binding", None)) is not EvidenceBinding
+            or type(getattr(evaluation, "evaluator_id", None)) is not str
             or not _is_approved_evaluation(
                 evaluation.binding, evaluation.decision, evaluation.evaluator_id
             )
@@ -663,16 +663,16 @@ class EvidenceIssuer:
     def consume(
         self, evidence: RuleEvidence | None, expected: EvidenceBinding
     ) -> RuleDecision:
-        if not isinstance(expected, EvidenceBinding):
+        if type(expected) is not EvidenceBinding:
             return self._unknown("期待する状態・実行バインディングが不正です")
         with self._lock:
             if (
-                not isinstance(evidence, RuleEvidence)
+                type(evidence) is not RuleEvidence
                 or getattr(evidence, "_seal", None) is not _AUTHORITY_SEAL
                 or getattr(evidence, "issuer_id", None) != self._issuer_id
                 or type(getattr(evidence, "nonce", None)) is not int
                 or self._issued.get(evidence.nonce) is not evidence
-                or not isinstance(getattr(evidence, "binding", None), EvidenceBinding)
+                or type(getattr(evidence, "binding", None)) is not EvidenceBinding
             ):
                 return self._unknown("発行元が不明、偽造、または別の発行器の証拠です")
             if evidence.nonce in self._consumed:
