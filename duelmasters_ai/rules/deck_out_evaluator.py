@@ -6,7 +6,7 @@ only when exactly one opponent deck is empty. It does not mutate GameState.
 """
 from __future__ import annotations
 
-from duelmasters_ai.game.state import GameState, ZoneKind
+from duelmasters_ai.game.state import CardInstance, GameState, PlayerState, ZoneKind, ZoneState
 from .evidence import (
     OFFICIAL_RULE_PDF,
     OFFICIAL_RULE_VERSION,
@@ -45,6 +45,22 @@ def evaluate_deck_out(
     # caller-controlled behavior bypass the audited state/issuer implementations.
     if type(state) is not GameState or type(issuer) is not EvidenceIssuer:
         return unknown("GameStateまたはEvidenceIssuerが正規の型ではありません")
+    # Nested frozen dataclasses are still subclassable. A ZoneState subclass
+    # can override cards and spoof whether a deck is empty; reject non-canonical
+    # nested state records before any rule-relevant observation.
+    if (
+        type(state.players) is not tuple
+        or any(type(player) is not PlayerState for player in state.players)
+        or type(state.zones) is not tuple
+        or any(
+            type(zone) is not ZoneState
+            or type(zone.cards) is not tuple
+            or any(type(card) is not CardInstance for card in zone.cards)
+            for zone in state.zones
+        )
+    ):
+        return unknown("GameState内のプレイヤー・ゾーン・物理カード記録が正規の型ではありません")
+
     # EvidenceBinding requires a non-negative exact int; bool is an int subclass
     # in Python, so reject it explicitly before constructing the binding.
     if type(state.revision) is not int or state.revision < 0:
