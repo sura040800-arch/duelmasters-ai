@@ -44,9 +44,10 @@ class GameIdString(str):
 
 
 class ForgedEmptyDeckZone(ZoneState):
-    @property
-    def cards(self):
-        return ()
+    def __getattribute__(self, name):
+        if name == "cards":
+            return ()
+        return super().__getattribute__(name)
 
 
 class DeckOutEvaluatorTests(unittest.TestCase):
