@@ -353,6 +353,10 @@ class EvidenceBindingTests(unittest.TestCase):
                 forge_dataclass(expected, mana_turn_player_id="p2"),
                 replace(expected, mana_charges_used=1),
                 replace(expected, mana_charge_limit=3),
+                replace(
+                    expected,
+                    mana_charge_limit_effect_ids=("different-continuous-effect-8",),
+                ),
             ):
                 self.assertIs(issuer.consume(receipt, mismatch).status, DecisionStatus.UNKNOWN)
             self.assertIs(issuer.consume(receipt, expected).status, DecisionStatus.LEGAL)
