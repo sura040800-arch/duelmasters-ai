@@ -109,14 +109,14 @@ class EvidenceParticipant:
     effective_face_id: str | None
 
     def __post_init__(self) -> None:
-        if not isinstance(self.role, EvidenceParticipantRole):
+        if type(self.role) is not EvidenceParticipantRole:
             raise ValueError("participant role は EvidenceParticipantRole である必要があります")
         for name in ("player_id", "card_instance_id", "zone_id"):
             value = getattr(self, name)
-            if not isinstance(value, str) or not value.strip():
-                raise ValueError(f"participant {name} は空でない文字列である必要があります")
+            if type(value) is not str or not value.strip():
+                raise ValueError(f"participant {name} は空でない組み込みstr型である必要があります")
         if self.effective_face_id is not None and (
-            not isinstance(self.effective_face_id, str) or not self.effective_face_id.strip()
+            type(self.effective_face_id) is not str or not self.effective_face_id.strip()
         ):
             raise ValueError("participant effective_face_id が不正です")
 
@@ -139,14 +139,14 @@ class EvidenceZoneMove:
     def __post_init__(self) -> None:
         for name in ("card_instance_id", "owner_id", "source_zone_id", "destination_zone_id"):
             value = getattr(self, name)
-            if not isinstance(value, str) or not value.strip():
-                raise ValueError(f"shield move {name} は空でない文字列である必要があります")
+            if type(value) is not str or not value.strip():
+                raise ValueError(f"shield move {name} は空でない組み込みstr型である必要があります")
         if self.source_zone_id == self.destination_zone_id:
             raise ValueError("shield move の移動元と移動先は異なる必要があります")
         effects = self.applied_replacement_effect_ids
         if (
-            not isinstance(effects, tuple)
-            or any(not isinstance(x, str) or not x.strip() for x in effects)
+            type(effects) is not tuple
+            or any(type(x) is not str or not x.strip() for x in effects)
             or len(effects) != len(set(effects))
         ):
             raise ValueError("shield move の置換効果IDは重複のない文字列tupleが必要です")
@@ -165,10 +165,10 @@ class EvidencePaymentSource:
     assigned_civilization: str | None
 
     def __post_init__(self) -> None:
-        if not isinstance(self.card_instance_id, str) or not self.card_instance_id.strip():
+        if type(self.card_instance_id) is not str or not self.card_instance_id.strip():
             raise ValueError("payment source card_instance_id は空でない文字列である必要があります")
         if self.assigned_civilization is not None and (
-            not isinstance(self.assigned_civilization, str)
+            type(self.assigned_civilization) is not str
             or self.assigned_civilization not in {"光", "水", "闇", "火", "自然"}
         ):
             raise ValueError("assigned_civilization は既知文明またはNoneである必要があります")
