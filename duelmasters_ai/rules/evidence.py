@@ -193,7 +193,12 @@ def _is_approved_evaluation(
     binding: EvidenceBinding, decision: RuleDecision, evaluator_id: str
 ) -> bool:
     """Validate the closed evaluator/action/clause contract at every boundary."""
-    if not isinstance(binding, EvidenceBinding) or not isinstance(decision, RuleDecision):
+    # Authorization must operate on the exact frozen contract types. A
+    # subclass can override attribute access or validation and must not be
+    # allowed to participate in receipt minting.
+    if type(binding) is not EvidenceBinding or type(decision) is not RuleDecision:
+        return False
+    if type(evaluator_id) is not str or not evaluator_id:
         return False
     try:
         binding.__post_init__()
