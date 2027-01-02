@@ -1315,7 +1315,17 @@ class EvidenceIssuerTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     replace(valid, **{field: UntrustedText(getattr(valid, field))})
 
-        deck_out = deck_out_binding()
+        deck_out = replace(
+            valid,
+            action_kind=EvidenceActionKind.GAME_OUTCOME,
+            card_instance_id=None,
+            effective_face_id=None,
+            game_loser_id="p2",
+            rule_clauses=("104.2b",),
+            effective_cost=None,
+            required_civilizations=None,
+            applied_effect_ids=(),
+        )
         with self.assertRaises(ValueError):
             replace(deck_out, game_loser_id=UntrustedText(deck_out.game_loser_id))
 
