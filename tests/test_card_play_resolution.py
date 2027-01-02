@@ -202,7 +202,13 @@ class TestOrdinaryCardPhysicalStatePreservation(unittest.TestCase):
         )
         self.assertIs(result.decision.status, DecisionStatus.LEGAL)
         moved = result.result.game_state.zones[1].cards[0]
-        self.assertIs(moved, spell)
+        # CardInstance is immutable and the transition uses dataclasses.replace;
+        # physical identity is the stable instance/definition/owner tuple, not
+        # Python object identity across an immutable state transition.
+        self.assertEqual(moved, spell)
+        self.assertEqual(moved.instance_id, spell.instance_id)
+        self.assertEqual(moved.card_definition_id, spell.card_definition_id)
+        self.assertEqual(moved.owner_id, spell.owner_id)
         self.assertEqual(
             (moved.instance_id, moved.card_definition_id, moved.owner_id,
              moved.tapped, moved.physical_orientation, moved.current_face_id),
