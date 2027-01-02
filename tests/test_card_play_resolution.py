@@ -65,3 +65,80 @@ class BasicCardPlayResolutionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestOnlyOrdinaryCardTransitionTests(unittest.TestCase):
+    def setUp(self):
+        self.creature = CardInstance("creature-physical", "creature-def", "p1")
+        self.spell = CardInstance("spell-physical", "spell-def", "p1")
+        self.unrelated = CardInstance("unrelated-physical", "other-def", "p2")
+        self.state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState("hand", (self.creature, self.spell), "p1", ZoneKind.HAND),
+                ZoneState("battle", (self.unrelated,), None, ZoneKind.BATTLE),
+                ZoneState("graveyard", (), "p1", ZoneKind.GRAVEYARD),
+            ),
+            "p1",
+        )
+
+    def apply(self, card_id, kind, destination, tapped=False):
+        from duelmasters_ai.rules.card_play_resolution import (
+            _apply_verified_basic_card_play_transition,
+        )
+        return _apply_verified_basic_card_play_transition(
+            self.state,
+            player_id="p1",
+            card_instance_id=card_id,
+            source_zone_id="hand",
+            destination_zone_id=destination,
+            card_kind=kind,
+            creature_enters_tapped=tapped,
+        )
+
+    def test_creature_moves_to_battle_preserving_physical_identity(self):
+        result = self.apply("creature-physical", "creature", "battle", tapped=True)
+        self.assertIs(result.decision.status, DecisionStatus.LEGAL)
+        moved = result.result.game_state.zones[1].cards[-1]
+        self.assertEqual(moved.instance_id, self.creature.instance_id)
+        self.assertEqual(moved.card_definition_id, self.creature.card_definition_id)
+        self.assertEqual(moved.owner_id, "p1")
+        self.assertTrue(moved.tapped)
+        self.assertEqual(result.result.game_state.revision, self.state.revision + 1)
+        self.assertEqual(
+            tuple(card.instance_id for card in result.result.game_state.zones[0].cards),
+            ("spell-physical",),
+        )
+        self.assertEqual(result.result.game_state.zones[1].cards[0], self.unrelated)
+
+    def test_spell_moves_to_owners_graveyard_after_resolution(self):
+        result = self.apply("spell-physical", "spell", "graveyard")
+        self.assertIs(result.decision.status, DecisionStatus.LEGAL)
+        moved = result.result.game_state.zones[2].cards[0]
+        self.assertEqual(moved.instance_id, self.spell.instance_id)
+        self.assertEqual(moved.card_definition_id, self.spell.card_definition_id)
+        self.assertEqual(moved.owner_id, "p1")
+        self.assertEqual(result.result.game_state.revision, self.state.revision + 1)
+        self.assertEqual(
+            tuple(card.instance_id for card in result.result.game_state.zones[0].cards),
+            ("creature-physical",),
+        )
+
+    def test_wrong_destination_and_missing_card_are_unknown_without_mutation(self):
+        for card_id, kind, destination in (
+            ("creature-physical", "creature", "graveyard"),
+            ("spell-physical", "spell", "battle"),
+            ("missing-physical", "creature", "battle"),
+        ):
+            with self.subTest(card_id=card_id, kind=kind, destination=destination):
+                result = self.apply(card_id, kind, destination)
+                self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+                self.assertIsNone(result.result)
+                self.assertIs(self.state.zones[0].cards[0], self.creature)
+                self.assertEqual(self.state.revision, 0)
+                self.assertEqual(self.state.zones[1].cards, (self.unrelated,))
+                self.assertEqual(self.state.zones[2].cards, ())
+
+    def test_public_entry_cannot_use_test_only_transition(self):
+        result = self.resolve(card_kind="creature")
+        self.assert_unchanged(result)
