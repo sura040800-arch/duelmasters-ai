@@ -906,6 +906,38 @@ class EvidenceBindingTests(unittest.TestCase):
                 _make_verified_rule_evaluation(current, decision, "adapter")
             )
 
+    def test_authorization_rejects_subclassed_binding_and_decision(self):
+        class DerivedBinding(EvidenceBinding):
+            pass
+
+        class DerivedDecision(RuleDecision):
+            pass
+
+        current = binding()
+        derived_binding = DerivedBinding(**{
+            name: getattr(current, name)
+            for name in EvidenceBinding.__dataclass_fields__
+        })
+        decision = RuleDecision(
+            DecisionStatus.LEGAL,
+            "test decision",
+            "総合ゲームルール Ver.1.55 " + " ".join(current.rule_clauses),
+        )
+        derived_decision = DerivedDecision(
+            decision.status, decision.reason, decision.rule_reference
+        )
+
+        self.assertIsNone(
+            _make_verified_rule_evaluation(
+                derived_binding, decision, "test-only.evidence-ledger"
+            )
+        )
+        self.assertIsNone(
+            _make_verified_rule_evaluation(
+                current, derived_decision, "test-only.evidence-ledger"
+            )
+        )
+
     def test_unknown_or_illegal_decision_cannot_mint(self):
         issuer = EvidenceIssuer()
         for status in (DecisionStatus.UNKNOWN, DecisionStatus.ILLEGAL):
