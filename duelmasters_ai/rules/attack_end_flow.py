@@ -1,7 +1,8 @@
 """Attack-end step sequencing from Comprehensive Game Rules Ver.1.55, 510.1-510.2.
 
-Trigger discovery and effect execution are supplied/verified by the caller.
-Temporary attack/block-duration effects expire only after attack-end triggers finish.
+This immutable adapter records ordering only. Caller acknowledgements are not
+trusted provenance and cannot authorize live GameState transitions. Trigger
+discovery, effect execution, and effect expiry must be independently verified.
 """
 from dataclasses import dataclass
 from enum import Enum
@@ -33,11 +34,16 @@ class AttackEndFlow:
                          detection_complete: bool):
         if self.phase is not AttackEndPhase.COLLECT_TRIGGERS:
             return self, _unknown("攻撃終了時の誘発収集段階ではありません")
-        if not detection_complete:
-            return self, _unknown("攻撃終了時能力の検出が完了していません")
+        if type(detection_complete) is not bool or detection_complete is not True:
+            return self, _unknown("攻撃終了時能力の検出完了を確認できていません")
+        if (type(turn_effect_ids) is not tuple
+                or type(non_turn_effect_ids) is not tuple
+                or any(not isinstance(x, str) or not x.strip()
+                       for x in turn_effect_ids + non_turn_effect_ids)):
+            return self, _unknown("誘発効果IDコレクションまたはIDが不正です")
         all_ids = turn_effect_ids + non_turn_effect_ids
-        if any(not x.strip() for x in all_ids) or len(set(all_ids)) != len(all_ids):
-            return self, _unknown("誘発効果IDが空または重複しています")
+        if len(set(all_ids)) != len(all_ids):
+            return self, _unknown("誘発効果IDが重複しています")
         if turn_effect_ids:
             phase = AttackEndPhase.RESOLVE_TURN_PLAYER
         elif non_turn_effect_ids:
@@ -56,7 +62,7 @@ class AttackEndFlow:
             candidates = tuple(x for x in self.non_turn_effect_ids if x not in self.resolved_non_turn_ids)
         else:
             return self, _unknown("攻撃終了時能力を解決する段階ではありません")
-        if effect_id not in candidates:
+        if not isinstance(effect_id, str) or effect_id not in candidates:
             return self, _unknown("この段階で解決できない効果です")
         return AttackEndFlow(self.phase, self.turn_effect_ids, self.non_turn_effect_ids,
                              self.resolved_turn_ids, self.resolved_non_turn_ids,
@@ -65,13 +71,22 @@ class AttackEndFlow:
     def finish_effect(self, effect_id: str, *, resolution_confirmed: bool,
                       newly_triggered_turn_ids: tuple[str, ...] = (),
                       newly_triggered_non_turn_ids: tuple[str, ...] = ()):
+        if (self.phase not in (AttackEndPhase.RESOLVE_TURN_PLAYER,
+                                AttackEndPhase.RESOLVE_NON_TURN_PLAYER)
+                or self.resolving_id is None):
+            return self, _unknown("攻撃終了時能力の解決中状態ではありません")
         if self.resolving_id != effect_id:
             return self, _unknown("解決中の効果IDと一致しません")
-        if not resolution_confirmed:
+        if type(resolution_confirmed) is not bool or resolution_confirmed is not True:
             return self, _unknown("効果の解決完了を確認できていません")
+        if (type(newly_triggered_turn_ids) is not tuple
+                or type(newly_triggered_non_turn_ids) is not tuple
+                or any(not isinstance(x, str) or not x.strip()
+                       for x in newly_triggered_turn_ids + newly_triggered_non_turn_ids)):
+            return self, _unknown("新たな誘発効果IDコレクションまたはIDが不正です")
         additions = newly_triggered_turn_ids + newly_triggered_non_turn_ids
-        if any(not x.strip() for x in additions) or len(set(additions)) != len(additions):
-            return self, _unknown("新たな誘発効果IDが不正です")
+        if len(set(additions)) != len(additions):
+            return self, _unknown("新たな誘発効果IDが重複しています")
         if set(additions) & (set(self.turn_effect_ids) | set(self.non_turn_effect_ids)):
             return self, _unknown("既存の誘発効果IDと重複しています")
         turns = self.turn_effect_ids
@@ -84,25 +99,23 @@ class AttackEndFlow:
             resolved_non_turn += (effect_id,)
         turns += newly_triggered_turn_ids
         non_turns += newly_triggered_non_turn_ids
-        if self.phase is AttackEndPhase.RESOLVE_TURN_PLAYER:
-            phase = (AttackEndPhase.RESOLVE_TURN_PLAYER
-                     if len(resolved_turn) < len(turns)
-                     else AttackEndPhase.RESOLVE_NON_TURN_PLAYER if non_turns
-                     else AttackEndPhase.EXPIRE_COMBAT_EFFECTS)
+        # Re-evaluate both queues after every completed effect. A turn-player
+        # trigger raised during the final non-turn-player effect takes priority,
+        # but once it resolves we must not re-enter an already-drained non-turn queue.
+        if len(resolved_turn) < len(turns):
+            phase = AttackEndPhase.RESOLVE_TURN_PLAYER
+        elif len(resolved_non_turn) < len(non_turns):
+            phase = AttackEndPhase.RESOLVE_NON_TURN_PLAYER
         else:
-            # Any new turn-player triggers take priority before remaining non-turn effects.
-            phase = (AttackEndPhase.RESOLVE_TURN_PLAYER
-                     if len(resolved_turn) < len(turns)
-                     else AttackEndPhase.RESOLVE_NON_TURN_PLAYER
-                     if len(resolved_non_turn) < len(non_turns)
-                     else AttackEndPhase.EXPIRE_COMBAT_EFFECTS)
+            phase = AttackEndPhase.EXPIRE_COMBAT_EFFECTS
         return AttackEndFlow(phase, turns, non_turns, resolved_turn,
                              resolved_non_turn), _legal("攻撃終了時能力の解決を記録しました")
 
     def expire_combat_effects(self, *, all_attack_and_block_effects_expired: bool):
         if self.phase is not AttackEndPhase.EXPIRE_COMBAT_EFFECTS or self.resolving_id is not None:
             return self, _unknown("攻撃・ブロック中効果を消滅させる段階ではありません")
-        if not all_attack_and_block_effects_expired:
+        if (type(all_attack_and_block_effects_expired) is not bool
+                or all_attack_and_block_effects_expired is not True):
             return self, _unknown("攻撃中・ブロック中の効果がすべて消滅したことを確認できていません")
         return AttackEndFlow(AttackEndPhase.COMPLETE, self.turn_effect_ids,
                              self.non_turn_effect_ids, self.resolved_turn_ids,
