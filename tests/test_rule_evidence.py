@@ -1297,5 +1297,28 @@ class EvidenceIssuerTests(unittest.TestCase):
             replace(valid_payment, assigned_civilization=UntrustedText("光"))
 
 
+    def test_top_level_evidence_binding_rejects_string_subclasses(self):
+        class UntrustedText(str):
+            pass
+
+        valid = binding()
+        for field in (
+            "game_id",
+            "player_id",
+            "card_instance_id",
+            "execution_id",
+            "event_id",
+            "source_zone_id",
+            "effective_face_id",
+        ):
+            with self.subTest(field=field):
+                with self.assertRaises(ValueError):
+                    replace(valid, **{field: UntrustedText(getattr(valid, field))})
+
+        deck_out = deck_out_binding()
+        with self.assertRaises(ValueError):
+            replace(deck_out, game_loser_id=UntrustedText(deck_out.game_loser_id))
+
+
 if __name__ == "__main__":
     unittest.main()
