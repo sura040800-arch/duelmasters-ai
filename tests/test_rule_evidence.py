@@ -966,6 +966,43 @@ class EvidenceIssuerTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             RuleEvidence(binding(), 1, 1, "forged")
 
+    def test_issuer_rejects_subclassed_evaluation_and_expected_binding(self):
+        with _test_evaluator():
+            expected = binding()
+            evaluation = verified_evaluation(expected)
+
+            class DerivedEvaluation(_VerifiedRuleEvaluation):
+                pass
+
+            derived_evaluation = object.__new__(DerivedEvaluation)
+            for name in ("binding", "decision", "evaluator_id", "_seal"):
+                object.__setattr__(derived_evaluation, name, getattr(evaluation, name))
+
+            issuer = EvidenceIssuer()
+            rejected, decision = issuer.issue(derived_evaluation)
+            self.assertIsNone(rejected)
+            self.assertIs(decision.status, DecisionStatus.UNKNOWN)
+
+            receipt, issued = issuer.issue(evaluation)
+            self.assertIs(issued.status, DecisionStatus.LEGAL)
+            self.assertIsNotNone(receipt)
+
+            class DerivedBinding(EvidenceBinding):
+                pass
+
+            derived_binding = object.__new__(DerivedBinding)
+            for name in EvidenceBinding.__dataclass_fields__:
+                object.__setattr__(derived_binding, name, getattr(expected, name))
+
+            self.assertIs(
+                issuer.consume(receipt, derived_binding).status,
+                DecisionStatus.UNKNOWN,
+            )
+            self.assertIs(
+                issuer.consume(receipt, expected).status,
+                DecisionStatus.LEGAL,
+            )
+
     def test_same_binding_cannot_be_issued_twice(self):
         with _test_evaluator():
             issuer = EvidenceIssuer()
