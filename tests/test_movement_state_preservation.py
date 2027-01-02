@@ -51,7 +51,7 @@ class MovementStatePreservationTests(unittest.TestCase):
             hand_card=self.hand_card, deck_card=self.deck_card
         )
 
-    def test_mana_charge_preserves_unrelated_compositions_attachments_and_card_face(self):
+    def test_mana_charge_without_shared_evidence_preserves_all_state(self):
         result = perform_mana_charge(
             self.state,
             player_id="p1",
@@ -63,13 +63,12 @@ class MovementStatePreservationTests(unittest.TestCase):
             is_multicolor_card=False,
             placement_effects_checked=True,
         )
-        self.assertEqual(result.decision.status, DecisionStatus.LEGAL)
+        self.assertEqual(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.game_state.revision, self.state.revision)
+        self.assertEqual(result.game_state.zones, self.state.zones)
         self.assertEqual(result.game_state.compositions, self.state.compositions)
         self.assertEqual(result.game_state.aura_attachments, self.state.aura_attachments)
-        moved = next(card for zone in result.game_state.zones
-                     for card in zone.cards if card.instance_id == "hand-card")
-        self.assertEqual(moved.physical_orientation, "inverted")
-        self.assertEqual(moved.current_face_id, "spell-face")
 
     def test_draw_preserves_unrelated_compositions_attachments_and_card_face(self):
         result = execute_normal_draw(
