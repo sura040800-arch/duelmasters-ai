@@ -297,5 +297,26 @@ class VerifiedManaPaymentTransitionPrimitiveTests(unittest.TestCase):
         self.assertFalse(third.tapped)
 
 
+    def test_duplicate_physical_id_in_unrelated_zone_is_rejected_without_mutation(self):
+        duplicate = CardInstance("physical-a", "definition-a", "p1")
+        state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (
+                ZoneState("mana-p1", (self.first, self.second), "p1", ZoneKind.MANA),
+                ZoneState("grave-p1", (duplicate,), "p1", ZoneKind.GRAVEYARD),
+            ),
+            "p1",
+        )
+        result = _VerifiedManaPaymentFixtureAdapter.apply(
+            state, ("physical-b",)
+        )
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, state)
+        self.assertEqual(result.game_state.revision, state.revision)
+        self.assertEqual(result.game_state.zones, state.zones)
+        self.assertFalse(self.first.tapped)
+        self.assertFalse(self.second.tapped)
+
+
 if __name__ == "__main__":
     unittest.main()
