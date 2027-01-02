@@ -268,5 +268,34 @@ class VerifiedManaPaymentTransitionPrimitiveTests(unittest.TestCase):
         self.assertFalse(result.game_state.zones[0].cards[1].tapped)
 
 
+    def test_multiple_selected_physical_cards_are_tapped_and_unselected_cards_are_unchanged(self):
+        third = CardInstance("physical-c", "definition-c", "p1")
+        state = GameState(
+            (PlayerState("p1"), PlayerState("p2")),
+            (ZoneState("mana-p1", (self.first, self.second, third), "p1", ZoneKind.MANA),),
+            "p1",
+        )
+        result = _VerifiedManaPaymentFixtureAdapter.apply(
+            state, ("physical-a", "physical-c")
+        )
+        self.assertIs(result.decision.status, DecisionStatus.LEGAL)
+        before = {card.instance_id: card for card in state.zones[0].cards}
+        after = {card.instance_id: card for card in result.game_state.zones[0].cards}
+        self.assertEqual(set(after), set(before))
+        self.assertTrue(after["physical-a"].tapped)
+        self.assertFalse(after["physical-b"].tapped)
+        self.assertTrue(after["physical-c"].tapped)
+        for card_id in before:
+            self.assertEqual(after[card_id].card_definition_id, before[card_id].card_definition_id)
+            self.assertEqual(after[card_id].owner_id, before[card_id].owner_id)
+            self.assertEqual(after[card_id].current_face_id, before[card_id].current_face_id)
+            self.assertEqual(after[card_id].physical_orientation, before[card_id].physical_orientation)
+        self.assertEqual(result.paid_card_ids, ("physical-a", "physical-c"))
+        self.assertEqual(result.game_state.revision, state.revision + 1)
+        self.assertFalse(self.first.tapped)
+        self.assertFalse(self.second.tapped)
+        self.assertFalse(third.tapped)
+
+
 if __name__ == "__main__":
     unittest.main()
