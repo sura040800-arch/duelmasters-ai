@@ -275,25 +275,25 @@ class EvidenceBinding:
     shield_moves: tuple[EvidenceZoneMove, ...] = ()
 
     def __post_init__(self) -> None:
-        if not isinstance(self.game_id, str) or not self.game_id.strip():
-            raise ValueError("game_id は空でない文字列である必要があります")
+        if type(self.game_id) is not str or not self.game_id.strip():
+            raise ValueError("game_id は空でない組み込みstr型である必要があります")
         if type(self.state_revision) is not int or self.state_revision < 0:
             raise ValueError("state_revision は0以上の整数である必要があります")
         for name in ("player_id", "execution_id", "event_id", "source_zone_id"):
             value = getattr(self, name)
-            if not isinstance(value, str) or not value.strip():
-                raise ValueError(f"{name} は空でない文字列である必要があります")
+            if type(value) is not str or not value.strip():
+                raise ValueError(f"{name} は空でない組み込みstr型である必要があります")
         if self.action_kind is EvidenceActionKind.GAME_OUTCOME:
             if self.card_instance_id is not None:
                 raise ValueError("GAME_OUTCOME は物理カードIDに束縛できません")
-            if (not isinstance(self.game_loser_id, str) or not self.game_loser_id.strip()
+            if (type(self.game_loser_id) is not str or not self.game_loser_id.strip()
                     or self.game_loser_id == self.player_id):
                 raise ValueError("GAME_OUTCOME には勝者と異なる敗者IDが必要です")
             if self.effective_face_id is not None:
                 raise ValueError("GAME_OUTCOME にカード面IDは指定できません")
         else:
-            if not isinstance(self.card_instance_id, str) or not self.card_instance_id.strip():
-                raise ValueError("card_instance_id は空でない文字列である必要があります")
+            if type(self.card_instance_id) is not str or not self.card_instance_id.strip():
+                raise ValueError("card_instance_id は空でない組み込みstr型である必要があります")
             if self.game_loser_id is not None:
                 raise ValueError("GAME_OUTCOME 以外に game_loser_id は指定できません")
         if not isinstance(self.action_kind, EvidenceActionKind):
@@ -320,7 +320,7 @@ class EvidenceBinding:
         elif self.attack_target is not None:
             raise ValueError("攻撃宣言以外の操作に attack_target を指定できません")
         if self.effective_face_id is not None and (
-            not isinstance(self.effective_face_id, str) or not self.effective_face_id.strip()
+            type(self.effective_face_id) is not str or not self.effective_face_id.strip()
         ):
             raise ValueError("effective_face_id が不正です")
         if self.rule_version != OFFICIAL_RULE_VERSION:
