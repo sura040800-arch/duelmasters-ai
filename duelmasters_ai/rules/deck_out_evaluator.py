@@ -55,6 +55,11 @@ def evaluate_deck_out(
         return unknown("GameState構造検証中に例外が発生しました")
     if structure_errors:
         return unknown("GameState構造が未検証です")
+    # GameState.validate_structure accepts str subclasses for game_id, while
+    # EvidenceBinding requires an exact built-in str. Reject here so a
+    # structurally accepted malformed ID cannot raise during receipt creation.
+    if type(state.game_id) is not str or not state.game_id.strip():
+        return unknown("game_idを正規の文字列として確認できません")
     if len(state.players) != 2:
         return unknown("104.2bの二人対戦としてプレイヤー数を確認できません")
     # GameState.validate_structure accepts string subclasses for some nested
