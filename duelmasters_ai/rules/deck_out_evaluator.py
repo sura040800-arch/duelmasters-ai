@@ -40,8 +40,11 @@ def evaluate_deck_out(
             f"総合ゲームルール Ver.{OFFICIAL_RULE_VERSION} {RULE_CLAUSE}",
         ),
     )
-    if not isinstance(state, GameState) or not isinstance(issuer, EvidenceIssuer):
-        return unknown("GameStateまたはEvidenceIssuerが不正です")
+    # These objects cross the authorization boundary. Subclasses can override
+    # validate_structure() or issue(), so accepting isinstance() here could let
+    # caller-controlled behavior bypass the audited state/issuer implementations.
+    if type(state) is not GameState or type(issuer) is not EvidenceIssuer:
+        return unknown("GameStateまたはEvidenceIssuerが正規の型ではありません")
     # EvidenceBinding requires a non-negative exact int; bool is an int subclass
     # in Python, so reject it explicitly before constructing the binding.
     if type(state.revision) is not int or state.revision < 0:
@@ -49,9 +52,6 @@ def evaluate_deck_out(
     try:
         structure_errors = state.validate_structure()
     except Exception:
-        # A malformed/substituted state validator must fail closed at the
-        # evaluator boundary; it must never escape as an action-authorizing
-        # exception or allow receipt issuance.
         return unknown("GameState構造検証中に例外が発生しました")
     if structure_errors:
         return unknown("GameState構造が未検証です")
