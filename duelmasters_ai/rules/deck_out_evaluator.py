@@ -57,9 +57,24 @@ def evaluate_deck_out(
         return unknown("GameState構造が未検証です")
     if len(state.players) != 2:
         return unknown("104.2bの二人対戦としてプレイヤー数を確認できません")
+    # GameState.validate_structure accepts string subclasses for some nested
+    # identifiers. EvidenceBinding deliberately requires exact built-in str;
+    # validate these values here so malformed-but-structurally-accepted states
+    # resolve to UNKNOWN rather than raising while constructing the receipt.
+    if any(
+        type(player.player_id) is not str or not player.player_id.strip()
+        for player in state.players
+    ):
+        return unknown("プレイヤーIDを正規の文字列として確認できません")
 
     player_ids = {player.player_id for player in state.players}
     deck_zones = [zone for zone in state.zones if zone.kind is ZoneKind.DECK]
+    if any(
+        type(zone.zone_id) is not str or not zone.zone_id.strip()
+        or type(zone.owner_id) is not str or not zone.owner_id.strip()
+        for zone in deck_zones
+    ):
+        return unknown("山札ゾーンIDまたは所有者IDを正規の文字列として確認できません")
     if len(deck_zones) != 2:
         return unknown("各プレイヤーに一つずつの山札ゾーンが必要です")
     by_owner = {}
