@@ -162,6 +162,35 @@ class VerifiedManaChargeTransitionPrimitiveTests(unittest.TestCase):
         self.assertEqual(result.game_state.revision, self.state.revision + 1)
         self.assertEqual(self.state.zones[0].cards[0].instance_id, "c1")
 
+    def test_transition_preserves_unrelated_zone_and_physical_card(self):
+        unrelated = CardInstance("c2", "definition-2", "p2")
+        state = GameState(
+            players=(PlayerState("p1"), PlayerState("p2")),
+            zones=(
+                ZoneState("hand-p1", (self.state.zones[0].cards[0],), "p1", ZoneKind.HAND),
+                ZoneState("mana-p1", (), "p1", ZoneKind.MANA),
+                ZoneState("graveyard-p2", (unrelated,), "p2", ZoneKind.GRAVEYARD),
+            ),
+            active_player_id="p1",
+        )
+        result = _TrustedManaChargeFixtureAdapter.apply(state, civilizations=("火",))
+        self.assertIs(result.decision.status, DecisionStatus.LEGAL)
+        hand, mana, graveyard = result.game_state.zones
+        self.assertEqual(hand.cards, ())
+        self.assertEqual(len(mana.cards), 1)
+        moved = mana.cards[0]
+        self.assertEqual(
+            (moved.instance_id, moved.card_definition_id, moved.owner_id),
+            ("c1", "definition-1", "p1"),
+        )
+        self.assertEqual(graveyard, state.zones[2])
+        self.assertEqual(
+            sum(card.instance_id == "c1"
+                for zone in result.game_state.zones for card in zone.cards),
+            1,
+        )
+        self.assertEqual(result.game_state.revision, state.revision + 1)
+
     def test_multicolor_enters_mana_tapped(self):
         result = _TrustedManaChargeFixtureAdapter.apply(
             self.state, civilizations=("光", "水")
