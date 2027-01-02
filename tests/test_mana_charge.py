@@ -251,6 +251,18 @@ class VerifiedManaChargeTransitionPrimitiveTests(unittest.TestCase):
         self.assertIs(result.game_state, self.state)
 
 
+    def test_empty_non_tuple_placement_effect_ids_are_rejected_without_mutation(self):
+        from duelmasters_ai.rules.mana_charge import _apply_verified_mana_charge_transition
+        result = _apply_verified_mana_charge_transition(
+            self.state, player_id="p1", hand_zone_id="hand-p1", mana_zone_id="mana-p1",
+            card_instance_id="c1", whole_card_civilizations=("火",),
+            placement_effect_ids=[],
+        )
+        self.assertIs(result.decision.status, DecisionStatus.UNKNOWN)
+        self.assertIs(result.game_state, self.state)
+        self.assertEqual(result.game_state.revision, self.state.revision)
+        self.assertEqual(result.game_state.zones, self.state.zones)
+
     def test_duplicate_physical_id_in_unrelated_zone_rejects_transition(self):
         duplicate = CardInstance("c1", "definition-1", "p1")
         state = GameState(
